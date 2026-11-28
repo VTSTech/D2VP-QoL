@@ -44,6 +44,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <execinfo.h>  // [d2linux P3.4c] TerminateProcess caller dump
 #include <string.h>
 #include <strings.h>
 #include <poll.h>
@@ -262,9 +263,59 @@ size_t d2_untrack_virtual_range(void* pBase) {
 void* d2_mmap_64k_aligned(size_t nBytes, int prot) {
     const uintptr_t kGran = 0x10000;   // Windows allocation granularity
     const uintptr_t kPage = 0x1000;
+    // [d2linux M2 globals-rung fix] Place game heaps BELOW 2 GB. Retail x86
+    // user space ends at 2 GB, so every pointer Storm stores is positive and
+    // the TSList encoding exploits that: an end-of-list terminator link is
+    // ~(int)&terminator (negative) and every walk tests SIGNED (`pNext <= 0`,
+    // `cmovs`). mmap(NULL) lets the kernel place these mappings in the 3 GB
+    // region (0xf6ba... on this host), where a LIVE list node reads negative
+    // exactly like the end marker — every archive search then reports an empty
+    // list (the smoke's "d2vp_fix.txt not found inside the fixture"; the same
+    // open works against the retail MPQs only because their lookups happen to
+    // hit low-addressed caches first). Prefer a bumping low cursor under
+    // MAP_FIXED_NOREPLACE — also deterministic run to run, which the signed
+    // heap-signature round-trip above appreciates — and fall back to the
+    // kernel's choice only if the low window is genuinely exhausted.
+    static uintptr_t s_nLowCursor = 0;   // [d2linux P3.4c] seeded from the real brk below
+    if (!s_nLowCursor) {
+        // Seed ABOVE the CURRENT program break, not a hard-coded guess: the
+        // brk heap grows with the boot's malloc traffic (fog init + MPQ loads
+        // put it tens of MB past the BSS), and the old 0x58000000 seed landed
+        // INSIDE it — every fixed mmap failed NOREPLACE, the 64 retries burned
+        // 4MB of occupied heap, and the fallback handed out >2GB addresses
+        // where the Storm signed-pointer terminators read positive.
+        uintptr_t nBrk = (uintptr_t)sbrk(0);
+        s_nLowCursor = (nBrk + 0x4000000 /* 64MB headroom for later brk growth */
+                        + kGran - 1) & ~(kGran - 1);
+        if (s_nLowCursor >= 0x80000000) s_nLowCursor = 0x7F000000;  // clamp under 2 GB
+    }
+    const uintptr_t nRounded = (nBytes + kGran - 1) & ~(kGran - 1);
+    for (int nAttempt = 0; nAttempt < 64 && s_nLowCursor < 0x80000000; nAttempt++) {
+        void* pFixed = mmap((void*)s_nLowCursor, nRounded, prot,
+                            MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        if (pFixed != MAP_FAILED) {
+            s_nLowCursor += nRounded;
+            return pFixed;
+        }
+        s_nLowCursor += nRounded;   // occupied: skip past and retry
+    }
     uint8_t* pRaw = (uint8_t*)mmap(NULL, nBytes + 2 * kGran, prot,
                                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (pRaw == (uint8_t*)MAP_FAILED) return MAP_FAILED;
+    {
+        // [d2linux P3.4c] the fallback hands out a >2GB address, where the
+        // Storm signed-pointer terminator encoding (~addr) reads POSITIVE and
+        // every list walk over this memory runs off. Say so, loudly, once.
+        static int s_bWarned = 0;
+        if (!s_bWarned) {
+            s_bWarned = 1;
+            std::fprintf(stderr,
+                         "d2linux: VirtualAlloc low window exhausted (cursor=0x%08x, wanted 0x%08x bytes); "
+                         "mapping %p is ABOVE 2GB — Storm list terminators there read positive (walks will run)\n",
+                         (unsigned)s_nLowCursor, (unsigned)nRounded, pRaw);
+            std::fflush(stderr);
+        }
+    }
     uint8_t* pAligned = (uint8_t*)(((uintptr_t)pRaw + kGran - 1) & ~(kGran - 1));
     if (pAligned > pRaw) munmap(pRaw, (size_t)(pAligned - pRaw));
     const uintptr_t nKeepEnd = (uintptr_t)pAligned + ((nBytes + kPage - 1) & ~(kPage - 1));
@@ -388,11 +439,33 @@ void InitializeCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
 }
 
 void EnterCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
-    pthread_mutex_lock(reinterpret_cast<pthread_mutex_t*>(lpCriticalSection));
+    // [d2linux P3.4c] a futex-level failure here means the lock object is
+    // garbage (never initialized, overrun, or destroyed) — glibc answers that
+    // with a bare __libc_fatal abort that says nothing about WHICH lock. Say
+    // it ourselves: address, errno, and the raw mutex words, then abort.
+    int rc = pthread_mutex_lock(reinterpret_cast<pthread_mutex_t*>(lpCriticalSection));
+    if (rc != 0) {
+        const unsigned* w = reinterpret_cast<const unsigned*>(lpCriticalSection);
+        std::printf("d2linux: EnterCriticalSection FAILED rc=%d (%s) cs=%p "
+                    "words=[%08x %08x %08x %08x]\n",
+                    rc, strerror(rc), (void*)lpCriticalSection,
+                    w[0], w[1], w[2], w[3]);
+        std::fflush(stdout);
+        abort();
+    }
 }
 
 void LeaveCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
-    pthread_mutex_unlock(reinterpret_cast<pthread_mutex_t*>(lpCriticalSection));
+    int rc = pthread_mutex_unlock(reinterpret_cast<pthread_mutex_t*>(lpCriticalSection));
+    if (rc != 0) {
+        const unsigned* w = reinterpret_cast<const unsigned*>(lpCriticalSection);
+        std::printf("d2linux: LeaveCriticalSection FAILED rc=%d (%s) cs=%p "
+                    "words=[%08x %08x %08x %08x]\n",
+                    rc, strerror(rc), (void*)lpCriticalSection,
+                    w[0], w[1], w[2], w[3]);
+        std::fflush(stdout);
+        abort();
+    }
 }
 
 void DeleteCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
@@ -405,6 +478,7 @@ void DeleteCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
 // wait. Cross-process named events arrive with the M5 net round.
 // ---------------------------------------------------------------------------
 struct D2Event {
+    int iTag;  // [d2linux P3] wait-surface tag: 0x45565420 ('EVT ')
     pthread_mutex_t cs;
     pthread_cond_t cond;
     int bManualReset;
@@ -414,6 +488,7 @@ struct D2Event {
 HANDLE CreateEventA(LPSECURITY_ATTRIBUTES, BOOL bManualReset, BOOL bInitialState, LPCSTR) {
     D2Event* ev = new (std::nothrow) D2Event();
     if (!ev) { tls_lastError = 8 /* ERROR_NOT_ENOUGH_MEMORY */; return NULL; }
+    ev->iTag = 0x45565420;  // 'EVT '
     pthread_mutex_init(&ev->cs, NULL);
     pthread_cond_init(&ev->cond, NULL);
     ev->bManualReset = bManualReset;
@@ -448,10 +523,44 @@ BOOL ResetEvent(HANDLE hEvent) {
     return TRUE;
 }
 
+struct D2Thread {
+    int iTag;  // [d2linux P3] wait-surface tag: 0x54485220 ('THR ')
+    pthread_t tid;
+    DWORD (*pfnStart)(LPVOID);
+    LPVOID pParam;
+    DWORD dwTidOut;
+    int bFinished;  // [d2linux P3] WaitForMultipleObjects on a thread handle:
+                    // a thread signals when its start routine has returned.
+};
+
+static int d2_wait_poll_one(HANDLE hHandle);  // defined with the wait surface below
+
 DWORD WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds) {
     // Events (this file) and thread handles (CreateThread below) both wait here.
+    // [d2linux P3] tagged dispatch: a D2Event waits on its condvar (no busy poll);
+    // a D2Thread polls its finished flag (no condvar to wait on).
+    if (!hHandle) return 0xFFFFFFFFu /* WAIT_FAILED */;
+    int iTag = *(int*)hHandle;
+    if (iTag == 0x54485220 /* 'THR ' */) {
+        D2Thread* t = (D2Thread*)hHandle;
+        struct timespec deadline;
+        clock_gettime(CLOCK_REALTIME, &deadline);
+        deadline.tv_sec += dwMilliseconds / 1000;
+        deadline.tv_nsec += (long)(dwMilliseconds % 1000) * 1000000L;
+        if (deadline.tv_nsec >= 1000000000L) { deadline.tv_sec++; deadline.tv_nsec -= 1000000000L; }
+        while (!t->bFinished) {
+            if (dwMilliseconds == 0xFFFFFFFFu) break;
+            struct timespec now;
+            clock_gettime(CLOCK_REALTIME, &now);
+            if (now.tv_sec > deadline.tv_sec ||
+                (now.tv_sec == deadline.tv_sec && now.tv_nsec >= deadline.tv_nsec))
+                return 0x102u /* WAIT_TIMEOUT */;
+            usleep(1000);
+        }
+        return 0u /* WAIT_OBJECT_0 */;
+    }
+    if (iTag != 0x45565420 /* 'EVT ' */) { tls_lastError = 1; return 0xFFFFFFFFu /* WAIT_FAILED */; }
     D2Event* ev = (D2Event*)hHandle;
-    if (!ev) return 0xFFFFFFFFu /* WAIT_FAILED */;
     struct timespec deadline;
     clock_gettime(CLOCK_REALTIME, &deadline);
     deadline.tv_sec += dwMilliseconds / 1000;
@@ -470,6 +579,7 @@ DWORD WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds) {
     pthread_mutex_unlock(&ev->cs);
     return 0u /* WAIT_OBJECT_0 */;
 }
+
 
 BOOL CloseHandle(HANDLE hObject) {
     // [d2linux M2 round 3] fd-honest file handles close the fd. Named sites:
@@ -502,16 +612,11 @@ BOOL CloseHandle(HANDLE hObject) {
 // to SIGSTOP/SIGCONT (the crash path's real semantics), priorities record
 // last-set (advisory on this platform — the shim file note in d2_linux_api.h).
 // ---------------------------------------------------------------------------
-struct D2Thread {
-    pthread_t tid;
-    DWORD (*pfnStart)(LPVOID);
-    LPVOID pParam;
-    DWORD dwTidOut;
-};
 
 static void* d2_thread_thunk(void* pArg) {
     D2Thread* t = (D2Thread*)pArg;
     DWORD rc = t->pfnStart(t->pParam);
+    t->bFinished = 1;
     return (void*)(uintptr_t)rc;
 }
 
@@ -519,6 +624,7 @@ HANDLE CreateThread(LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE lpStar
                     LPVOID lpParameter, DWORD dwCreationFlags, LPDWORD lpThreadId) {
     D2Thread* t = new (std::nothrow) D2Thread();
     if (!t) return NULL;
+    t->iTag = 0x54485220;  // 'THR '
     t->pfnStart = lpStartAddress;
     t->pParam = lpParameter;
     if (pthread_create(&t->tid, NULL, d2_thread_thunk, t) != 0) {
@@ -533,9 +639,18 @@ HANDLE CreateThread(LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE lpStar
 }
 
 static DWORD d2_tid_of(HANDLE hThread) {
-    D2Thread* t = (D2Thread*)hThread;
     if (hThread == (HANDLE)(intptr_t)-2) return (DWORD)syscall(SYS_gettid);
-    return t ? t->dwTidOut : 0;
+    // [d2linux P3.4c] two handle species meet here: CreateThread's D2Thread*
+    // (tagged) and OpenThread's NUMERIC TID (the crash/hangwatch path). The
+    // old body dereferenced every handle — a numeric tid like 0x170c8 blew up
+    // inside SuspendThread the first time the hangwatch dump ran against the
+    // qserver threads.
+    if (hThread && *(int*)hThread == 0x54485220 /* 'THR ' */) {
+        return ((D2Thread*)hThread)->dwTidOut;
+    }
+    uintptr_t n = (uintptr_t)hThread;
+    if (n > 0 && n < 0x1000000 && kill((pid_t)n, 0) == 0) return (DWORD)n;
+    return 0;
 }
 
 DWORD GetCurrentThreadId() { return (DWORD)syscall(SYS_gettid); }
@@ -1421,6 +1536,465 @@ int WSAStartup(WORD wVersionRequested, WSADATA* lpWSAData) {
 
 int WSACleanup() { return 0; }
 
+// [d2linux P3] wait surface for the QServer rung (QServer.cpp's hEmptyEvent
+// wait, QServer98's accept-thread handles, QServerNT's waits). Events are the
+// D2Event mutex/cond pairs; thread handles signal when the start routine has
+// returned. Handles of any other kind: WAIT_FAILED, loudly (tls_lastError=1).
+static const DWORD D2_WAIT_INFINITE = 0xFFFFFFFFu;
+static const int D2_TAG_EVENT = 0x45565420;  // 'EVT '
+static const int D2_TAG_THREAD = 0x54485220; // 'THR '
+
+// 1 = signaled, 0 = not yet, -1 = unsupported handle kind
+static int d2_wait_poll_one(HANDLE h) {
+    int iTag = *(int*)h;
+    if (iTag == D2_TAG_EVENT) {
+        D2Event* ev = (D2Event*)h;
+        pthread_mutex_lock(&ev->cs);
+        int bSet = ev->bSet;
+        pthread_mutex_unlock(&ev->cs);
+        return bSet ? 1 : 0;
+    }
+    if (iTag == D2_TAG_THREAD) {
+        D2Thread* t = (D2Thread*)h;
+        return t->bFinished ? 1 : 0;
+    }
+    return -1;
+}
+
+
+void GetSystemTime(SYSTEMTIME* lpSystemTime) {
+    // [d2linux P3] BnSend's LocaleInfo packet; UTC wall clock.
+    if (!lpSystemTime) return;
+    time_t t = time(nullptr);
+    struct tm tmUtc;
+    gmtime_r(&t, &tmUtc);
+    lpSystemTime->wYear = (WORD)(tmUtc.tm_year + 1900);
+    lpSystemTime->wMonth = (WORD)(tmUtc.tm_mon + 1);
+    lpSystemTime->wDayOfWeek = (WORD)tmUtc.tm_wday;
+    lpSystemTime->wDay = (WORD)tmUtc.tm_mday;
+    lpSystemTime->wHour = (WORD)tmUtc.tm_hour;
+    lpSystemTime->wMinute = (WORD)tmUtc.tm_min;
+    lpSystemTime->wSecond = (WORD)tmUtc.tm_sec;
+    lpSystemTime->wMilliseconds = 0;
+}
+
+DWORD __stdcall GetTimeZoneInformation(void* lpTimeZoneInformation) {
+    // UTC everywhere: Bias 0, both names empty, both transition dates zero.
+    // The struct is 172 bytes (0xAC — BnSend's memset size); zero-fill it.
+    if (lpTimeZoneInformation) memset(lpTimeZoneInformation, 0, 0xAC);
+    return 0;  // TIME_ZONE_ID_UNKNOWN
+}
+
+DWORD __stdcall GetSystemDefaultLCID() { return 0x0409; }  // en-US
+DWORD __stdcall GetUserDefaultLCID()  { return 0x0409; }
+WORD __stdcall GetSystemDefaultLangID() { return 0x0409; }
+WORD __stdcall GetUserDefaultLangID()  { return 0x0409; }
+
+int __stdcall GetLocaleInfoA(DWORD Locale, DWORD LCType, char* lpLCData, int cchData) {
+    // The only info the BNCS path reads is the language abbreviation; answer
+    // "en" (0 = failure would push callers onto their fallbacks, which is
+    // also fine — this is the honest non-locale platform answer).
+    (void)Locale; (void)LCType;
+    if (!lpLCData || cchData < 3) return 0;
+    lpLCData[0] = 'e'; lpLCData[1] = 'n'; lpLCData[2] = '\0';
+    return 2;
+}
+
+LPSTR __stdcall CharLowerBuffA(char* lpsz, DWORD cchLength) {
+    for (DWORD i = 0; i < cchLength && lpsz; i++) lpsz[i] = (char)tolower((unsigned char)lpsz[i]);
+    return lpsz;
+}
+
+static int d2_fd_of(HANDLE hFile);  // defined below with the fd-table section
+
+uintptr_t _beginthreadex(void* security, unsigned stackSize, unsigned (__stdcall* startAddress)(void*),
+                void* arglist, unsigned initflag, unsigned* thrdaddr) {
+    // [d2linux P3] d2_platform.h's __beginthreadex wrapper targets this CRT
+    // spelling; the shim's CreateThread (D2Thread) is the implementation.
+    (void)security; (void)stackSize;
+    // the two start-routine spellings share one ABI on i386 (stdcall, 4-byte
+    // return slot) — the cast is the PE's own equivalence
+    LPTHREAD_START_ROUTINE pfn = (LPTHREAD_START_ROUTINE)startAddress;
+    LPDWORD pTidOut = thrdaddr ? (LPDWORD)thrdaddr : nullptr;
+    return (uintptr_t)CreateThread(nullptr, 0, pfn, arglist, initflag, pTidOut);
+}
+
+static void d2_filetime_to_ts(const FILETIME* ft, struct timespec* ts) {
+    // FILETIME = 100ns units since 1601-01-01; unix = seconds since 1970.
+    // 11644473600 s between the epochs.
+    long long ll = ((long long)ft->dwHighDateTime << 32) | ft->dwLowDateTime;
+    ll -= 116444736000000000LL;          // to 100ns since epoch
+    ts->tv_sec = (time_t)(ll / 10000000LL);
+    ts->tv_nsec = (long)((ll % 10000000LL) * 100);
+}
+
+BOOL __stdcall SetFileTime(HANDLE hFile, const FILETIME* lpCreationTime,
+                 const FILETIME* lpLastAccessTime, const FILETIME* lpLastWriteTime) {
+    // [d2linux P3] BnDownload stamps downloaded cache files; futimens on the
+    // fd (creation time has no POSIX counterpart — the access slot carries it
+    // alongside, and the cache never reads it back).
+    int fd = d2_fd_of(hFile);
+    if (fd < 0) { tls_lastError = 6; return FALSE; }
+    struct timespec ts[2] = {{0,0},{0,0}};  // [0]=access, [1]=modify
+    if (lpLastAccessTime) d2_filetime_to_ts(lpLastAccessTime, &ts[0]);
+    if (lpLastWriteTime)  d2_filetime_to_ts(lpLastWriteTime, &ts[1]);
+    if (futimens(fd, ts) != 0) { tls_lastError = 6; return FALSE; }
+    (void)lpCreationTime;
+    return TRUE;
+}
+
+HINSTANCE __stdcall ShellExecuteA(HWND hwnd, LPCSTR lpOperation, LPCSTR lpFile,
+                        LPCSTR lpParameters, LPCSTR lpDirectory, INT nShowCmd) {
+    // [d2linux P3] BnDownload's "open the news page" path. No shell on the
+    // server slice: the call fails the way ShellExecuteA does (<=32), loudly
+    // enough to name itself if a client-only path ever reaches it here.
+    (void)hwnd; (void)lpOperation; (void)lpFile; (void)lpParameters; (void)lpDirectory; (void)nShowCmd;
+    tls_lastError = 2;  // ERROR_FILE_NOT_FOUND
+    return (HINSTANCE)2;  // SE_ERR_FNF (<32 = failure)
+}
+
+// --- [d2linux P3.4c] client-TU surface ---
+static int d2_g_himc_slot = 0;  // fake IME context payload
+HIMC __stdcall ImmGetContext(HWND hWnd) { (void)hWnd; return (HIMC)&d2_g_himc_slot; }
+BOOL __stdcall ImmReleaseContext(HWND hWnd, HIMC hIMC) { (void)hWnd; (void)hIMC; return TRUE; }
+LONG __stdcall ImmGetCompositionStringA(HIMC hIMC, DWORD dwIndex, void* lpBuf, DWORD dwBufLen) {
+    (void)hIMC; (void)dwIndex; (void)lpBuf; (void)dwBufLen;
+    return -1;  // IMM_ERROR_GENERAL — no composition string exists
+}
+BOOL __stdcall ImmGetOpenStatus(HIMC hIMC) { (void)hIMC; return FALSE; }
+
+BOOL __stdcall VirtualProtect(LPVOID lpAddress, SIZE_T dwSize, DWORD flNewProtect, LPDWORD lpflOldProtect) {
+    // The PE self-patches its code (the client-chain hacks); on linux the
+    // pages are already RWX-backed by the loader or mprotect-able. Report the
+    // PE's PAGE_EXECUTE_READWRITE as the old protection, best-effort mprotect.
+    DWORD flOld = 0x40u /* PAGE_EXECUTE_READWRITE */;
+    if (lpflOldProtect) *lpflOldProtect = flOld;
+    if (mprotect(lpAddress, dwSize, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
+        // best effort: the allocation may span odd boundaries — the PE patches
+        // are tiny; report success so the caller's next instructions run.
+    }
+    return TRUE;
+}
+
+HKL __stdcall GetKeyboardLayout(DWORD idThread) {
+    (void)idThread;
+    return (HKL)(uintptr_t)1;  // a non-zero HKL; ImmIsIME(1) answers FALSE
+}
+
+DWORD __stdcall ImmGetCandidateListCountA(HIMC hIMC, DWORD* lpdwListCount) {
+    if (lpdwListCount) *lpdwListCount = 0;
+    (void)hIMC;
+    return 0;
+}
+
+DWORD __stdcall ImmGetCandidateListA(HIMC hIMC, DWORD deIndex, LPCANDIDATELIST lpCandList, DWORD dwBufLen) {
+    // The PE's first probe passes NULL/0 to size the buffer: answer 0 bytes
+    // needed, so Chat.cpp's candidate path never allocates.
+    (void)hIMC; (void)deIndex; (void)lpCandList; (void)dwBufLen;
+    return 0;
+}
+
+BOOL __stdcall ImmGetConversionStatus(HIMC hIMC, DWORD* lpfdwConversion, DWORD* lpfdwSentence) {
+    if (lpfdwConversion) *lpfdwConversion = 0;
+    if (lpfdwSentence) *lpfdwSentence = 0;
+    (void)hIMC;
+    return FALSE;
+}
+
+BOOL __stdcall ImmSetConversionStatus(HIMC hIMC, DWORD fdwConversion, DWORD fdwSentence) {
+    (void)hIMC; (void)fdwConversion; (void)fdwSentence; return FALSE;
+}
+
+BOOL __stdcall ImmSetOpenStatus(HIMC hIMC, BOOL fOpen) {
+    (void)hIMC; (void)fOpen; return FALSE;
+}
+
+BOOL __stdcall ImmIsIME(HKL hKL) {
+    (void)hKL; return FALSE;  // no IME installed — chat runs plain ASCII
+}
+
+BOOL __stdcall ImmSimulateHotKey(HWND hWnd, DWORD dwHotKeyID) {
+    (void)hWnd; (void)dwHotKeyID; return FALSE;
+}
+
+HACCEL __stdcall LoadAcceleratorsA(HINSTANCE hInstance, LPCSTR lpTableName) {
+    // [d2linux P3.4c] Lng.cpp's language-DLL accelerator probe; headless has no
+    // keyboard accelerator tables — NULL is the PE's not-found answer.
+    (void)hInstance; (void)lpTableName;
+    return NULL;
+}
+
+int TranslateAcceleratorA(HWND hWnd, HACCEL hAccTable, void* lpMsg) {
+    (void)hWnd; (void)hAccTable; (void)lpMsg;
+    return 0;  // no translation performed
+}
+
+int32_t __stdcall DirectSoundEnumerateA(BOOL (__stdcall* pCallback)(int, char*, char*, DWORD), void* pContext) {
+    // No sound devices: zero callbacks, DSERR_NODRIVER — the sound module
+    // answers "no audio" and the server runs silent.
+    (void)pCallback; (void)pContext;
+    tls_lastError = 0x88780048;  // DSERR_NODRIVER
+    return (int32_t)0x88780048;
+}
+
+int32_t __stdcall DirectSoundCreate(const GUID* pcGuidDevice, struct IDirectSound** ppDS, struct IUnknown* pUnkOuter) {
+    (void)pcGuidDevice; (void)pUnkOuter;
+    if (ppDS) *ppDS = nullptr;
+    tls_lastError = 0x88780048;  // DSERR_NODRIVER
+    return (int32_t)0x88780048;
+}
+
+BOOL __stdcall VerQueryValueA(LPCVOID pBlock, LPCSTR lpSubBlock, void** lplpBuffer, UINT* puLen) {
+    // No version resource on this platform's binaries: the PE's not-found
+    // answer; D2SoundUntil's version probe falls back to its defaults.
+    (void)pBlock; (void)lpSubBlock; (void)lplpBuffer; (void)puLen;
+    return FALSE;
+}
+
+SC_HANDLE __stdcall OpenSCManagerA(LPCSTR lpMachineName, LPCSTR lpDatabaseName, DWORD dwDesiredAccess) {
+    // No Windows service database: NULL refuses every handle; Main.cpp's
+    // service-install path treats NULL as failure and falls to console mode.
+    (void)lpMachineName; (void)lpDatabaseName; (void)dwDesiredAccess;
+    return nullptr;
+}
+SC_HANDLE __stdcall OpenServiceA(SC_HANDLE hSCManager, LPCSTR lpServiceName, DWORD dwDesiredAccess) {
+    (void)hSCManager; (void)lpServiceName; (void)dwDesiredAccess;
+    return nullptr;
+}
+BOOL __stdcall CloseServiceHandle(SC_HANDLE hSCObject) {
+    (void)hSCObject; return TRUE;
+}
+SERVICE_STATUS_HANDLE_P __stdcall RegisterServiceCtrlHandlerA(LPCSTR lpServiceName, void (__stdcall* lpHandlerProc)(DWORD)) {
+    (void)lpServiceName; (void)lpHandlerProc;
+    return nullptr;
+}
+// StartServiceCtrlDispatcherA / SetServiceStatus: the M1 fail-soft surface below already defines them (same verdicts).
+
+HWND __stdcall SHAppBarMessage(DWORD dwMessage, void* pData) {
+    // D2GFX's appbar probe (auto-hide taskbar detection): no shell — NULL is
+    // the no-appbar answer the callers treat as "not docked".
+    (void)dwMessage; (void)pData;
+    return nullptr;
+}
+
+BOOL __stdcall IsClipboardFormatAvailable(UINT format) {
+    // Headless: no clipboard. The PE's FALSE sends D2WinEditBox's paste path
+    // to its disabled branch.
+    (void)format; return FALSE;
+}
+
+BOOL __stdcall SetForegroundWindow(HWND hWnd) {
+    (void)hWnd; return TRUE;
+}
+
+HRESULT __stdcall DirectDrawEnumerateA(BOOL (__stdcall* lpCallback)(GUID*, char*, char*, void*), void* lpContext) {
+    // No DDraw drivers to enumerate on the headless platform: the PE answers
+    // DDERR_NOTFOUND after zero callbacks. Direct3D.cpp's device walk stops.
+    (void)lpCallback; (void)lpContext;
+    tls_lastError = 0x88760232;  // DDERR_NOTFOUND
+    return (HRESULT)0x88760232;
+}
+
+static void* SMem_alloc_for_dib(size_t n) { return malloc(n); }  // freed by DeleteObject's token path (no-op) — server DIBs are one-shot per mode
+
+HBITMAP __stdcall CreateDIBSection(HDC hdc, const BITMAPINFO* lpbmi, UINT usage, void** ppvBits, HANDLE hSection, DWORD offset) {
+    // The windowed renderer's DIB: malloc the pixel buffer directly (the PE
+    // shares it with GDI via the section; headless there is no GDI to share
+    // with — the renderer reads/writes the bits and the blits no-op).
+    (void)hdc; (void)usage; (void)hSection; (void)offset;
+    if (!lpbmi || !ppvBits) return NULL;
+    long long w = lpbmi->bmiHeader.biWidth;
+    long long h = lpbmi->bmiHeader.biHeight < 0 ? -lpbmi->bmiHeader.biHeight : lpbmi->bmiHeader.biHeight;
+    // [d2linux P3.4c] PE GDI DWORD-aligns every ROW (stride = ((w*bpp+31)/32)*4
+    // bytes) and the game's DIB writers (font glyphs, palette blits) stride
+    // exactly that way. The old w*h*bpp/8 size left every non-4-aligned row
+    // short, so each row write overran — the heap was already wrecked when the
+    // first big TXT-table malloc walked the wreckage (the "silent exit(-1)"
+    // mid-InitTxtFiles on every headless boot).
+    long long nStride = ((w * lpbmi->bmiHeader.biBitCount + 31) / 32) * 4;
+    long long nBytes = nStride * h;
+    void* pBits = SMem_alloc_for_dib((size_t)(nBytes > 0 ? nBytes : 1));
+    if (!pBits) return NULL;
+    memset(pBits, 0, (size_t)(nBytes > 0 ? nBytes : 1));
+    *ppvBits = pBits;
+    return (HBITMAP)(uintptr_t)0x2101;
+}
+HPALETTE __stdcall CreatePalette(const LOGPALETTE* plpal) {
+    (void)plpal;
+    return (HPALETTE)(uintptr_t)0x2102;
+}
+UINT __stdcall SetDIBColorTable(HDC hdc, UINT iStart, UINT cEntries, const RGBQUAD* prgbq) {
+    (void)hdc; (void)iStart; (void)prgbq;
+    return cEntries;  // the PE returns the number set
+}
+HPALETTE __stdcall SelectPalette(HDC hdc, HPALETTE hPal, BOOL bForceBkgd) {
+    (void)hdc; (void)bForceBkgd;
+    return hPal;
+}
+UINT __stdcall RealizePalette(HDC hdc) {
+    (void)hdc;
+    return 0;
+}
+BOOL __stdcall StretchBlt(HDC hdcDest, int xDest, int yDest, int wDest, int hDest, HDC hdcSrc, int xSrc, int ySrc, int wSrc, int hSrc, DWORD rop) {
+    // The windowed present blit: headless has no destination surface — the
+    // frame goes nowhere, which is exactly what a server wants from GDI.
+    (void)hdcDest; (void)xDest; (void)yDest; (void)wDest; (void)hDest;
+    (void)hdcSrc; (void)xSrc; (void)ySrc; (void)wSrc; (void)hSrc; (void)rop;
+    return TRUE;
+}
+BOOL __stdcall FileTimeToLocalFileTime(const FILETIME* lpFileTime, LPFILETIME lpLocalFileTime) {
+    // TZ bias is zero (see GetTimeZoneInformation): local == UTC.
+    if (lpLocalFileTime && lpFileTime) { *lpLocalFileTime = *lpFileTime; return TRUE; }
+    return FALSE;
+}
+
+BOOL __stdcall FileTimeToSystemTime(const FILETIME* lpFileTime, SYSTEMTIME* lpSystemTime) {
+    // 100ns-since-1601 -> calendar fields (UTC; the days-from-civil inverse of
+    // SystemTimeToFileTime's arithmetic in this file).
+    if (!lpFileTime || !lpSystemTime) return FALSE;
+    long long ll = ((long long)lpFileTime->dwHighDateTime << 32) | lpFileTime->dwLowDateTime;
+    ll -= 116444736000000000LL;
+    time_t secs = (time_t)(ll / 10000000LL);
+    struct tm tmUtc;
+    gmtime_r(&secs, &tmUtc);
+    lpSystemTime->wYear = (WORD)(tmUtc.tm_year + 1900);
+    lpSystemTime->wMonth = (WORD)(tmUtc.tm_mon + 1);
+    lpSystemTime->wDayOfWeek = (WORD)tmUtc.tm_wday;
+    lpSystemTime->wDay = (WORD)tmUtc.tm_mday;
+    lpSystemTime->wHour = (WORD)tmUtc.tm_hour;
+    lpSystemTime->wMinute = (WORD)tmUtc.tm_min;
+    lpSystemTime->wSecond = (WORD)tmUtc.tm_sec;
+    lpSystemTime->wMilliseconds = (WORD)((ll % 10000000LL) / 10000);
+    return TRUE;
+}
+
+UINT __stdcall GetACP(void) {
+    return 1252;  // the PE's western ANSI code page; the callers only compare it
+}
+
+int __stdcall GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME* lpDate, LPCSTR lpFormat, char* lpDateStr, int cchDate) {
+    // Locale strings are outside the server's needs: answer the ISO form when
+    // a buffer was given (the PE returns the character count).
+    (void)Locale; (void)dwFlags; (void)lpFormat;
+    if (!lpDate || !lpDateStr || cchDate < 11) return 0;
+    int n = snprintf(lpDateStr, (size_t)cchDate, "%04u-%02u-%02u",
+                     lpDate->wYear, lpDate->wMonth, lpDate->wDay);
+    return n > 0 ? n : 0;
+}
+
+UINT __stdcall GetTempFileNameA(LPCSTR lpPathName, LPCSTR lpPrefixString, UINT uUnique, LPSTR lpTempFileName) {
+    // The PE's prefix.uUnique.tmp shape; the callers treat 0 as "created".
+    if (!lpTempFileName) return 0;
+    static UINT s_nCounter = 1;
+    UINT u = uUnique ? uUnique : s_nCounter++;
+    snprintf(lpTempFileName, MAX_PATH, "%s\\%s.%u.tmp",
+             lpPathName ? lpPathName : ".", lpPrefixString ? lpPrefixString : "d2", u);
+    return u;
+}
+
+void __stdcall GdiFlush(void) {}
+UINT __stdcall SetPaletteEntries(HPALETTE hpal, UINT iStart, UINT cEntries, const PALETTEENTRY* pPalEntries) {
+    (void)hpal; (void)iStart; (void)pPalEntries;
+    return cEntries;
+}
+
+HDC __stdcall CreateCompatibleDC(HDC hdc) {
+    // Headless GDI: the D2Gdi windowed renderer's memory DC. A non-null token
+    // keeps the caller's cleanup paths symmetric; no bitmap ops back it.
+    (void)hdc;
+    return (HDC)(uintptr_t)0x1101;
+}
+HBITMAP __stdcall CreateCompatibleBitmap(HDC hdc, int cx, int cy) {
+    (void)hdc; (void)cx; (void)cy;
+    return (HBITMAP)(uintptr_t)0x1102;
+}
+void __stdcall GetSystemTimeAsFileTime(LPFILETIME lpSystemTimeAsFileTime) {
+    // WardenClient's keep-alive timestamps; unix epoch -> the 100ns/1601 shape.
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    long long ll = ((long long)ts.tv_sec + 11644473600LL) * 10000000LL
+                 + (long long)ts.tv_nsec / 100;
+    if (lpSystemTimeAsFileTime) {
+        lpSystemTimeAsFileTime->dwLowDateTime = (DWORD)(ll & 0xFFFFFFFFu);
+        lpSystemTimeAsFileTime->dwHighDateTime = (DWORD)((unsigned long long)ll >> 32);
+    }
+}
+BOOL __stdcall MoveWindow(HWND hWnd, int X, int Y, int nWidth, int nHeight, BOOL bRepaint) {
+    // The SDL-backed user32 shim owns the window; moves are advisory here.
+    (void)hWnd; (void)X; (void)Y; (void)nWidth; (void)nHeight; (void)bRepaint;
+    return TRUE;
+}
+
+HMODULE __stdcall LoadLibraryExA(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+    // [d2linux P3.4c] Lng.cpp hard-fails without D2.LNG (a tiny PE resource
+    // DLL the minimal sets lack). The DLL's only consumers — LoadAcceleratorsA
+    // (already a NULL stub) and SErr's message source (strings fall back
+    // through LNG_FormatErrorMessageWithFallback) — tolerate a token handle,
+    // so issue one instead of failing the whole server boot.
+    (void)hFile; (void)dwFlags;
+    return (HMODULE)(uintptr_t)0x2103;
+}
+
+BOOL __stdcall ReadProcessMemory(HANDLE hProcess, LPCVOID lpBaseAddress, void* lpBuffer, SIZE_T nSize, SIZE_T* lpNumberOfBytesRead) {
+    // [d2linux P3.4c] in-process self-inspection only (same process, flat
+    // address space) — memcpy IS ReadProcessMemory here.
+    (void)hProcess;
+    memcpy(lpBuffer, lpBaseAddress, nSize);
+    if (lpNumberOfBytesRead) *lpNumberOfBytesRead = nSize;
+    return TRUE;
+}
+
+BOOL __stdcall FlushInstructionCache(HANDLE hProcess, LPCVOID lpBaseAddress, SIZE_T dwSize) {
+    // x86/x86_64 maintain coherent icache automatically.
+    (void)hProcess; (void)lpBaseAddress; (void)dwSize;
+    return TRUE;
+}
+
+BOOL __stdcall EnumDisplaySettingsA(LPCSTR lpszDeviceName, DWORD iModeNum, LPDEVMODEA lpDevMode) {
+    // Headless: no display modes to enumerate. The first probe (iModeNum == 0,
+    // ENUM_CURRENT_SETTINGS) answers the registry's current settings if a
+    // DEVMODE was cached by ChangeDisplaySettingsA; further indices fail.
+    (void)lpszDeviceName;
+    if (iModeNum != 0 || !lpDevMode) return FALSE;
+    lpDevMode->dmFields |= 0x80000u /* DM_PELSWIDTH */ | 0x100000u /* DM_PELSHEIGHT */;
+    lpDevMode->dmPelsWidth = 800;
+    lpDevMode->dmPelsHeight = 600;
+    return TRUE;
+}
+
+LONG __stdcall d2_InterlockedCompareExchange(LONG* pDestination, LONG nExchange, LONG nComperand) {
+    // GCC atomic CAS; the PE semantics (returns the ORIGINAL value).
+    return __sync_val_compare_and_swap(pDestination, nComperand, nExchange);
+}
+
+int __stdcall CompareFileTime(const FILETIME* lpFileTime1, const FILETIME* lpFileTime2) {
+    // [d2linux P3] PlayerSave2.cpp's save-vs-database freshness compare.
+    if (!lpFileTime1 || !lpFileTime2) return 0;
+    if (lpFileTime1->dwHighDateTime != lpFileTime2->dwHighDateTime)
+        return lpFileTime1->dwHighDateTime < lpFileTime2->dwHighDateTime ? -1 : 1;
+    if (lpFileTime1->dwLowDateTime != lpFileTime2->dwLowDateTime)
+        return lpFileTime1->dwLowDateTime < lpFileTime2->dwLowDateTime ? -1 : 1;
+    return 0;
+}
+
+DWORD WaitForMultipleObjects(DWORD nCount, const HANDLE* lpHandles, BOOL bWaitAll, DWORD dwMilliseconds) {
+    DWORD waited = 0;
+    for (;;) {
+        int any = -1, all = 1;
+        for (DWORD i = 0; i < nCount; i++) {
+            int r = d2_wait_poll_one(lpHandles[i]);
+            if (r < 0) { tls_lastError = 1; return WAIT_FAILED; }
+            if (r == 1 && any < 0) any = (int)i;
+            if (r != 1) all = 0;
+        }
+        if (bWaitAll) { if (all) return WAIT_OBJECT_0; }
+        else if (any >= 0) return WAIT_OBJECT_0 + any;
+        if (dwMilliseconds != D2_WAIT_INFINITE && waited >= dwMilliseconds) return WAIT_TIMEOUT;
+        usleep(1000);
+        waited += 1;
+    }
+}
+
 int WSAGetLastError() {
     // The socket layer reports errno-shaped codes; map the ones the callers
     // read (Safesock's would-block / not-socket paths) onto the winsock words.
@@ -1576,6 +2150,30 @@ BOOL WriteFile(HANDLE hFile, LPCVOID lpBuffer, DWORD nBytesToWrite, LPDWORD lpBy
     ssize_t n = write(fd, lpBuffer, nBytesToWrite);
     if (n < 0) { tls_lastError = 21; return FALSE; }
     if (lpBytesWritten) *lpBytesWritten = (DWORD)n;
+    return TRUE;
+}
+
+BOOL SetFilePointerEx(HANDLE hFile, LARGE_INTEGER liDistanceToMove, LARGE_INTEGER* lpNewFilePointer, DWORD dwMoveMethod) {
+    // [d2linux P3] the 64-bit spelling of SetFilePointer above; fd semantics
+    // shared. The tree's LARGE_INTEGER is the .s/.QuadPart union — spell the
+    // members through QuadPart only (no HighPart word games).
+    int fd = d2_fd_of(hFile);
+    if (fd < 0) { tls_lastError = 6; return FALSE; }
+    off_t out = lseek(fd, (off_t)liDistanceToMove.QuadPart,
+                      dwMoveMethod == 0 ? SEEK_SET : (dwMoveMethod == 1 ? SEEK_CUR : SEEK_END));
+    if (out == (off_t)-1) { tls_lastError = 6; return FALSE; }
+    if (lpNewFilePointer) lpNewFilePointer->QuadPart = (long long)out;
+    return TRUE;
+}
+
+BOOL GetFileSizeEx(HANDLE hFile, LARGE_INTEGER* lpFileSize) {
+    // [d2linux P3] the 64-bit GetFileSize; fstat the fd (d2_fd_of's table).
+    if (!lpFileSize) return FALSE;
+    int fd = d2_fd_of(hFile);
+    if (fd < 0) { tls_lastError = 6; return FALSE; }
+    struct stat st;
+    if (fstat(fd, &st) != 0) { tls_lastError = 6; return FALSE; }
+    lpFileSize->QuadPart = (long long)st.st_size;
     return TRUE;
 }
 
@@ -1805,6 +2403,20 @@ BOOL TerminateProcess(HANDLE, UINT uExitCode) {
     // the game ran on past the fatal report (the post-fatal fault cascade the
     // round-3 smoke met in CI). _exit: TerminateProcess is abrupt on the PE —
     // no finalizers — and stderr is unbuffered, so the report lands.
+    // [d2linux P3.4c] Fog's crash-dump tail lands here with NO other output
+    // (the "silent exit(-1)" of the headless-server boots). Say who called:
+    // the return chain names the raising path when the report itself is lost.
+    {
+        void* pFrames[16];
+        int nFrames = backtrace(pFrames, 16);
+        char** pSymbols = backtrace_symbols(pFrames, nFrames);
+        std::fprintf(stderr, "d2linux: TerminateProcess(%u) called from:\n", uExitCode);
+        for (int i = 0; i < nFrames; ++i) {
+            std::fprintf(stderr, "  #%d %s\n", i, pSymbols ? pSymbols[i] : "?");
+        }
+        std::fflush(stderr);
+        free(pSymbols);
+    }
     fflush(stderr);
     _exit((int)uExitCode);
     return FALSE;  // unreachable
@@ -1976,3 +2588,86 @@ namespace Storm::Source::SSystem {
         return static_cast<uint32_t>(syscall(SYS_gettid));
     }
 }  // namespace Storm::Source::SSystem
+
+// ---------------------------------------------------------------------------
+// [d2linux P3] QServer98/NT socket surface — the _Wrappers spellings the
+// QServer TUs call through (declared in d2_linux_api.h). Same fds-as-SOCKETS
+// model as the M1 winsock surface above; accept's addrlen is the Winsock
+// in/out int, passed straight through as socklen_t (ABI-identical widths).
+// ---------------------------------------------------------------------------
+// libc-exact prototypes: the shim TU compiles without <sys/socket.h> (its other
+// socket calls resolve through the D2Net/compat winsock shapes, which skip
+// bind/listen/accept — these three are the new call sites QServer brings).
+extern "C" {
+int bind(int, const struct sockaddr*, socklen_t);
+int listen(int, int);
+}
+namespace _Wrappers {
+// [d2linux P3.4c] these go through the raw syscall: the ::bind/::listen/
+// ::accept extern-C references linked to a local thunk of the same name (the
+// api-header's winsock-shape declaration merged with the libc one), which
+// recursed into itself the moment QServer98 bound its :4000 listener.
+int bind(SOCKET s, const struct ::sockaddr* name, int namelen) {
+    return (int)syscall(SYS_bind, (int)s, name, (socklen_t)namelen);
+}
+int listen(SOCKET s, int backlog) {
+    return (int)syscall(SYS_listen, (int)s, backlog);
+}
+SOCKET accept(SOCKET s, struct ::sockaddr* addr, int* addrlen) {
+    // the tree's winsock shapes spell addrlen as int* (D2Net/Safesock fallback).
+    // SYS_accept lacks a i386 syscall number — accept4(2) with flags=0 is the
+    // same semantic.
+    socklen_t len = addrlen ? (socklen_t)*addrlen : 0;
+    long out = syscall(SYS_accept4, (int)s, addr, addrlen ? &len : (socklen_t*)nullptr, 0);
+    if (addrlen) *addrlen = (int)len;
+    return (SOCKET)out;
+}
+void WSASetLastError(int iError) {
+    // The socket layer's error read (WSAGetLastError) maps errno; the explicit
+    // set parks the winsock word in the same tls slot the kernel32 surface uses.
+    tls_lastError = iError;
+}
+}  // namespace _Wrappers
+
+void __stdcall ExitThread(DWORD dwExitCode) {
+    // QServer98's listener threads end themselves here; on the shim's thread
+    // model (CreateThread's D2Thread) the pthread exit value carries the code.
+    pthread_exit((void*)(uintptr_t)dwExitCode);
+}
+
+// IO completion ports: declaration-only for QServerNT (see d2_linux_api.h —
+// bUseNtLocalMode never selects this stack for a realm game server). The bodies
+// return failure so a call would name itself here rather than fabricate IOCP.
+HANDLE __stdcall CreateIoCompletionPort(HANDLE FileHandle, HANDLE ExistingCompletionPort,
+                              ULONG_PTR CompletionKey, DWORD NumberOfConcurrentThreads) {
+    (void)FileHandle; (void)ExistingCompletionPort; (void)CompletionKey; (void)NumberOfConcurrentThreads;
+    tls_lastError = 1;
+    return NULL;
+}
+BOOL __stdcall GetQueuedCompletionStatus(HANDLE CompletionPort, LPDWORD lpNumberOfBytesTransferred,
+                               PULONG_PTR lpCompletionKey, LPOVERLAPPED* lpOverlapped, DWORD dwMilliseconds) {
+    (void)CompletionPort; (void)lpNumberOfBytesTransferred; (void)lpCompletionKey; (void)lpOverlapped; (void)dwMilliseconds;
+    tls_lastError = 1;
+    return FALSE;
+}
+
+// --- [d2linux P3.4c] codec DLL fail-softs, conforming to d2_platform.h's
+// exact spellings (extern "C" __stdcall) — a server never plays cinematics.
+extern "C" void* __stdcall SmackOpen(const char* szName, uint32_t dwFlags, uint32_t dwExtraBuf) { (void)szName; (void)dwFlags; (void)dwExtraBuf; return nullptr; }
+extern "C" void __stdcall SmackClose(void* pSmack) { (void)pSmack; }
+extern "C" int32_t __stdcall SmackDoFrame(void* pSmack) { (void)pSmack; return -1; }
+extern "C" void __stdcall SmackNextFrame(void* pSmack) { (void)pSmack; }
+extern "C" int32_t __stdcall SmackWait(void* pSmack) { (void)pSmack; return -1; }
+extern "C" void __stdcall SmackToBuffer(void* pSmack, uint32_t nLeft, uint32_t nTop, uint32_t nPitch, uint32_t nDestHeight, void* pBuffer, uint32_t dwFlags) { (void)pSmack; (void)nLeft; (void)nTop; (void)nPitch; (void)nDestHeight; (void)pBuffer; (void)dwFlags; }
+extern "C" void* __stdcall BinkOpen(void* hFile, uint32_t dwFlags) { (void)hFile; (void)dwFlags; return nullptr; }
+extern "C" void __stdcall BinkClose(void* pBink) { (void)pBink; }
+extern "C" int32_t __stdcall BinkDoFrame(void* pBink) { (void)pBink; return -1; }
+extern "C" void __stdcall BinkNextFrame(void* pBink) { (void)pBink; }
+extern "C" int32_t __stdcall BinkWait(void* pBink) { (void)pBink; return -1; }
+extern "C" int32_t __stdcall BinkCopyToBuffer(void* pBink, void* pDest, int32_t nDestPitch, uint32_t nDestHeight, uint32_t nDestX, uint32_t nDestY, uint32_t dwFlags) { (void)pBink; (void)pDest; (void)nDestPitch; (void)nDestHeight; (void)nDestX; (void)nDestY; (void)dwFlags; return -1; }
+extern "C" int32_t __stdcall BinkSetSoundSystem(void* (__stdcall* pfnOpen)(uint32_t), uint32_t dwParam) { (void)pfnOpen; (void)dwParam; return -1; }
+extern "C" void* __stdcall BinkOpenDirectSound(uint32_t dwParam) { (void)dwParam; return nullptr; }
+extern "C" uint32_t __stdcall BinkDDSurfaceType(void* pDDSurface) { (void)pDDSurface; return 0; }
+extern "C" int32_t __stdcall ijlInit(void* pJpegCoreProps) { (void)pJpegCoreProps; return -1; }
+extern "C" int32_t __stdcall ijlFree(void* pJpegCoreProps) { (void)pJpegCoreProps; return -1; }
+extern "C" int32_t __stdcall ijlWrite(void* pJpegCoreProps, int32_t nWriteOption) { (void)pJpegCoreProps; (void)nWriteOption; return -1; }

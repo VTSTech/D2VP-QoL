@@ -303,7 +303,14 @@ void DumpAllThreads(const char* pszReason) {
     D2BOOT_MarkFmt("hangwatch: === dump end (%d threads) ===", nDumped);
 }
 
+// VP-BEGIN [d2linux P3.4c] the linux shim's LPTHREAD_START_ROUTINE is the
+// plain calling convention; the PE keeps WINAPI. Same thread, same body.
+#ifdef _WIN32
 DWORD WINAPI HangWatchThreadProc(LPVOID) {
+#else
+DWORD HangWatchThreadProc(LPVOID) {
+#endif
+// VP-END
     for (;;) {
         Sleep(2000);
         if (!g_nBeatSeq) continue; // armed, but the main loop has not started yet

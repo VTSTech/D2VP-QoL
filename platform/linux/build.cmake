@@ -214,7 +214,8 @@ endif()
 add_executable(d2linux
     platform/linux/d2_linux_main.cpp
     platform/linux/d2_linux_video.cpp
-    platform/linux/d2_linux_audio.cpp)
+    platform/linux/d2_linux_audio.cpp
+    platform/linux/d2_linux_realm.cpp)
 target_compile_features(d2linux PRIVATE cxx_std_17)
 target_compile_definitions(d2linux PRIVATE D2LINUX_BUILD_ID="${D2LINUX_BUILD_ID}")
 target_link_libraries(d2linux PRIVATE ${D2_SDL3_TARGET})
@@ -272,6 +273,16 @@ set(D2LINUX_GAME_SOURCES
     Source/Fog/Src/LogManager.cpp
     Source/Fog/Src/String/FogString.cpp
     Source/Fog/Src/AsyncData.cpp
+    # [d2linux P3] the game-server rung: Fog QServer (CONNECTIONTYPE_SERVER host path)
+    Source/Fog/Src/QServer/QServer.cpp
+    Source/Fog/Src/QServer/QServerNT.cpp
+    Source/Fog/Src/QServer/QServer98.cpp
+    # [d2linux P3] the D2Game-side server logic (game list, tokens, SGAMEDATA state)
+    Source/D2Game/GAME/Server.cpp
+    # [d2linux P3 server rung] the full game-logic modules: D2Common (78 TUs:
+    # items/units/stats/drlg/tables) + D2Game (113 TUs: the server game logic)
+    # + their globals. Onboarding globs — pin to the explicit list once the
+    # closure is green, per the slice charter.
     Source/Fog/Src/Safesock.cpp
     Source/Fog/Source/SFile.cpp
     Source/Fog/Source/SSComp.cpp
@@ -297,12 +308,14 @@ set(D2LINUX_GAME_SOURCES
     3rdparty/Storm/3rdparty/zlib/trees.cpp
     3rdparty/Storm/3rdparty/zlib/uncompr.cpp
     3rdparty/Storm/3rdparty/zlib/zutil.cpp
+    3rdparty/crashy/Report.cpp
     Redivivus/d2_crt_impl.cpp
     Redivivus/d2_crt_support.cpp
     Source/D2Hell/D2Hell.cpp
     Source/D2Lang/D2Lang.cpp
     Source/D2Lang/StrTable/strtable.cpp
     Source/D2Lang/Unicode/UNISYS.cpp
+    Source/globals/crashy.cpp
     Source/globals/D2Lang.cpp
     Source/globals/D2Hell.cpp
     Source/globals/Fog.cpp
@@ -314,6 +327,89 @@ set(D2LINUX_GAME_SOURCES
     # get weak definitions in platform/linux/d2_linux_globals_step1.cpp that
     # yield to globals.cpp's strong ones when step 2 brings it in.
 )
+
+# [d2linux P3 server rung] the Bnclient protocol module (BNCS client logic:
+# BnSend, net_sid, SRP, IDEA cipher, message queues, download state, gateway,
+# cache) — Server.cpp's BNCS-callback surface pulls it; pure protocol, no UI.
+file(GLOB_RECURSE D2LINUX_BNCLIENT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Source/Bnclient/*.cpp")
+# [d2linux P3 server rung] D2Common + D2Game module sets (globs during onboarding;
+# pin to the explicit list once the closure is green, per the slice charter)
+# [d2linux P3] the Fog-side servers the QServer rung links: the Excel/txt table
+# engine, skill formulas, and Fog's own D2Net/queue/socket TUs
+file(GLOB_RECURSE D2LINUX_FOG_SERVER_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/Source/Fog/Src/Excel.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/Fog/Skills.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/Fog/Src/D2Net.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/Fog/Src/D2QSQueue.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/Fog/Src/D2QSSocket.cpp")
+file(GLOB_RECURSE D2LINUX_D2NET_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Source/D2Net/*.cpp")
+file(GLOB_RECURSE D2LINUX_D2CMP_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Source/D2CMP/*.cpp")
+# [d2linux P3.4c] the boot-chain modules: the exe host + the client modules.
+# The 1.14d realm server has no standalone binary — realms run the full client
+# engine headless (the gs-native architecture). Renderer outputs go through the
+# shim stubs (ddraw/user32/SDL offscreen).
+file(GLOB_RECURSE D2LINUX_BOOTCHAIN_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/Source/Game/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Client/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2gfx/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Win/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Sound/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Gdi/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Launch/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Multi/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2MCPClient/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2Direct3D/*.cpp"
+    "${CMAKE_SOURCE_DIR}/Source/D2DDraw/*.cpp")
+file(GLOB_RECURSE D2LINUX_D2COMMON_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Source/D2Common/*.cpp")
+file(GLOB_RECURSE D2LINUX_D2GAME_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Source/D2Game/*.cpp")
+list(APPEND D2LINUX_GAME_SOURCES ${D2LINUX_D2COMMON_SOURCES} ${D2LINUX_D2GAME_SOURCES}
+    ${D2LINUX_BNCLIENT_SOURCES} ${D2LINUX_FOG_SERVER_SOURCES} ${D2LINUX_D2NET_SOURCES} ${D2LINUX_D2CMP_SOURCES}
+    Source/globals/D2Common.cpp
+    Source/globals/D2Game.cpp
+    Source/globals/D2CMP.cpp
+    Source/globals/D2Net.cpp
+    Source/globals/Bnclient.cpp
+    ${D2LINUX_BOOTCHAIN_SOURCES}
+    Source/globals/D2Client.cpp
+    Source/globals/D2gfx.cpp
+    Source/globals/D2Win.cpp
+    Source/globals/D2Sound.cpp
+    Source/globals/D2Gdi.cpp
+    Source/globals/D2Launch.cpp
+    Source/globals/D2Multi.cpp
+    Source/globals/D2MCPClient.cpp
+    Source/globals/D2Direct3D.cpp
+    Source/globals/D2DDraw.cpp
+    Source/globals/globals.cpp
+    # [d2linux P3] surfaced by the closure loop: Fog's skill-formula compiler
+    # (module root, not Src/), the Bnclient SRP protocol TU (g_pSrpContext's
+    # home), the D2Client stpl_SGAMEDATA instantiation TU (TSExplicitList
+    # <SGAMEDATA> template instantiations — data structures, not UI), and the
+    # fork's VanillaPlusCore (ALTTOGGLE_BuildIniPath's definition).
+    Source/Fog/Skills.cpp
+    Source/Bnclient/SRP.cpp
+    Source/Bnclient/SRP.cpp
+    Source/Bnclient/SHA.cpp
+    Source/Bnclient/SHA1.cpp
+    # D2Client-side SRP (AtexitCleanup) + the Game-namespace SGAMEDATA funcs
+    Source/D2Client/Net/SRP.cpp
+    Source/D2Client/GAME/Game/SGAMEDATA.cpp
+    # [d2linux P3.4c] surfaced by the boot-chain closure: Storm's debug-chain
+    # + command-registration + BMP-decode TUs, and the fork's diagnostic layer
+    # (D2BOOT marks + hangwatch — previously PE-only, now server-relevant)
+    3rdparty/Storm/Storm.cpp
+    3rdparty/Storm/Source/SCMD.cpp
+    3rdparty/Storm/Source/SBMP.cpp
+    Redivivus/d2_boot.cpp
+    Redivivus/d2_hangwatch.cpp
+    Source/D2Client/GAME/SCmd.cpp
+    Source/D2Client/GAME/Game/stpl_SGAMEDATA.cpp
+    Source/D2Client/GAME/stpl_SGAMEDATA.cpp
+    Source/D2Client/UI/stpl_SGAMEDATA.cpp)
+    # VanillaPlusCore.cpp deliberately NOT in the slice: it pulls the D2DDraw
+    # renderer header (COLORREF clash) for its option-page code. Its one symbol
+    # the server TUs need, ALTTOGGLE_BuildIniPath, rides as a weak definition
+    # in d2_linux_globals_step1.cpp until a server-owned helper replaces it.
 
 # The shim layer (this track's code) and the crash twin.
 set(D2LINUX_SHIM_SOURCES
@@ -371,7 +467,8 @@ add_custom_target(d2linux_platform_shadow
 # ---------------------------------------------------------------------------
 target_sources(d2linux PRIVATE ${D2LINUX_SHIM_SOURCES})
 if(D2LINUX_ARCH STREQUAL "i386")
-    target_sources(d2linux PRIVATE ${D2LINUX_GAME_SOURCES})
+    message(STATUS "GAME-SRC-DUMP: ${D2LINUX_GAME_SOURCES}")
+target_sources(d2linux PRIVATE ${D2LINUX_GAME_SOURCES})
     # [d2linux M2 round 3] gates the host MPQ probe in d2_linux_main.cpp: the
     # probe calls D2Hell::ARCHIVE_LoadMPQ / Storm::Source::SFile, which only
     # exist in the i386 game-slice link (charter R1 keeps native out).

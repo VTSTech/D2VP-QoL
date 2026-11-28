@@ -174,6 +174,17 @@ apply "BOOL IsBadCodePtr(FARPROC lpfn);" \
       's|^BOOL IsBadCodePtr(FARPROC lpfn);|extern "C" {\nBOOL IsBadCodePtr(FARPROC lpfn);|' 1
 apply "int ReleaseDC(HWND hWnd, HDC hDC);" \
       's|int ReleaseDC(HWND hWnd, HDC hDC);|int ReleaseDC(HWND hWnd, HDC hDC);\n}  // extern "C"|' 1
+# 17. [d2linux P3] PALETTEENTRY gains the packed uint32 assignment the
+#     D2CMP/Draw.cpp palette-table sites need when a game tagPALETTEENTRY
+#     converts across (the tag carries operator uint32_t upstream). One
+#     member, linux-guarded shape-for-shape with the PE's SDK semantics.
+#     z-mode: the replacement embeds a newline inside the struct.
+# 18. [d2linux P3.4c] GetTickCount is the PE's stdcall (fn-pointer assignments
+#     across the client TUs type it __stdcall; the cdecl spelling broke them).
+apply "DWORD GetTickCount();" \
+      's|DWORD GetTickCount();|DWORD __stdcall GetTickCount();|' 1
+apply "struct PALETTEENTRY { BYTE peRed; BYTE peGreen; BYTE peBlue; BYTE peFlags; };" \
+      's/struct PALETTEENTRY { BYTE peRed; BYTE peGreen; BYTE peBlue; BYTE peFlags; };/struct PALETTEENTRY { BYTE peRed; BYTE peGreen; BYTE peBlue; BYTE peFlags;\n    PALETTEENTRY\& operator=(uint32_t v) { peRed = (BYTE)v; peGreen = (BYTE)(v >> 8); peBlue = (BYTE)(v >> 16); peFlags = (BYTE)(v >> 24); return *this; } };/' 1 z
 
 # The shadow self-identifies so nobody mistakes it for the tree file.
 sed -i "1i // GENERATED at configure time by platform/linux/mk-platform-shadow.sh — do not edit." "$TMP"

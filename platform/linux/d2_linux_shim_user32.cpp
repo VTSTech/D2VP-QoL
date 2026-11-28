@@ -689,8 +689,8 @@ LONG __stdcall ChangeDisplaySettingsA(DEVMODEA*, DWORD) {
     return 0;   // DISP_CHANGE_SUCCESSFUL
 }
 
-void* __stdcall MonitorFromWindow(HWND, DWORD) {
-    return (void*)(uintptr_t)1;   // the single virtual monitor
+HMONITOR __stdcall MonitorFromWindow(HWND, DWORD) {
+    return (HMONITOR)(uintptr_t)1;   // the single virtual monitor
 }
 
 BOOL __stdcall GetMonitorInfoA(void* hMonitor, MONITORINFO* lpmi) {
@@ -871,12 +871,14 @@ BOOL __stdcall SetCursorPos(int X, int Y) {
     return TRUE;
 }
 
-BOOL __stdcall GetCursorPos(struct POINT* lpPoint) {
+BOOL __stdcall GetCursorPos(void* lpPoint) {
+    // All callers' shapes are the same 2×long {x,y} (POINT/tagPOINT).
+    struct Pt2 { long x; long y; };
     if (!lpPoint) return FALSE;
     float x = 0, y = 0;
     SDL_GetGlobalMouseState(&x, &y);
-    lpPoint->x = (long)x;
-    lpPoint->y = (long)y;
+    ((Pt2*)lpPoint)->x = (long)x;
+    ((Pt2*)lpPoint)->y = (long)y;
     return TRUE;
 }
 
@@ -1116,3 +1118,11 @@ BOOL __stdcall GetWindowsDirectoryA(LPSTR lpBuffer, UINT uSize) {
 // (RunUser32SelfTest) — one harness, the full contract, CI-visible.
 
 }  // extern "C"
+
+
+void SetRect(LPRECT lprc, int left, int top, int right, int bottom) {
+    // d2_platform.h declares it; the M2 shim file never defined it (no caller
+    // in the M1/M2 slice — the client layout math brings the first ones).
+    if (!lprc) return;
+    lprc->left = left; lprc->top = top; lprc->right = right; lprc->bottom = bottom;
+}

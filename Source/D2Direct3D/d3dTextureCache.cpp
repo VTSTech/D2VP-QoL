@@ -294,13 +294,29 @@ void __fastcall D3DTEXCACHE_Free(D3DTextureCacheStrc * pCache, BOOL bInvalidateA
           pNodeBase = pCache->pNodeBuffer;
           pComIface = *(IUnknown**)&pNodeBase[nNodeIndex].pTexture;
           if (pComIface) {
-            pComIface->Release();
+#ifdef _WIN32
+  #ifdef _WIN32
+          pComIface->Release();
+#else
+          pComIface->lpVtbl->Release(pComIface);  // VP [d2linux P3.4c]
+#endif
+#else
+            pComIface->lpVtbl->Release(pComIface);  // VP [d2linux P3.4c] linux IUnknown = lpVtbl COM shape
+#endif
             *(uint32_t*)&pNodeBase[nNodeIndex].pTexture = 0;
           }
 
           pComIface2 = *(IUnknown**)&pNodeBase[nNodeIndex].pSurface;
           if (pComIface2) {
-            pComIface2->Release();
+#ifdef _WIN32
+  #ifdef _WIN32
+          pComIface2->Release();
+#else
+          pComIface2->lpVtbl->Release(pComIface2);  // VP [d2linux P3.4c]
+#endif
+#else
+            pComIface2->lpVtbl->Release(pComIface2);  // VP [d2linux P3.4c]
+#endif
             *(uint32_t*)&pNodeBase[nNodeIndex].pSurface = 0;
           }
 

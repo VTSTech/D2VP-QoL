@@ -1,0 +1,266 @@
+# d2-private-server — Phase 3 handoff (2026-11-28, session context)
+
+Read this first, then the fork's own `handoff.md` (main-line, separate lane), `plan.md`,
+`PHASE0/PHASE1.md` at `~/workspace/d2-private-server/`, and memory (d2-phase3-progress.md).
+
+## 1. What this project is
+
+A private Diablo II closed realm from **open-source / decompiled sources**, native Linux,
+no Wine, ending with **D2VP Gamble Refresh + Shared Stash working on the open-source
+server**. User's priority order (locked): (1) open-source server working on linux LAN
+(x86 box), (2) Gamble Refresh, (3) Shared Stash, (4) Pi arm64 last. The Pi's public realm
+(d2vp.vts-tech.org) stays on the proven d2gs-native stack until the open-source server
+is field-proven.
+
+## 2. Live state (do not re-derive)
+
+- **Phase 0–2 DONE, field-proven**: x86 + Pi5 realms run d2gs-native (Mach-O loader) —
+  real client 2-players-in-one-game verified on both. Public realm live
+  (d2vp.vts-tech.org → 23.233.37.59, ports 6112/4000 forwarded to Pi 192.168.0.15,
+  18080 admin LAN-only). Accounts: test/test, VTSTech/VTSTech (admin).
+- **Work trees** (all under `~/workspace/d2-private-server/`):
+  - `d2vp-qol/` — `D2VP-QoL` branch `linux` clone (upstream tip 930302f) **with our
+    Phase-3 commits on top: d1d6e2b, 8d356eb, 95e92d4** (NOT pushed upstream). Build
+    dir `build-i386/` (i386 multilib, console-only SDL).
+  - `d2-dedicated-server/` — the bridge stack (b661cac + our compose overrides +
+    `game-data/mac/d2-1.14d-minimal-mac.tgz` pinned + Dockerfile patch: REALMD_TARGET
+    args + local-first game data). Its `zig-out/bin/stress-e2e` is the clientless
+    verifier. Deploy: `deploy/compose.override.yaml` (LAN advertise, REALMD_ADMINS,
+    D2GS_MAX_GAMES=25→clamps 7, pg-data volume). **scripts/up.sh does down→up**
+    (deterministic; the stale-gsid fix).
+  - `d2-server-arm64/` — the public GitHub repo (VTSTech/d2-server-arm64), ops
+    scripts + `idle-game.sh` v3 (clientless CLI host) + ddns-cloudflare.sh.
+  - `d2-114d-mac/` — the Mach-O (only needed by the bridge, not by d2linux).
+- **Zig 0.16.0** at `~/workspace/d2-private-server/toolchain/zig-x86_64-linux-0.16.0/`
+  (system zig 0.14.1 is wrong for d2-dedicated-server builds).
+- r2: use `d2-private-server/tools/` portable (system r2 broken).
+- Clientless host CLI binaries: `d2-server-arm64/bin/clientless-{x86_64,aarch64}`
+  (rebuilt from `~/.cache/zig/p/clientless-0.1.0-*.tar.gz` if lost).
+- Realms: x86 = 192.168.0.16 (LAN test target for P3.7), Pi = 192.168.0.15 (public).
+  Admin API on :18080 (bearer `realmd-local-admin` or REALMD_ADMINS accounts).
+
+## 3. Phase 3 state — where we are exactly
+
+**The complete engine links: `d2linux` 97.6 MB i386 ELF, ~480 TUs, commit 95e92d4.**
+Every module from decompiled source: Storm, Fog (QServer/Excel/Skills/D2QS), D2Hell,
+D2Lang, D2Net, D2CMP, D2Common (78), D2Game (113, incl. quests/AI/skills +
+VanillaPlusStash/Combat fork TUs), Bnclient (full BNCS), D2Client (full UI), D2gfx/
+D2Win/D2Sound/D2Gdi/D2Launch/D2Multi/D2MCPClient/D2Direct3D/D2DDraw, the Game exe
+module (ApplicationMain), globals.cpp (strong central-data TU), fork diagnostics
+(d2_boot.cpp/d2_hangwatch.cpp in-slice; shim_crt's M1 D2BOOT copies removed as
+superseded). Codec DLLs (Smack/Bink/IJL) are fail-soft stubs (d2_platform.h spellings).
+`--smoke` green (SDL dummy drivers, 3 frames, exit 0).
+
+d2linux's own M-ladder (docs/linux-port.md): M0 ✓ → M1 ✓ → M2 ✓ → **M3 playable
+offline ← our server track goes here first** → M4 codecs (stubbed) → M5 networking.
+
+## 3.5 P3.4c-2 DONE (commit 9efa1da) — the server runs
+
+`d2linux --server --game-dir=server-data --server-name=NAME` boots the REAL
+fAPPMODE_client_ReturnAppMode chain (window created first, dummy video driver) through
+LoadDataForGame → LNG → UI_Init → strings → TXT tables → mode loop →
+NET_QServer_StartServer (mode 5), then returns sentinel **100** to RunServer, which
+ticks the cooperative trio forever: `D2HANGWATCH_Heartbeat();
+NET_D2GS_SERVER_HandleAnyIncomingPacket(); if (SrvProcessAllGames(1))
+QSERVER_DispatchAndCleanup(nullptr,0); Sleep(10);` — steady state printed as
+`QSERVER running=1 on :4000 (game 'NAME')`. VERIFIED: smoke green; process stable;
+`LISTEN 0.0.0.0:4000`; a TCP connect + 0x01 probe byte is accepted and survived.
+
+**The boot-killer ledger (each was its own bug, all stacked):**
+1. --server dispatched before SDL setup → no dummy driver → shim CreateWindowExA failed.
+   Fix: main() forces SDL_VIDEODRIVER/AUDIODRIVER=dummy for --server.
+2. Tracked-overflow (Fog overflow blocks) redesigned as ONE global registry in
+   Memory.cpp (8-byte header {pNext,pOwner}, bucket base%0x3ff, one pthread_once CS).
+   The per-manager chains nested manager locks (ABBA deadlock with the qserver threads)
+   and the cross-manager relink freed through a dangling old node after every moving
+   realloc — THE heap smasher behind the whole "nondeterministic TreasureClassEx crash"
+   frontier ("smallbin double linked list corrupted").
+3. RaiseException no-ops 0x406d1388 (MSVC thread-name raise): the PE debugger swallows
+   it first-chance; ours dispatched it to Fog's crash-dump thread →
+   UnhandledExceptionFilter → DumpLog → TerminateProcess(255) — the "silent exit(-1)"
+   under gdb (catch syscall exit_group was the tool that named it; `break exit` does
+   NOT catch the _exit path).
+4. CreateDIBSection sized rows the PE GDI way (stride=((w*bpp+31)/32)*4) — the old
+   w*h*bpp/8 overran per row under the font/palette writers (heap wrecked during
+   UI_Init).
+5. SMemAlloc/SMemHeapAlloc zero-fill on linux — the PE arena is VirtualAlloc-backed
+   (fresh pages zero); TSGrowableArray bucket growth ran TSList walks over malloc
+   garbage (gCelCmpCacheHandler static-init SEGV).
+6. VirtualAlloc's low cursor seeds from `sbrk(0)` + 64MB — the fixed 0x58000000 seed
+   landed INSIDE the grown brk heap; 64 NOREPLACE retries burned 4MB, then the fallback
+   handed out >2GB arenas where Storm's ~(ptr) terminators read POSITIVE and every walk
+   ran off. (ASan lesson: its global placement + PIE base break the encoding too — the
+   ASan build needs `-Wl,--image-base=0x40000000` to stay out of the shadow AND below
+   2GB; build dir build-i386-asan kept for future hunts.)
+7. QServer socket primitives (bind/listen/accept) go through raw syscalls — the ::bind
+   extern-C reference linked to a LOCAL self-recursive thunk (api-header winsock-shape
+   declaration merged with the libc symbol) → infinite recursion at the first bind.
+   accept uses accept4(0) (no SYS_accept on i386).
+8. d2_tid_of tags handle species: CreateThread returns D2Thread* ('THR ' tag);
+   OpenThread returns the NUMERIC TID. SuspendThread/ResumeThread no longer deref tids
+   (the hangwatch's first dump against qserver threads SEGV'd).
+9. fAPPMODE_client headless sentinel: once gbQServerRunning, return 100 — the mode
+   loop's next stop is the CLIENT's game entry (0x6C save upload needs a local
+   character save; a realm GS has none — realmd supplies characters via the protocol,
+   P3.5). Draw_UI_LoadGame tolerates a missing Loadingscreen.dc6 headlessly (the
+   minimal MPQ set has no UI art — the PE halts there).
+
+Diagnostics kept: TerminateProcess stderr backtrace dump, OutOfMemoryHandler stderr,
+Enter/LeaveCriticalSection rc+mutex-words on failure, main() line-buffered stdout,
+fAPPMODE stage + mode-loop marks, CompileTxt per-table trail (bUseTxt=0 on this boot —
+marks live in the lower path), mcheck probe point in main() (TEMP, remove when the
+hunt is over), hangwatch armed in RunServer + heartbeat in the tick loop.
+
+## 4. NEXT STEP (P3.5): the realm redis protocol
+
+Goal: realmd places games on the d2linux server via redis — the gs-native fleet/queue
+flow, now bound to this engine's QServer.
+
+**The contract (read these first, all under `~/workspace/d2-private-server/d2-dedicated-server/`):**
+- `packages/realm-proto/protocol.zig` — the BINARY packets that ride the redis keys:
+  Header {u16 size, u16 type, u32 seq} (8 bytes) + CreateGameReq(0x20){4 flag bytes,
+  name\0, password\0, desc\0} / JoinGameReq(0x21) / CreateGameReply{result u32, gameid
+  u32} / JoinGameReply{...} / AddrInfo{maxgame,gsid,ip[4],port} / UpdateGameInfo.
+  CREATE_OK=0 FAILED=1 NAME_TAKEN=2 SERVER_FULL=3; GAMEINFO_UPDATE=0 ENTER=1 LEAVE=2
+  PRESENT=3.
+- `apps/d2gs-native/store.zig` — the redis verbs (RESP): `ping`; `putHeartbeat` =
+  SET `realmd:gs:<gsid>` (info string incl `v=1.14d`) EX 90 + SADD `realmd:gs <gsid>`;
+  `popRequest` = LPOP `realmd:gsq:<gsid>` (raw packet bytes); `putReply` = SET
+  `realmd:gsreply:<seq>` EX 30; `pushEvent` = RPUSH `realmd:gsev` (cap 4096) EX 3600.
+- `apps/d2gs-native/realm.zig` — the GS-side loop (thread(): ping→publish→drain up to
+  8 requests→sleep 20ms; onCreateGame arms the request and the TICK THREAD performs the
+  engine call, then putReply keyed by the REQUEST's seq; announceBoot pushes AddrInfo).
+
+**The engine side is EASIER here than in gs-native**: the Mach-O needed raw addresses
+(game_create=0x1ac3f3 etc.); our binary links the REAL decompiled equivalents —
+grep Source/D2Game for GAME_CreateGame (the 0x67 handler fn), SERVER_IsTokenValid,
+the game-from-id/unlock pair QSERVER_DispatchAndCleanup uses, CleanUpClient,
+FindPlayerByName. The seat table (gs_seats.zig) exists here as the engine's own
+client tables.
+
+**Implementation shape for d2linux:**
+- `platform/linux/d2_linux_realm.cpp` + `.h`: a minimal RESP client (parse the 3
+  simple reply types: +OK/-err/:int/$bulk/*array — no deps, plain sockets), the store
+  verbs above, and the realm thread. Config: --realm-store=host:port (default
+  192.168.0.15:6379), --realm-ip=<advertised IP> (NEVER 127.0.0.1 — the memory rule),
+  --realm-port=4000, gsid derived like gs-native (hostname hash).
+- onCreateGame: parse the req, call the engine's game-create with the realm's
+  name/password/desc/flags (null client is survivable — gs-native proved which uses
+  need guarding), run the create SYNCHRONOUSLY from the realm thread (our tick loop is
+  the same thread in d2linux — serialize by calling create INSIDE the tick loop
+  iteration: arm a pending-create the tick loop performs, reply when done — mirror
+  realm.zig's req_pending/req_done handshake), putReply.
+- onJoinGame: seat the character — the GAMELOGON path (chardb place equivalent: realmd
+  sends the .d2s bytes? read fleet.zig notifyJoin + store.zig for the join payload;
+  gs-native chardb.zig is the wire shape).
+- Events: GAMEINFO_ENTER/LEAVE from the engine's enter/leave paths (hook where the
+  0x6A/0x6B notifications run) + PRESENT periodic.
+- Wire the realm thread into RunServer's steady state (spawn one pthread alongside the
+  tick loop, or poll inside the tick loop every iteration — the tick loop sleeps 10ms,
+  realm.zig polls 20ms — simplest: drain the queue inside the tick loop every ~20ms).
+
+**Verification (before P3.7):** with the Pi's realm stack UP (192.168.0.15), run
+d2linux --server --realm-store=192.168.0.15:6379 --realm-ip=192.168.0.16 → the realmd
+admin (:18080) must show the new GS in the fleet; create a game from the real D2VP
+client → realmd routes it to gsid(d2linux) → the client's GAMELOGON lands on :4000.
+
+The decomp path to replicate (all functions are IN the linked binary now):
+- `Source/D2Client/ClientModeInGame.cpp:868 NET_QServer_StartServer()` — the OBNET_HOST
+  branch: `D2Net::Game::Server::QSERVER_CreateAndInit(CONNECTIONTYPE_SERVER,
+  GAMETYPE_SINGLEPLAYER_UNCAPPED)` → `NET_SetPlayersCount(8)` →
+  `NET_HACK_SetUseQServerHack(0)` → `NET_D2GS_ConnectToServer(...)` →
+  `MessageGameLoop(GameLoopFuncInitGame)` →
+  `D2Game::GAME::Server::QSERVER_SetGlobalInstance(&gQServerGameState,
+  &gInterfaceConfig1)` → `gbQServerRunning = 1` → `QSERVER_InitializeServerState()`
+  → wait-for-connection (`CLIENTMODE_WaitForQServerConnection`).
+- The server tick (mac-tcpip-host-path doc + QSERVER_CooperativeThreadMain):
+  `NET_D2GS_SERVER_HandleAnyIncomingPacket(); if (QSERVER_TickAllGames(1))
+  QSERVER_DispatchAndCleanup(0,0); Sleep(10|30);` — the host loop we drive.
+- Before any of that the engine needs foundations + data:
+  1. Static init pass (D2RunCppStaticInitializers — already runs via the ELF ctor;
+     `platform/linux/d2_linux_static_init.cpp` — may need entries for the new TUs'
+     StaticInit_* functions, grep them).
+  2. MPQs through D2Hell::ARCHIVE_LoadMPQ (the M2 `--mpq-check` flow already opens
+     each archive; the server needs the FULL minimal set — d2-dedicated-server's
+     `game-data/mac/d2-1.14d-minimal-mac.tgz` is the pinned source, or the user's
+     install). Use `--game-dir=PATH` (already implemented).
+  3. Txt tables: `TXT_LoadAllTxtTables` (D2Common; the client chain calls it via
+     LoadDataForGame → TABLES_LoadStrings). Grep the decomp for the exact name and
+     prerequisites (D2Lang strings load first?).
+  4. D2Game init: check what `pfModes_EnterGame` (Source/D2Client/GAME/Game/) does
+     before the QServer path.
+- Implementation shape: extend `platform/linux/d2_linux_main.cpp` with a `--server`
+  mode: parse `--server [--game-dir=PATH]`, run foundations + data, then call the
+  functions above directly (NO MessageGameLoop/Win32 pump — our own loop calls the
+  tick trio), bind/advertise :4000, print a gs-native-style `QSERVER running` banner.
+  Keep `--smoke` green (regression gate after every edit).
+- **d2gs-native's `apps/d2gs-native/realm.zig` is the behavioral reference** for the
+  redis protocol (P3.5): fleet publish (`realmd:gs` set + `realmd:gs:<gsid>` string
+  `v=1.14d`), create/join via `realmd:gsq:<gsid>` lists, replies on
+  `realmd:gsreply:<seq>`, events on `realmd:gsev`, chardb from PG via realmd's own
+  paths. realmd's `apps/realmd/fleet.zig` + `store.zig` are the realm-side contract.
+  NOTE: realmd reads gs replies for CREATE/JOIN; the GS must also implement
+  JOINGAMEREQ char seating (chardb.place equivalent — d2linux side reads .d2s from
+  PG-saved bytes via the store; see gs-native chardb.zig for the wire shape).
+
+## 5. Gotchas that cost time (do not repeat)
+
+- **Elaborated-type in a namespace**: `struct sockaddr` inside `namespace _Wrappers`
+  forward-declares a NEW `_Wrappers::sockaddr` — spell `::sockaddr`.
+- **Shim statics must be declared before first use** (forward-declare above the user).
+- **Namespace open/close balance** when appending to d2_linux_globals_step1.cpp
+  (it already has several namespace blocks; count braces).
+- **mk-platform-shadow.sh**: never insert an `apply` call mid-way through another
+  multi-line `apply`; z-mode for newline-bearing patches; after editing the script
+  `rm -f build-i386/platform-shadow/d2_platform.h` or the stale shadow hides changes.
+  Current patches: #17 PALETTEENTRY packed-uint32 operator, #18 GetTickCount __stdcall.
+- **bash `$RANDOM` re-expands per reference** — passwords/ids diverge. Capture once.
+- **Piping build output through `tail` truncates error detail** — tee to a file.
+- **d2_platform.h owns codec/COM/time declarations** (extern "C" __stdcall) — conform
+  shim definitions to ITS spellings; don't invent new ones. Codec block:
+  d2_platform.h ~line 875-895.
+- **The tree owns COM shapes**: DirectDraw.h's IDirectDraw1/D2DDObj vtable structs;
+  the M2 ddraw shim's D2DDObjFull is {lpVtbl}-headed — pointers cross by cast.
+  DirectDrawCreate's ONE declaration = d2_platform.h (GUID*, IDirectDraw1**,
+  IUnknown*); the shim + self-test conform to it (see d2_linux_main.cpp's ddObj).
+- **IUnknown on linux** = the compat layer's {lpVtbl} body (QueryInterface/AddRef/
+  Release fn pointers); D3D cache TUs + DirectDraw.cpp carry guarded VP edits for the
+  C++->lpVtbl spelling switch. PE behavior byte-identical.
+- **Fork convention**: guarded edits are `// VP-BEGIN [d2linux ...] ... // VP-END`,
+  linux-only `#ifdef _WIN32/#else`, PE behavior identical.
+- **glibc-fd HANDLE model**: d2_fd_of(HANDLE) resolves fds (0<h<4096); CloseHandle
+  closes fds. VirtualAlloc = 64KB-aligned low-cursor mmap (0x58000000 up, below 2GB —
+  the TSList signed-pointer encoding fix from Phase 0).
+- **Test accounts/chars**: test/test, VTSTech/VTSTech (admin); chars must be
+  **non-ladder expansion** to see idle-host games (game lists filter by char type).
+- **gs-native chardb seat leak**: leaked seats need `restart gs-native` (Pi gotcha;
+  d2linux's own server should implement the reaper instead).
+- **Realms**: x86 = 192.168.0.16 (LAN; P3.7 target), Pi = 192.168.0.15 (public).
+  Old `realmd-data` docker volume is a previous-era leftover (bnftp dir, not PG).
+
+## 6. Definitions of done
+
+- P3.4c: `d2linux --server` runs, binds :4000, logs `QSERVER running=1`, and a real
+  D2VP client through realmd reaches world entry (P3.7 on LAN .16).
+- P3.5: realmd places a game on the d2linux server via redis (fleet registered,
+  create/join queues answered, replies consumed).
+- P3.7: real client in-world on a d2linux-hosted game; 2 players (clientless idle
+  host or second client).
+- P3.8: a gamble-refresh click from the real client re-rolls vendor stock
+  (server-side d2vp.ini `gamble_refresh=1`; R241 vendor ids 0x93/0xc7/0xfe/0x195/
+  0x200/0x202; the fork's gamble server logic is in the compiled D2Game TUs).
+- P3.9: shared stash per-account on the realm (VanillaPlusStash.cpp native path;
+  pools `_d2vp_shared_<account>.sss`; client 0x4F ClickButton handler now native —
+  no DLL hook; the old hook's "dispatch struct vs frame" problem does not exist
+  in the native build because we're IN D2Game's real context).
+- P3.6: the aarch64 build passes the same e2e on the Pi (zig `-Dtarget=aarch64-linux-musl`
+  for host tools; the game slice is i386 — check D2LINUX_ARCH handling for a 64-bit
+  host + i386 game slice, mirroring the x86_64 CI shape).
+
+## 7. If resuming after a break
+
+1. `cd ~/workspace/d2-private-server/d2vp-qol && git log --oneline | head -3` — verify
+   95e92d4 is tip.
+2. Rebuild: `cmake --build build-i386 --target d2linux` (config exists).
+3. `./build-i386/d2linux --smoke` must be green before any new work.
+4. Read §4 and continue with the `--server` mode in d2_linux_main.cpp.

@@ -240,7 +240,36 @@ typedef struct _devicemodeA DEVMODEA, *LPDEVMODEA;
 typedef struct _EXCEPTION_RECORD EXCEPTION_RECORD, *PEXCEPTION_RECORD;
 typedef struct _CONTEXT CONTEXT, *LPCONTEXT;
 typedef struct _EXCEPTION_POINTERS EXCEPTION_POINTERS, *PEXCEPTION_POINTERS;
-struct tagCANDIDATELIST { uint32_t dwStyle; };
+// (DWORD not yet in scope this early in the header — the M1 spellings here
+// predate the win32 typedefs; use the ABI-identical unsigned long)
+struct tagCANDIDATELIST {
+    unsigned long dwSize;      // 0x00
+    unsigned long dwStyle;     // 0x04
+    unsigned long dwCount;     // 0x08
+    unsigned long dwSelection; // 0x0c
+    unsigned long dwPageStart; // 0x10
+    unsigned long dwPageSize;  // 0x14
+    unsigned long dwOffset[1]; // 0x18 — variable-length; Chat.cpp sizes from dwSize
+};  // [d2linux P3.4c] completed to the real imm.h layout (DWORD spelling —
+    // Chat.cpp's pointer arithmetic yields DWORD*); was M1's dwStyle-only probe
+// BITMAPINFOHEADER: no tree header owns the body (D2Gdi/Windowed.h only
+// aliases it) — the compat layer is the windows.h stand-in, so the canonical
+// 40-byte win32 shape rides here.
+struct __attribute__((packed)) tagBITMAPINFOHEADER {
+    unsigned long biSize;         // DWORD
+    long biWidth;                 // LONG
+    long biHeight;                // LONG
+    unsigned short biPlanes;      // WORD
+    unsigned short biBitCount;    // WORD
+    unsigned long biCompression;  // DWORD
+    unsigned long biSizeImage;    // DWORD
+    long biXPelsPerMeter;         // LONG
+    long biYPelsPerMeter;         // LONG
+    unsigned long biClrUsed;      // DWORD
+    unsigned long biClrImportant; // DWORD
+};  // (raw spellings: this region of the header precedes the d2_platform include)
+typedef tagBITMAPINFOHEADER BITMAPINFOHEADER, *PBITMAPINFOHEADER, *LPBITMAPINFOHEADER;
+
 // RGBQUAD: upstream's regen defines the struct body itself in D2CMP/Draw.h
 // under #ifndef _WIN32 (packed + typed), so this is ONLY the forward alias —
 // the struct completes later in D2CMP/Draw.h.

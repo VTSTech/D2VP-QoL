@@ -1,0 +1,742 @@
+// [d2linux P3.5] the realm client — see d2_linux_realm.h for the contract.
+//
+// Mirrors apps/d2gs-native/realm.zig's thread + handlers on the same wire
+// shapes, with the engine work done through the linked decompiled functions:
+// GAME_CreateBattleNetGame is the real multi-game realm create (its gameid is
+// the u16 QServer token it issues — unique per game, what the client's
+// GAMELOGON carries back, and what realmd files the create under).
+
+#include "d2_linux_realm.h"
+
+// NOTE: the glibc socket headers are deliberately NOT included — the forced
+// include chain (d2_linux_api.h) carries the tree's own sockaddr/in_addr
+// shapes, and a second spelling from <sys/socket.h>/<netinet/in.h> collides
+// with them (the same policy d2_linux_shim_win32.cpp documents). The few libc
+// socket verbs this client needs are declared below, the sockaddr_in shape is
+// spelled locally, and the address parser is local too.
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+// socket/connect/send/recv/htons are the api header's d2_ macro-mapped
+// forwarders (d2_linux_api.h) — declared there, defined in the shim TU.
+
+#include "D2Game/GAME/Server.h"
+#include "Redivivus/d2_boot.h"
+
+namespace d2linux {
+namespace {
+
+// ---------------------------------------------------------------------------
+// realm-proto wire shapes (packages/realm-proto/protocol.zig) — i386 packed.
+// ---------------------------------------------------------------------------
+#pragma pack(push, 1)
+struct RmHeader {
+    uint16_t size;    // total packet length incl. header
+    uint16_t type;
+    uint32_t seqno;
+};
+static_assert(sizeof(RmHeader) == 8, "realm header must be 8 bytes");
+
+constexpr uint16_t kTypeCreateGame = 0x20;
+constexpr uint16_t kTypeJoinGame = 0x21;
+constexpr uint16_t kTypeUpdateGameInfo = 0x22;
+constexpr uint16_t kTypeCloseGame = 0x23;
+constexpr uint16_t kTypeAddrInfo = 0x24;
+
+struct RmAddrInfo {           // offsets: maxgame@8 gsid@12 ip@16 port@20
+    RmHeader h;
+    uint32_t maxgame;
+    uint32_t gsid;
+    uint8_t ip[4];
+    uint16_t port;
+};
+struct RmCreateGameReply {
+    RmHeader h;
+    uint32_t result;
+    uint32_t gameid;
+};
+struct RmJoinGameReply {
+    RmHeader h;
+    uint32_t result;
+    uint32_t gameid;
+};
+struct RmCloseGame {
+    RmHeader h;
+    uint32_t reserved;
+    uint32_t gameid;
+};
+struct RmUpdateGameInfo {
+    RmHeader h;
+    uint32_t flag;
+    uint32_t gameid;
+    uint32_t players;
+    uint32_t charlevel;
+    uint32_t charclass;
+    // followed by cstr charname, cstr account
+};
+#pragma pack(pop)
+
+constexpr uint32_t kCreateOk = 0;
+constexpr uint32_t kCreateFailed = 1;
+constexpr uint32_t kCreateNameTaken = 2;
+constexpr uint32_t kCreateServerFull = 3;
+
+constexpr uint32_t kGameInfoUpdate = 0;
+constexpr uint32_t kGameInfoEnter = 1;
+constexpr uint32_t kGameInfoLeave = 2;
+constexpr uint32_t kGameInfoPresent = 3;
+
+constexpr uint32_t kReplyTtlS = 30;
+constexpr uint32_t kHeartbeatTtlS = 90;
+constexpr uint32_t kEventCap = 4096;
+constexpr uint32_t kEventTtlS = 3600;
+
+// gs-native's gameFlags(): difficulty bits 12-14, gate bit 2, expansion bit 20
+// (0x10_0000), hardcore bit 11, ladder/game-type bit 21 — the exact set
+// GAME_CreateBattleNetGame decodes ((flags>>0xc)&7, flags&ARENAFLAG_Expansion,
+// flags>>0x15).
+uint32_t RealmGameFlags(uint8_t difficulty, bool expansion, bool hardcore, bool ladder) {
+    uint32_t f = ((uint32_t)(difficulty & 7)) << 12;
+    f |= 0x04;
+    if (expansion) f |= 0x100000;
+    if (hardcore) f |= 0x800;
+    if (ladder) f |= 0x200000;
+    return f;
+}
+
+// ---------------------------------------------------------------------------
+// state
+// ---------------------------------------------------------------------------
+RealmOptions g_opts;
+uint32_t g_gsid = 0;
+uint32_t g_seqno = 0;
+bool g_started = false;
+uint32_t g_liveGames = 0;  // games this realm client created and not yet closed
+
+long long NowMs() {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// gs-native identity(): a stable 32-bit id from the hostname.
+uint32_t ComputeGsid() {
+    char host[128] = {};
+    if (gethostname(host, sizeof(host) - 1) != 0 || !host[0]) {
+        snprintf(host, sizeof(host), "d2linux");
+    }
+    uint32_t h = 2166136261u;  // FNV-1a 32
+    for (const char* p = host; *p; ++p) {
+        h ^= (uint8_t)*p;
+        h *= 16777619u;
+    }
+    if (!h) h = 1;
+    return h;
+}
+
+// ---------------------------------------------------------------------------
+// the RESP client — one socket, reconnect on any failure, one thread's use.
+// ---------------------------------------------------------------------------
+struct SockAddrIn {
+    uint16_t family;   // AF_INET (2), host order here — filled via the bytes below
+    uint16_t port;     // network order
+    uint32_t addr;     // network order
+    uint8_t zero[8];   // sin_zero
+};
+
+static uint16_t Htons16(uint16_t v) {
+    return (uint16_t)((v >> 8) | (v << 8));
+}
+
+// inet_pton(AF_INET) without arpa/inet.h: "a.b.c.d" -> the network-order word.
+static bool ParseIpv4(const char* sz, uint32_t* pOut) {
+    unsigned a, b, c, d;
+    if (sscanf(sz, "%u.%u.%u.%u", &a, &b, &c, &d) != 4) return false;
+    if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+    *pOut = (uint32_t)a | ((uint32_t)b << 8) | ((uint32_t)c << 16) | ((uint32_t)d << 24);
+    return true;
+}
+
+int g_redisFd = -1;
+char g_redisErr[128] = "";
+
+void RedisFail(const char* what) {
+    snprintf(g_redisErr, sizeof(g_redisErr), "%s", what);
+    if (g_redisFd >= 0) {
+        close(g_redisFd);
+        g_redisFd = -1;
+    }
+}
+
+bool RedisEnsure() {
+    if (g_redisFd >= 0) return true;
+    if (!g_opts.store_host[0]) return false;
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) {
+        RedisFail("socket-failed");
+        return false;
+    }
+    uint32_t nAddr = 0;
+    if (!ParseIpv4(g_opts.store_host, &nAddr)) {
+        close(s);
+        RedisFail("store-addr-invalid");
+        return false;
+    }
+    SockAddrIn sa = {};
+    sa.family = 2 /* AF_INET */;
+    sa.port = Htons16((uint16_t)g_opts.store_port);
+    sa.addr = nAddr;
+    if (connect(s, (const struct sockaddr*)&sa, sizeof(sa)) != 0) {
+        close(s);
+        RedisFail("connect-refused");
+        return false;
+    }
+    g_redisFd = s;
+    return true;
+}
+
+// the api header's d2_send/d2_recv carry winsock shapes (char*, int len)
+bool SendAll(int s, const void* buf, size_t len) {
+    const char* p = (const char*)buf;
+    while (len) {
+        int chunk = len > 0x40000000 ? 0x40000000 : (int)len;
+        int n = send((SOCKET)s, p, chunk, 0);
+        if (n <= 0) return false;
+        p += n;
+        len -= (size_t)n;
+    }
+    return true;
+}
+
+// One RESP reply. Only the shapes redis answers our verbs with:
+//   kStatus (+...), kError (-...), kInt (:n), kBulk ($len\r\n data — len -1 = nil).
+struct RedisReply {
+    enum Kind { kNone, kStatus, kError, kInt, kBulk } kind = kNone;
+    long long integer = 0;
+    // bulk payload: valid until the next command (points into the read buffer)
+    uint8_t* data = nullptr;
+    size_t len = 0;
+};
+
+// read a full reply off the socket. rx is the scratch buffer the reply lands in.
+// the CRLF finder memmem would be, without the feature-macro roulette
+static const uint8_t* FindCrlf(const uint8_t* p, size_t n) {
+    if (n < 2) return nullptr;
+    for (size_t i = 0; i + 1 < n; ++i) {
+        if (p[i] == '\r' && p[i + 1] == '\n') return p + i;
+    }
+    return nullptr;
+}
+
+bool RedisReadReply(int s, uint8_t* rx, size_t rxSize, RedisReply* out) {
+    size_t fill = 0;
+    for (;;) {
+        // frame search: we only ever parse a TOP-LEVEL simple reply, so the
+        // first byte decides the shape and we scan for the terminator.
+        if (fill >= 1) {
+            char t = (char)rx[0];
+            if (t == '+' || t == '-' || t == ':') {
+                const uint8_t* eol = FindCrlf(rx, fill);
+                if (eol) {
+                    if (t == '+') { out->kind = RedisReply::kStatus; }
+                    else if (t == '-') { out->kind = RedisReply::kError; }
+                    else {
+                        out->kind = RedisReply::kInt;
+                        out->integer = strtoll((const char*)rx + 1, nullptr, 10);
+                    }
+                    return true;
+                }
+            } else if (t == '$') {
+                const uint8_t* eol = FindCrlf(rx, fill);
+                if (eol) {
+                    long long n = strtoll((const char*)rx + 1, nullptr, 10);
+                    size_t hdrLen = (size_t)(eol - rx) + 2;
+                    if (n < 0) {
+                        out->kind = RedisReply::kBulk;  // nil bulk
+                        out->data = nullptr;
+                        out->len = 0;
+                        return true;
+                    }
+                    if (hdrLen + (size_t)n + 2 > rxSize) {
+                        RedisFail("reply-overflow");
+                        return false;
+                    }
+                    if (fill < hdrLen + (size_t)n + 2) {
+                        // need more bytes
+                    } else {
+                        out->kind = RedisReply::kBulk;
+                        out->data = rx + hdrLen;
+                        out->len = (size_t)n;
+                        return true;
+                    }
+                }
+            } else if (t == '*') {
+                // array: our verbs never need one — treat as an error shape
+                RedisFail("unexpected-array-reply");
+                return false;
+            }
+        }
+        if (fill == rxSize) {
+            RedisFail("reply-overflow");
+            return false;
+        }
+        int want = (int)(rxSize - fill);
+        int n = recv((SOCKET)s, (char*)(rx + fill), want, 0);
+        if (n <= 0) {
+            RedisFail("reply-io");
+            return false;
+        }
+        fill += (size_t)n;
+    }
+}
+
+// One command; every arg is sent as a RESP bulk string (binary-safe). The last
+// argument may point at raw binary payload (tailExtra) appended after the
+// encoded header — the cmdBig shape.
+bool RedisCmd(const char** args, const size_t* argLens, int nArgs,
+              const uint8_t* tailExtra = nullptr, size_t tailLen = 0,
+              RedisReply* out = nullptr) {
+    if (!RedisEnsure()) return false;
+    static uint8_t tx[8192];
+    size_t n = 0;
+    int total = nArgs + (tailExtra ? 1 : 0);
+    n += (size_t)snprintf((char*)tx, sizeof(tx) - n, "*%d\r\n", total);
+    for (int i = 0; i < nArgs; ++i) {
+        n += (size_t)snprintf((char*)tx + n, sizeof(tx) - n, "$%zu\r\n", argLens[i]);
+        if (n + argLens[i] + 2 > sizeof(tx)) { RedisFail("encode"); return false; }
+        memcpy(tx + n, args[i], argLens[i]);
+        n += argLens[i];
+        tx[n++] = '\r';
+        tx[n++] = '\n';
+    }
+    if (tailExtra) {
+        n += (size_t)snprintf((char*)tx + n, sizeof(tx) - n, "$%zu\r\n", tailLen);
+        if (!SendAll(g_redisFd, tx, n) || !SendAll(g_redisFd, tailExtra, tailLen) ||
+            !SendAll(g_redisFd, "\r\n", 2)) {
+            RedisFail("send");
+            return false;
+        }
+    } else {
+        if (!SendAll(g_redisFd, tx, n)) {
+            RedisFail("send");
+            return false;
+        }
+    }
+    static uint8_t rx[16384];
+    RedisReply r;
+    if (!RedisReadReply(g_redisFd, rx, sizeof(rx), &r)) return false;
+    if (out) *out = r;
+    return r.kind == RedisReply::kStatus || r.kind == RedisReply::kInt ||
+           (r.kind == RedisReply::kBulk);
+}
+
+bool Cmd1(const char* a1) {
+    const char* args[] = { a1 };
+    size_t lens[] = { strlen(a1) };
+    return RedisCmd(args, lens, 1);
+}
+bool Cmd2(const char* a1, const char* a2) {
+    const char* args[] = { a1, a2 };
+    size_t lens[] = { strlen(a1), strlen(a2) };
+    return RedisCmd(args, lens, 2);
+}
+
+bool RedisPing() {
+    return Cmd1("PING");
+}
+
+// ---------------------------------------------------------------------------
+// store verbs
+// ---------------------------------------------------------------------------
+bool PutHeartbeat() {
+    char key[48];
+    snprintf(key, sizeof(key), "realmd:gs:%x", g_gsid);
+    uint8_t val[15 + 96];
+    uint32_t nAddr = 0;
+    ParseIpv4(g_opts.public_ip, &nAddr);   // RealmStart already validated it
+    val[0] = (uint8_t)(nAddr & 0xff);
+    val[1] = (uint8_t)((nAddr >> 8) & 0xff);
+    val[2] = (uint8_t)((nAddr >> 16) & 0xff);
+    val[3] = (uint8_t)((nAddr >> 24) & 0xff);
+    uint16_t portLe = (uint16_t)g_opts.public_port;  // little-endian host = i386 LE
+    memcpy(val + 4, &portLe, 2);
+    uint32_t maxg = g_opts.max_games;
+    memcpy(val + 6, &maxg, 4);
+    memcpy(val + 10, &g_liveGames, 4);
+    val[14] = g_liveGames >= g_opts.max_games ? 1 : 0;
+    const char* labels = "v=1.14d\nd2gs:d2linux";
+    size_t nlab = strlen(labels);
+    memcpy(val + 15, labels, nlab);
+    size_t vlen = 15 + nlab;
+
+    char px[16];
+    snprintf(px, sizeof(px), "%u", kHeartbeatTtlS * 1000);
+    const char* args[] = { "SET", key, px };
+    size_t lens[] = { 3, strlen(key), strlen(px) };
+    // arg order: SET key value PX px — value is binary, so stream it as the tail
+    const char* head[] = { "SET", key };
+    size_t hlens[] = { 3, strlen(key) };
+    (void)args; (void)lens;
+    if (!RedisCmd(head, hlens, 2, val, vlen)) return false;
+    // PEXPIRE
+    const char* pxargs[] = { "PEXPIRE", key, px };
+    size_t pxlens[] = { 7, strlen(key), strlen(px) };
+    if (!RedisCmd(pxargs, pxlens, 3)) return false;
+    // SADD the fleet set
+    char gsidHex[16];
+    snprintf(gsidHex, sizeof(gsidHex), "%x", g_gsid);
+    const char* sargs[] = { "SADD", "realmd:gs", gsidHex };
+    size_t slens[] = { 4, 9, strlen(gsidHex) };
+    if (!RedisCmd(sargs, slens, 3)) return false;
+    return true;
+}
+
+// Take the next create/join queued for this server. Returns the packet length
+// (0 = empty queue), copying into out.
+size_t PopRequest(uint8_t* out, size_t outSize) {
+    char key[48];
+    snprintf(key, sizeof(key), "realmd:gsq:%x", g_gsid);
+    const char* args[] = { "LPOP", key };
+    size_t lens[] = { 4, strlen(key) };
+    RedisReply r;
+    if (!RedisCmd(args, lens, 2, nullptr, 0, &r)) return 0;
+    if (r.kind != RedisReply::kBulk || !r.data) return 0;
+    size_t n = r.len > outSize ? outSize : r.len;
+    memcpy(out, r.data, n);
+    return n;
+}
+
+bool PutReply(uint32_t seq, const void* packet, size_t len) {
+    char key[48];
+    snprintf(key, sizeof(key), "realmd:gsreply:%x", seq);
+    const char* head[] = { "SET", key };
+    size_t hlens[] = { 3, strlen(key) };
+    if (!RedisCmd(head, hlens, 2, (const uint8_t*)packet, len)) return false;
+    char px[16];
+    snprintf(px, sizeof(px), "%u", kReplyTtlS * 1000);
+    const char* pxargs[] = { "PEXPIRE", key, px };
+    size_t pxlens[] = { 7, strlen(key), strlen(px) };
+    return RedisCmd(pxargs, pxlens, 3);
+}
+
+bool PushEvent(const void* packet, size_t len) {
+    const char* head[] = { "RPUSH", "realmd:gsev" };
+    size_t hlens[] = { 4, 11 };
+    if (!RedisCmd(head, hlens, 2, (const uint8_t*)packet, len)) return false;
+    char keep[16];
+    snprintf(keep, sizeof(keep), "-%u", kEventCap);
+    const char* targs[] = { "LTRIM", "realmd:gsev", keep, "-1" };
+    size_t tlens[] = { 5, 11, strlen(keep), 2 };
+    RedisCmd(targs, tlens, 4);
+    char secs[16];
+    snprintf(secs, sizeof(secs), "%u", kEventTtlS);
+    const char* eargs[] = { "EXPIRE", "realmd:gsev", secs };
+    size_t elens[] = { 6, 11, strlen(secs) };
+    return RedisCmd(eargs, elens, 3);
+}
+
+void WriteHeader(uint8_t* buf, uint16_t size, uint16_t type) {
+    RmHeader h;
+    h.size = size;
+    h.type = type;
+    h.seqno = ++g_seqno;
+    memcpy(buf, &h, sizeof(h));
+}
+
+// ---------------------------------------------------------------------------
+// handlers
+// ---------------------------------------------------------------------------
+struct PendingCreate {
+    pthread_mutex_t cs = PTHREAD_MUTEX_INITIALIZER;
+    bool armed = false;
+    bool done = false;
+    char name[36] = {};
+    char desc[36] = {};
+    uint32_t flags = 0;
+    uint32_t result = kCreateFailed;
+    uint32_t gameid = 0;
+    long long armedMs = 0;
+};
+PendingCreate g_create;
+
+// read one NUL-terminated string at body[*off]; returns the length (not
+// counting the NUL); advances *off past the NUL.
+size_t ReadCStr(const uint8_t* body, size_t bodyLen, size_t* off, char* dst, size_t dstSize) {
+    size_t from = *off;
+    size_t i = from;
+    while (i < bodyLen && body[i] != 0) ++i;
+    size_t n = i - from;
+    if (n >= dstSize) n = dstSize - 1;
+    memcpy(dst, body + from, n);
+    dst[n] = 0;
+    *off = (i < bodyLen) ? i + 1 : bodyLen;
+    return n;
+}
+
+void OnCreateGame(uint32_t seq, const uint8_t* body, size_t bodyLen) {
+    uint32_t result = kCreateFailed;
+    uint32_t gameid = 0;
+    if (bodyLen >= 4) {
+        size_t off = 4;
+        PendingCreate& c = g_create;
+        pthread_mutex_lock(&c.cs);
+        ReadCStr(body, bodyLen, &off, c.name, sizeof(c.name));
+        char szPasswordJunk[24] = {};
+        ReadCStr(body, bodyLen, &off, szPasswordJunk, sizeof(szPasswordJunk));  // the realm already matched it
+        ReadCStr(body, bodyLen, &off, c.desc, sizeof(c.desc));
+        c.flags = RealmGameFlags(body[2], body[1] != 0, body[3] != 0, body[0] != 0);
+        c.done = false;
+        c.result = kCreateFailed;
+        c.gameid = 0;
+        c.armedMs = NowMs();
+        c.armed = true;
+        pthread_mutex_unlock(&c.cs);
+
+        // The TICK thread performs the engine call (RealmPump) — wait for it.
+        long long waited = 0;
+        bool done = false;
+        while (waited < 5000) {
+            pthread_mutex_lock(&c.cs);
+            done = c.done;
+            if (done) {
+                result = c.result;
+                gameid = c.gameid;
+            }
+            pthread_mutex_unlock(&c.cs);
+            if (done) break;
+            struct timespec ts = { 0, 5 * 1000 * 1000 };
+            nanosleep(&ts, nullptr);
+            waited += 5;
+        }
+        pthread_mutex_lock(&c.cs);
+        c.armed = false;  // a request the tick never got to must not stay armed
+        pthread_mutex_unlock(&c.cs);
+    }
+
+    RmCreateGameReply r = {};
+    WriteHeader((uint8_t*)&r, sizeof(r), kTypeCreateGame);
+    r.h.seqno = seq;  // the reply is keyed by the REQUEST's seq
+    r.result = result;
+    r.gameid = gameid;
+    PutReply(seq, &r, sizeof(r));
+    D2BOOT_MarkFmt("realm: CREATEGAME \"%s\" -> result=%u gameid=%u",
+                   g_create.name, result, gameid);
+}
+
+// The join-token links waiting for the tick thread (the engine's token table
+// is lock-protected there; the realm thread only arms).
+struct PendingLink {
+    pthread_mutex_t cs = PTHREAD_MUTEX_INITIALIZER;
+    uint32_t realmToken = 0;  // the token the client's GAMELOGON will carry
+    uint32_t gameToken = 0;   // our engine token the create reply carried (= JOINGAMEREQ.gameid)
+    bool armed = false;
+};
+PendingLink g_join;
+
+void OnJoinGame(uint32_t seq, const uint8_t* body, size_t bodyLen) {
+    uint32_t gid = bodyLen >= 4 ? *(const uint32_t*)body : 0;  // LE host — OUR engine game token
+    uint32_t realmToken = bodyLen >= 8 ? *(const uint32_t*)(body + 4) : 0;  // LE host
+    size_t off = 8;
+    char charname[64] = {};
+    char account[64] = {};
+    ReadCStr(body, bodyLen, &off, charname, sizeof(charname));
+    ReadCStr(body, bodyLen, &off, account, sizeof(account));
+    // The 1.14d join flow takes the save FROM THE CLIENT (the 0x6C UPLOADSAVE
+    // path accumulates it in memory keyed by client id), so there is nothing
+    // to place from the store here — realmd's join notice arms the token link
+    // (the client's GAMELOGON will carry realmToken; the engine's own join
+    // path must resolve it to the game) and is answered so realmd authorises
+    // the connect. The account/charname pair is what save fencing (rung 2)
+    // needs.
+    D2BOOT_MarkFmt("realm: JOINGAMEREQ gameid=%u realmToken=%u char=\"%s\" account=\"%s\"",
+                   gid, realmToken, charname, account);
+
+    uint32_t result = 0;
+    pthread_mutex_lock(&g_join.cs);
+    if (realmToken && realmToken < 1024 && gid && gid < 1024) {
+        g_join.realmToken = realmToken;
+        g_join.gameToken = gid;
+        g_join.armed = true;
+    } else {
+        result = 1;  // out of the engine's token space
+    }
+    pthread_mutex_unlock(&g_join.cs);
+
+    RmJoinGameReply r = {};
+    WriteHeader((uint8_t*)&r, sizeof(r), kTypeJoinGame);
+    r.h.seqno = seq;
+    r.result = result;
+    r.gameid = gid;
+    PutReply(seq, &r, sizeof(r));
+}
+
+void AnnounceBoot() {
+    RmAddrInfo ai = {};
+    WriteHeader((uint8_t*)&ai, sizeof(ai), kTypeAddrInfo);
+    ai.maxgame = g_opts.max_games;
+    ai.gsid = g_gsid;
+    uint32_t nAddr = 0;
+    ParseIpv4(g_opts.public_ip, &nAddr);   // RealmStart already validated it
+    ai.ip[0] = (uint8_t)(nAddr & 0xff);
+    ai.ip[1] = (uint8_t)((nAddr >> 8) & 0xff);
+    ai.ip[2] = (uint8_t)((nAddr >> 16) & 0xff);
+    ai.ip[3] = (uint8_t)((nAddr >> 24) & 0xff);
+    ai.port = (uint16_t)g_opts.public_port;
+    PushEvent(&ai, sizeof(ai));
+}
+
+void OnPacket(uint16_t type, uint32_t seq, const uint8_t* body, size_t bodyLen) {
+    switch (type) {
+        case kTypeCreateGame: OnCreateGame(seq, body, bodyLen); break;
+        case kTypeJoinGame: OnJoinGame(seq, body, bodyLen); break;
+        default: break;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// the realm thread + the tick-side pump
+// ---------------------------------------------------------------------------
+void* RealmThread(void*) {
+    bool announced = false;
+    bool complained = false;
+    D2BOOT_Mark("realm: thread up");
+    for (;;) {
+        if (!RedisPing()) {
+            if (!complained) {
+                complained = true;
+                std::printf("d2linux: cannot reach the realm store (%s:%d) — retrying (%s)\n",
+                            g_opts.store_host, g_opts.store_port, g_redisErr);
+                std::fflush(stdout);
+            }
+            struct timespec ts = { 2, 0 };
+            nanosleep(&ts, nullptr);
+            continue;
+        }
+        complained = false;
+        PutHeartbeat();
+        if (!announced) {
+            announced = true;
+            AnnounceBoot();
+            std::printf("d2linux: published to the realm store gsid=%x %s:%d maxgame=%u\n",
+                        g_gsid, g_opts.public_ip, g_opts.public_port, g_opts.max_games);
+            std::fflush(stdout);
+        }
+        int drained = 0;
+        while (drained < 8) {
+            ++drained;
+            uint8_t buf[1024];
+            size_t n = PopRequest(buf, sizeof(buf));
+            if (n < sizeof(RmHeader)) break;
+            RmHeader h;
+            memcpy(&h, buf, sizeof(h));
+            if (h.size > n || h.size < sizeof(RmHeader)) continue;
+            OnPacket(h.type, h.seqno, buf + sizeof(RmHeader), h.size - sizeof(RmHeader));
+        }
+        struct timespec ts = { 0, 20 * 1000 * 1000 };
+        nanosleep(&ts, nullptr);
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+bool RealmStart(const RealmOptions& opts) {
+    g_opts = opts;
+    if (!g_opts.enabled) return true;
+    uint32_t probe = 0;
+    if (!g_opts.store_host[0] || !g_opts.public_ip[0] ||
+        !ParseIpv4(g_opts.public_ip, &probe) ||
+        strcmp(g_opts.public_ip, "127.0.0.1") == 0) {
+        // the memory rule: an advertised loopback address is a server the
+        // realm hands out but nobody can reach
+        std::printf("d2linux: realm options invalid (store host, advertised ip != 127.0.0.1)\n");
+        std::fflush(stdout);
+        return false;
+    }
+    g_gsid = ComputeGsid();
+    g_started = true;
+    pthread_t tid;
+    if (pthread_create(&tid, nullptr, RealmThread, nullptr) != 0) {
+        g_started = false;
+        return false;
+    }
+    pthread_detach(tid);
+    return true;
+}
+
+// The game names this realm client handed out and has not seen closed — the
+// NAME_TAKEN check (fixed table: the engine's name field is 33 bytes, and a
+// realm GS hosting more than 64 live games is out of scope for this rung).
+constexpr size_t kMaxTrackedNames = 64;
+char g_createdNames[kMaxTrackedNames][36];
+size_t g_createdNameCount = 0;
+
+bool NameIsCreated(const char* szName) {
+    for (size_t i = 0; i < g_createdNameCount; ++i) {
+        if (strcmp(g_createdNames[i], szName) == 0) return true;
+    }
+    return false;
+}
+void NameRemember(const char* szName) {
+    if (g_createdNameCount < kMaxTrackedNames) {
+        snprintf(g_createdNames[g_createdNameCount], 36, "%s", szName);
+        ++g_createdNameCount;
+    }
+}
+
+void RealmPump() {
+    if (!g_started) return;
+    // join-token links first: the client may already be dialing the edge
+    pthread_mutex_lock(&g_join.cs);
+    if (g_join.armed) {
+        uint32_t linked = D2Game::GAME::Server::QSERVER_LinkRealmToken(
+            (uint16_t)g_join.realmToken, (uint16_t)g_join.gameToken);
+        g_join.armed = false;
+        (void)linked;
+    }
+    pthread_mutex_unlock(&g_join.cs);
+
+    PendingCreate& c = g_create;
+    pthread_mutex_lock(&c.cs);
+    if (!c.armed || c.done) {
+        pthread_mutex_unlock(&c.cs);
+        return;
+    }
+    // Engine work, serialized on the tick thread. GAME_CreateBattleNetGame
+    // returns 1 with the u16 QServer token in the out param — that token is
+    // what the creator's GAMELOGON carries and what realmd files the game
+    // under (its gameid).
+    uint16_t token = 0;
+    eD2ArenaFlags flags = (eD2ArenaFlags)c.flags;
+    // A game whose name this server already hosts answers NAME_TAKEN — the
+    // one result the player can act on. The engine's realm create does not
+    // police name collisions at this entry, so the realm client keeps the
+    // set itself (the names it handed out and not yet seen closed).
+    bool nameTaken = NameIsCreated(c.name);
+    if (nameTaken) {
+        c.result = kCreateNameTaken;
+        c.gameid = 0;
+    } else {
+        uint32_t ok = D2Game::GAME::Server::GAME_CreateBattleNetGame(
+            c.name, "", c.desc, flags, 0, 0, 0, &token);
+        if (ok && token) {
+            c.result = kCreateOk;
+            c.gameid = token;
+            ++g_liveGames;
+            NameRemember(c.name);
+        } else {
+            c.result = kCreateFailed;
+            c.gameid = 0;
+        }
+    }
+    c.armed = false;
+    c.done = true;
+    pthread_mutex_unlock(&c.cs);
+}
+
+}  // namespace d2linux

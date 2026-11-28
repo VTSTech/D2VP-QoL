@@ -47,6 +47,34 @@
 #include "SSystem.h"
 #include "Storm/WindowHandle.h"
 #include "D2Hell/D2Hell.h"
+// [d2linux P3.4c] the boot-chain TUs' StaticInit declarations (their module
+// headers; the D2_MODULE_LIBRARIES gate is undefined in this build, so the
+// per-module #error guards pass)
+#include "Bnclient/Bnet.h"
+#include "Bnclient/BnSend.h"
+#include "Bnclient/BnDownload.h"
+#include "Bnclient/Cache.h"
+#include "D2Client/ClientModeInGame.h"
+#include "D2Launch/CharSel.h"
+#include "D2Win/Src/D2WinFont.h"
+#include "D2Client/UI/Text.h"
+#include "D2Client/UI/CmdTbl.h"
+#include "D2Client/UI/Inv.h"
+#include "D2Client/UI/npcmenu.h"
+#include "D2Client/UI/ui.h"
+#include "D2Client/UI/ShowItems.h"
+#include "D2Client/UI/Trade.h"
+#include "D2Client/UI/QuestLog.h"
+#include "D2Client/UI/Chat.h"
+#include "D2Client/UNIT/Monster.h"
+#include "D2gfx/D2GFX.h"
+#include "D2Multi/ChatDlg.h"
+#include "D2Common/Drlg/Preset.h"
+#include "D2Game/GAME/Server.h"
+#include "D2Game/GAME/Task.h"
+#include "D2Game/UNIT/SUnit.h"
+#include "D2Game/Objects/Objects.h"
+#include "D2CMP/SRC/CelCmp.h"
 
 extern "C" __attribute__((constructor(200))) void D2RunCppStaticInitializers() {
     // [00]..[15] — the Fog/Storm family, table order 006ca700..006ca920.
@@ -66,6 +94,53 @@ extern "C" __attribute__((constructor(200))) void D2RunCppStaticInitializers() {
     Storm::WindowHandle::StaticInit_gWndTrackingList();           // [13] 006ca8e0
     Storm::Source::SEVT::StaticInit_gSevtBreakCmdList();          // [14] 006ca900
     Storm::Source::SEVT::StaticInit_CriticalSection_0077930c();   // [15] 006ca920
+    // [d2linux P3.4c] the boot-chain TUs joined the slice — their StaticInit
+    // entries run here too (the PE's _initterm runs the whole table).
+    Bnclient::Bnet::StaticInit_6cae80();
+    Bnclient::BnSend::StaticInit_gpBNetNewsCache();
+    Bnclient::BnDownload::StaticInit_CriticalSection_00881f64();
+    Bnclient::Cache::StaticInit_CriticalSection_00881894();
+    D2Client::ClientModeInGame::StaticInit_gpszCmdLineCaptionStr();
+    D2Client::ClientModeInGame::StaticInit_gpszDiabloIICaptionCopy();
+    D2Launch::CharSel::StaticInit_pBetaRealmNames();
+    D2Win::Src::D2WinFont::StaticInit_DisplayedTooltip();
+    D2Win::Src::D2WinFont::StaticInit_gwFontHeightDefault();
+    D2Win::Src::D2WinFont::StaticInit_gnFontTableCharWidthCache();
+    D2Client::UI::Text::StaticInit_gnTextBoxExclusionX();
+    D2Client::UI::CmdTbl::StaticInit_6caab0();
+    D2Client::UI::CmdTbl::StaticInit_gwKeyNameBuffer();
+    D2Client::UI::Inv::StaticInit_gpInvRecipeScrollImage();
+    D2Client::UI::npcmenu::StaticInit_gNpcMenuConfirmDialogStrings();
+    D2Client::UI::ui::StaticInit_6caa10();
+    D2Client::UI::ui::StaticInit_WindowSizeX();
+    D2Client::UI::ui::StaticInit_WindowSizeY();
+    D2Client::UI::ui::StaticInit_gnMonsterHealthBarValue();
+    D2Client::UI::ui::StaticInit_gU16ImmunityStringBuffer1();
+    D2Client::UI::ui::StaticInit_gU16ImmunityStringBuffer2();
+    D2Client::UI::ui::StaticInit_gnUICtrlConfigScrollPosition();
+    D2Client::UI::ShowItems::StaticInit_6cade0();
+    D2Client::UI::ShowItems::StaticInit_gaGroundItemLabels();
+    D2Client::UI::Trade::StaticInit_gwszTradePartnerName();
+    D2Client::UI::QuestLog::StaticInit_gQuestLog();
+    D2Client::UI::QuestLog::StaticInit_gaQuestLogPanelRects();
+    D2Client::UI::Chat::StaticInit_gwszChatInputText();
+    D2Client::UI::Chat::StaticInit_gaChatHistoryBuffer();
+    D2Client::UI::Chat::StaticInit_gwcImeCompositionBuffer();
+    D2Client::UI::Chat::StaticInit_gwcIMECompositionString();
+    D2Client::UNIT::Monster::StaticInit_gnMonsterUniqueNameBuffer();
+    D2gfx::D2GFX::StaticInit_gpszWindowTitle();
+    D2gfx::D2GFX::StaticInit_szWindowClassName();
+    D2gfx::D2GFX::StaticInit_gpszWindowClassName();
+    D2Multi::ChatDlg::StaticInit_6ca960();
+    D2Multi::ChatDlg::StaticInit_gbChatLobbyInitialize();
+    D2Common::Drlg::Preset::StaticInit_CriticalSection_0096d610();
+    D2Game::GAME::Server::StaticInit_Frames_TimeBetweenFrames();
+    D2Game::GAME::Task::StaticInit_CriticalSection_0088caa8();
+    D2Game::GAME::Task::StaticInit_aTaskQueueCriticalSections();
+    D2Game::UNIT::SUnit::StaticInit_gnSeedCounter();
+    D2Game::Objects::StaticInit_gaObjectSpawnOffsetTables();
+    D2CMP::SRC::CelCmp::StaticInit_gCelCmpCacheHandler();
+
 
     // [16]..[49] — D2Launch / D2Client / D2gfx / D2Win entries: their TUs
     // join the slice at later rungs; the twin grows with the slice.

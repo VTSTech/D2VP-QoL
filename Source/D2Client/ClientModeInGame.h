@@ -95,6 +95,9 @@ eD2ClientAppMode __stdcall NET_QServer_ShutdownServer();
 void StaticInit_gpszCmdLineCaptionStr();
 void StaticInit_gpszDiabloIICaptionCopy();
 void __stdcall QSERVER_InitGlobalGameState();
+// VP-BEGIN [d2linux P3.4c] headless server host accessor (see the .cpp)
+void * __stdcall QSERVER_GetGlobalGameState();
+// VP-END
 void QSERVER_DestroyGlobalGameState();
 #endif // D2_MODULE_D2Client
 

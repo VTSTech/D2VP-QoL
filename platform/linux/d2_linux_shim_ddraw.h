@@ -273,6 +273,6 @@ struct D2DDPaletteObj {     // IDirectDrawPalette
 // The game's entry point (ddraw.dll export). The game links the plain symbol;
 // extern "C" keeps it undecorated on ELF (stdcall does not decorate there).
 // Returns an AddRef'd D2DDObj.
-extern "C" HRESULT __stdcall DirectDrawCreate(void* lpGuid, D2DDObj** lplpDD, void* pUnkOuter);
+extern "C" HRESULT __stdcall DirectDrawCreate(GUID* lpGuid, struct IDirectDraw1** lplpDD, struct IUnknown* pUnkOuter);
 
 #endif  // D2_LINUX_SHIM_DDRAW_H

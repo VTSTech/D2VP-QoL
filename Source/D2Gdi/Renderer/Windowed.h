@@ -10,6 +10,14 @@
 #include <cstdio>
 #include <cstdarg>
 #include "Source/D2Headers/d2_platform.h"
+// VP-BEGIN [d2linux P3.4c] the linux forced-include chain has no windows.h:
+// the bmi types' bodies live in D2CMP/Draw.h (upstream's tagRGBQUAD) —
+// D2Gdi->D2CMP is an original-DLL-import-graph edge (project.json), so this
+// include is gate-legal; the PE path is untouched.
+#ifndef _WIN32
+#include "Source/D2CMP/Draw.h"
+#endif
+// VP-END
 
 // Forward declarations
 struct D2GfxDataStrc;

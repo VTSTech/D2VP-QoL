@@ -23,6 +23,9 @@
 #include <cstdio>
 #include <cstring>
 #include <unistd.h>  // chdir/getcwd (the --game-dir seed + the module-dir fallback)
+#ifndef _WIN32
+#include <mcheck.h>  // [d2linux P3.4c TEMP] heap-smash hunt (remove when found)
+#endif
 
 #include "d2_linux.h"
 #include "d2_linux_video.h"
@@ -38,8 +41,30 @@
 // Storm/MPQ routing rung, end to end, in CI and on the owner's box.
 #include "D2Hell/D2Hell.h"
 #include "Fog/Fog.h"
+#include "Fog/Memory.h"
+#include "Fog/Source/SFile.h"
+#include "Fog/Src/AsyncData.h"
+#include "Fog/Src/ErrorManager.h"
 #include "SFile.h"
 #include "Storm/D2ArchiveStrc.h"
+#include "D2Win/Src/D2WinArchive.h"
+#include "D2Win/D2GFX.h"
+#include "D2Win/Src/D2WinMain.h"
+#include "D2gfx/D2GFX.h"
+#include "D2Win/Src/D2WinMain.h"
+#include "D2Lang/StrTable/strtable.h"
+#include "D2Client/Lng.h"
+#include "D2Common/DATATBLS/DataTbls.h"
+#include "D2Client/ClientModeInGame.h"
+#include "D2Client/GAME/Game/Game.h"
+#include "D2Client/D2IniConfigStrc.h"
+#include "D2Net/Game/Server.h"
+#include "D2Net/SRC/Client.h"
+#include "D2Game/GAME/Server.h"
+#include "Game/Main.h"
+#include "Redivivus/d2_boot.h"
+#include "Redivivus/d2_hangwatch.h"
+#include "d2_linux_realm.h"
 #include <initializer_list>
 #endif
 
@@ -177,6 +202,19 @@ bool ParseArgs(int argc, char** argv, HostOptions* out) {
         const char* a = argv[i];
         if (SDL_strcmp(a, "--smoke") == 0) {
             out->smoke = true;
+        } else if (SDL_strcmp(a, "--server") == 0) {
+            out->server = true;
+        } else if (SDL_strncmp(a, "--server-name=", 14) == 0) {
+            out->server = true;
+            out->server_name = a + 14;
+        } else if (SDL_strncmp(a, "--realm-store=", 14) == 0) {
+            out->realm_store = a + 14;
+        } else if (SDL_strncmp(a, "--realm-ip=", 11) == 0) {
+            out->realm_ip = a + 11;
+        } else if (SDL_strncmp(a, "--realm-port=", 13) == 0) {
+            out->realm_port = SDL_atoi(a + 13);
+        } else if (SDL_strncmp(a, "--realm-max-games=", 18) == 0) {
+            out->realm_max_games = SDL_atoi(a + 18);
         } else if (SDL_strcmp(a, "--list-video") == 0) {
             out->list_video = true;
         } else if (SDL_strncmp(a, "--game-dir=", 11) == 0) {
@@ -187,7 +225,9 @@ bool ParseArgs(int argc, char** argv, HostOptions* out) {
             out->mpq_check = true;
             out->game_dir = a + 12;
         } else if (SDL_strcmp(a, "-h") == 0 || SDL_strcmp(a, "--help") == 0) {
-            std::printf("usage: d2linux [--smoke] [--list-video] [--game-dir=PATH] [--mpq-check=PATH]\n"
+            std::printf("usage: d2linux [--smoke] [--server] [--server-name=NAME] [--list-video] [--game-dir=PATH] [--mpq-check=PATH]\n"
+                        "  --server        run the realm game server (QServer :4000, no window)\n"
+                        "  --server-name=N the hosted game's name (default d2linux)\n"
                         "  --smoke         headless self-test (dummy video/audio, %d frames, exit 0)\n"
                         "  --list-video    print the video/audio drivers compiled into this binary\n"
                         "                  and the display-session environment, then exit\n"
@@ -373,29 +413,31 @@ const char* RunDdrawSelfTest() {
     }
 
     // 1. The entry point the game links.
-    D2DDObj* dd = nullptr;
+    IDirectDraw1* dd = nullptr;
+    D2DDObj* ddObj = nullptr;  // typed view; assigned post-create
     if (DirectDrawCreate(nullptr, &dd, nullptr) != DD_OK || !dd) {
         return "DirectDrawCreate failed";
     }
+    ddObj = (D2DDObj*)dd;  // {lpVtbl}-headed cast across the two spellings
     // 2. QI stays honest: no COM identity queries are modeled.
     uint32_t fake_iid[4] = {0x12345678u, 0x9abcdef0u, 0x0fedcba9u, 0x87654321u};
     void* qv = nullptr;
-    if (dd->lpVtbl->QueryInterface(dd, fake_iid, &qv) != D2DD_E_NOINTERFACE) {
+    if (ddObj->lpVtbl->QueryInterface(ddObj, fake_iid, &qv) != D2DD_E_NOINTERFACE) {
         return "QueryInterface not refused";
     }
     // 3. Cooperative level: the game's 0x11 on a real window; garbage refused.
-    if (dd->lpVtbl->SetCooperativeLevel(dd, hwnd, 0x11) != DD_OK) {
+    if (ddObj->lpVtbl->SetCooperativeLevel(ddObj, hwnd, 0x11) != DD_OK) {
         return "SetCooperativeLevel(0x11) failed";
     }
-    if (dd->lpVtbl->SetCooperativeLevel(dd, nullptr, 0x11) == DD_OK) {
+    if (ddObj->lpVtbl->SetCooperativeLevel(ddObj, nullptr, 0x11) == DD_OK) {
         return "SetCooperativeLevel accepted a null hwnd";
     }
     // 4. Display mode: 8bpp granted (the game's SetDisplayMode(640,480,8),
     //    3-arg DX1 ABI), other depths refused loudly.
-    if (dd->lpVtbl->SetDisplayMode(dd, 640, 480, 8) != DD_OK) {
+    if (ddObj->lpVtbl->SetDisplayMode(ddObj, 640, 480, 8) != DD_OK) {
         return "SetDisplayMode(640x480x8) failed";
     }
-    if (dd->lpVtbl->SetDisplayMode(dd, 640, 480, 32) == DD_OK) {
+    if (ddObj->lpVtbl->SetDisplayMode(ddObj, 640, 480, 32) == DD_OK) {
         return "SetDisplayMode accepted a non-8bpp mode";
     }
     // 5. The primary: the game's exact desc (VIDEOMEMORY|PRIMARY|FLIP|COMPLEX,
@@ -409,7 +451,7 @@ const char* RunDdrawSelfTest() {
     sd.ddsCaps = D2DD_DDSCAPS_VIDEOMEMORY | D2DD_DDSCAPS_PRIMARYSURFACE |
                  D2DD_DDSCAPS_FLIP | D2DD_DDSCAPS_COMPLEX;
     D2DDSurfaceObj* primary = nullptr;
-    if (dd->lpVtbl->CreateSurface(dd, &sd, (void**)&primary, nullptr) != DD_OK ||
+    if (ddObj->lpVtbl->CreateSurface(ddObj, &sd, (void**)&primary, nullptr) != DD_OK ||
         !primary) {
         return "CreateSurface(primary) failed";
     }
@@ -433,7 +475,7 @@ const char* RunDdrawSelfTest() {
     }
     // 8. Palette: CreatePalette(DDPCAPS_8BIT) + SetPalette(primary).
     D2DDPaletteObj* pal = nullptr;
-    if (dd->lpVtbl->CreatePalette(dd, D2DD_DDPCAPS_8BIT, g_ddrawTestPal, &pal,
+    if (ddObj->lpVtbl->CreatePalette(ddObj, D2DD_DDPCAPS_8BIT, g_ddrawTestPal, &pal,
                                   nullptr) != DD_OK || !pal) {
         return "CreatePalette failed";
     }
@@ -449,7 +491,7 @@ const char* RunDdrawSelfTest() {
     sd.dwHeight = pd.dwHeight;
     sd.ddsCaps = D2DD_DDSCAPS_SYSTEMMEMORY | D2DD_DDSCAPS_OFFSCREENPLAIN;
     D2DDSurfaceObj* off = nullptr;
-    if (dd->lpVtbl->CreateSurface(dd, &sd, (void**)&off, nullptr) != DD_OK || !off) {
+    if (ddObj->lpVtbl->CreateSurface(ddObj, &sd, (void**)&off, nullptr) != DD_OK || !off) {
         return "CreateSurface(offscreen) failed";
     }
     // 10. BeginScene's lock shape: Lock(WAIT|WRITEONLY) hands a stable
@@ -533,7 +575,7 @@ const char* RunDdrawSelfTest() {
     if (back->lpVtbl->Release(back) != 1) return "back buffer release count wrong";
     if (primary->lpVtbl->Release(primary) != 0) return "primary release count wrong";
     if (pal->lpVtbl->Release(pal) != 0) return "palette release count wrong";
-    if (dd->lpVtbl->Release(dd) != 0) return "DirectDraw release count wrong";
+    if (ddObj->lpVtbl->Release(ddObj) != 0) return "DirectDraw release count wrong";
     // 18. The test window's teardown (DestroyWindow; the M0 presentation
     //     survives — Video_Detach only follows the hosting window).
     if (!DestroyWindow(hwnd)) {
@@ -727,9 +769,174 @@ int RunMpqCheck() {
 
 }  // namespace
 
+
+// ---------------------------------------------------------------------------
+// [d2linux P3.4c] --server: the realm game server.
+//
+// Drives the decomp's own server path headless (the 1.14d server mode's app
+// slot is an empty shell — APPMODE_server's bootstrap is {nullptr, nullptr}
+// — so the pieces are called directly, in the order NET_QServer_StartServer's
+// OBNET_HOST branch + fAPPMODE_client_ReturnAppMode's data setup run them):
+//   foundations -> data MPQs -> language + strings -> TXT tables ->
+//   QServer game state -> QSERVER_CreateAndInit (binds :4000) ->
+//   SetGlobalInstance + InitializeServerState -> the tick loop
+//   (HandleAnyIncomingPacket / SrvProcessAllGames / DispatchAndCleanup).
+// No client leg, no window: the realm protocol (P3.5) drives game create/join
+// through D2Game's own entry points.
+// ---------------------------------------------------------------------------
+// [d2linux P3.4c] the server's WndProc placeholder: the D2Win UI layer stores
+// it globally (INIT_SetWndProcBGlobalPointer); with no window nothing pumps
+// messages through it, but the pointer must be set for the chain to run.
+long __stdcall ServerWndProcStub(void* hWnd, unsigned int uMsg, unsigned int wParam, long lParam) {
+    (void)hWnd; (void)uMsg; (void)wParam; (void)lParam;
+    return 0;
+}
+static char g_srvLangAbbrevSlot[8] = {};
+
+int RunServer(const HostOptions& opts) {
+    using namespace Fog;
+    using namespace Fog::Source;
+    using namespace Fog::Src;
+    using namespace D2Win::Src;
+    using namespace D2Lang::StrTable::strtable;
+    using namespace D2Common::DATATBLS::DataTbls;
+    using namespace D2Client::ClientModeInGame;
+    using namespace D2Net::Game::Server;
+    using namespace D2Game::GAME::Server;
+
+    D2BOOT_Mark("== d2linux server mode (fAPPMODE_client path) ==");
+    std::printf("d2linux server: driving fAPPMODE_client_ReturnAppMode headless\n");
+    std::printf("d2linux server: game '%s' on :4000\n", opts.server_name);
+
+    // 1. Fog init (global pool system + SMem + the bit-mask self-check).
+    Fog::Src::ErrorManager::ERRORMANAGER_InitErrorManager(nullptr, (char*)"d2linux server", 1);
+    D2BOOT_Mark("server: fog/pool init ok");
+
+    // 2. Memory managers (the client chain's opening move).
+    Fog::Memory::InitializeMemoryManagers(nullptr);
+    Fog::Memory::SetPoolIdForMemoryManager(nullptr, 1);
+
+    // 3. Filesystem + async data.
+    SFile::SFILE_InitializeFileSystem(0, 0);
+    D2BOOT_Mark("server: filesystem init ok");
+    AsyncData::STRUCT_AllocAsyncData(1, 0);
+    D2BOOT_Mark("server: async data ok");
+
+    // 4. Data MPQs.
+    if (!D2WinArchive::MPQ_LoadAllDataMpqFiles()) {
+        D2BOOT_Fail("server: data MPQ load failed");
+        return 1;
+    }
+    D2BOOT_Mark("server: data MPQs ok");
+
+    // 5. Craft the ini: OBNET_HOST so NET_QServer_StartServer takes the
+    //    OBNET_HOST branch (QSERVER_CreateAndInit + InitializeServerState).
+    D2IniConfigStrc ini;
+    memset(&ini, 0, sizeof(ini));
+    ini.nGAMETYPE = GAMETYPE_OBNET_HOST;
+
+    // 5b. Create the game window BEFORE fAPPMODE_client — UI_Init registers
+    //     window handlers against GetHwnd(), which is NULL without this.
+    //     The SDL shim's CreateWindowExA makes a real SDL_Window (invisible
+    //     with the dummy video driver); D2GFX stores it for GetHwnd().
+    if (!D2Win::Src::D2WinMain::D2GFX_PreSetupBeforeCreatingWindow(
+            (HINSTANCE)(uintptr_t)0x2100, RENDERER_Windowed, 1, 1)) {
+        D2BOOT_Fail("server: D2GFX_PreSetup failed");
+        return 1;
+    }
+    if (!D2Win::D2GFX::CreateWindowWithChecks(1, 0)) {
+        D2BOOT_Fail("server: CreateWindowWithChecks failed");
+        return 1;
+    }
+    D2BOOT_Mark("server: window created ok");
+
+    // 5c. The QServer game state: the hash table every game lands in. The
+    //     PE's client chain builds it implicitly; this headless chain must
+    //     construct it explicitly (BSS zeros = NULL bucket array = the
+    //     MonitorFullness SEGV on the first realm create).
+    D2Client::ClientModeInGame::QSERVER_InitGlobalGameState();
+    D2BOOT_Mark("server: QServer game state ok");
+
+    // 6. Drive fAPPMODE_client_ReturnAppMode — the REAL client chain runs:
+    //    memory managers -> LoadDataForGameAndSetupServer -> LNG -> UI_Init ->
+    //    SetWndProcB -> strings -> TXT tables -> pfModes loop ->
+    //    NET_QServer_StartServer (OBNET_HOST branch) -> QServer :4000.
+    //    The server ticks inside CLIENTMODE_WaitForQServerConnection.
+    //    hModule is unused by the linux chain (the shim's LoadLibraryExA
+    //    issues a token).
+    // Arm the freeze watchdog: the fAPPMODE pump beats it (Message.cpp), and
+    // a stall anywhere past the first beat dumps EVERY thread's stack into
+    // d2boot.log — the only stack source we have for a hung headless run
+    // (ptrace attach is blocked by yama on this box).
+    D2HANGWATCH_Start();
+
+    HMODULE hFakeModule = (HMODULE)(uintptr_t)0x2100;
+    int32_t nResult = D2Client::ClientModeInGame::fAPPMODE_client_ReturnAppMode(hFakeModule, &ini);
+    D2BOOT_MarkFmt("server: fAPPMODE_client returned %d", (int)nResult);
+    std::printf("d2linux server: fAPPMODE_client_ReturnAppMode returned %d\n", (int)nResult);
+
+    if (nResult == 100) {
+        // [d2linux P3.4c] the realm-server steady state: the QServer owns
+        // :4000 and the game list — service it forever with the cooperative
+        // thread's trio (mac-tcpip-host path). P3.5 wakes this loop from the
+        // realm queue; for now it answers any client that dials :4000.
+        std::printf("d2linux server: QSERVER running=1 on :4000 (game '%s')\n", opts.server_name);
+        D2BOOT_Mark("server: QSERVER running=1 on :4000 — tick loop");
+
+        // [d2linux P3.5] realm presence: join the redis fleet, take creates.
+        if (opts.realm_store[0]) {
+            RealmOptions ro;
+            ro.enabled = true;
+            snprintf(ro.store_host, sizeof(ro.store_host), "%s", opts.realm_store);
+            // store arg may be host:port — split on the last colon
+            char* colon = strrchr(ro.store_host, ':');
+            if (colon) { *colon = 0; ro.store_port = SDL_atoi(colon + 1); }
+            snprintf(ro.public_ip, sizeof(ro.public_ip), "%s",
+                     opts.realm_ip[0] ? opts.realm_ip : "192.168.0.16");
+            ro.public_port = opts.realm_port;
+            ro.max_games = (unsigned)opts.realm_max_games;
+            if (!RealmStart(ro)) {
+                D2BOOT_Fail("server: realm options invalid");
+                return 1;
+            }
+            D2BOOT_Mark("server: realm client started");
+        }
+        for (;;) {
+            D2HANGWATCH_Heartbeat();  // the main thread lives here now — the
+                                      // client pump that used to beat is gone
+            RealmPump();  // [d2linux P3.5] engine-side realm work (creates)
+D2Game::GAME::Server::NET_D2GS_SERVER_HandleAnyIncomingPacket();
+            if (D2Game::GAME::Server::SrvProcessAllGames(1)) {
+                D2Game::GAME::Server::QSERVER_DispatchAndCleanup(nullptr, 0);
+            }
+            Sleep(10);
+        }
+    }
+
+    // 7. Cleanup (NET_QServer_ShutdownServer's cleanup path).
+    D2Net::SRC::Client::NET_CLIENT_ShutdownConnection();
+    D2Net::Game::Server::NET_QServer_FreeAndSend0xB0ToEveryone();
+    D2Win::Src::D2WinArchive::MPQ_UnloadAllDataMpqFiles();
+    D2BOOT_Mark("server: shutdown complete");
+    return 0;
+}
+
+
 }  // namespace d2linux
 
 int main(int argc, char** argv) {
+    // [d2linux P3.4c] the boot marks and fault text are the debugging surface
+    // for headless runs — they must survive redirection (a killed/dying
+    // process loses block-buffered stdout, and the log reads empty).
+    setvbuf(stdout, nullptr, _IOLBF, 1024);
+#ifndef _WIN32
+    // [d2linux P3.4c TEMP DIAGNOSTIC] the heap-smash hunt: mcheck pads every
+    // malloc'd block and validates at free — a double free or an overrun
+    // aborts AT THE GUILTY CALL with a backtrace under gdb, instead of
+    // detonating later inside a random malloc (remove once the smasher is
+    // found).
+    mcheck(nullptr);
+#endif
     d2linux::HostOptions opts;
     if (!d2linux::ParseArgs(argc, argv, &opts)) {
         return 2;
@@ -750,6 +957,17 @@ int main(int argc, char** argv) {
     }
     if (opts.mpq_check) {
         return d2linux::RunMpqCheck();
+    }
+    if (opts.server) {
+        // [d2linux P3.4c] the server's window (UI_Init's handler registration
+        // needs a live GetHwnd()) is invisible by design — SDL's dummy video
+        // driver, same contract as --smoke. Without this SDL_CreateWindow in
+        // the user32 shim fails on a display-less box (no X11/Wayland to open).
+        SDL_setenv_unsafe("SDL_VIDEODRIVER", "dummy", 1);
+        SDL_setenv_unsafe("SDL_AUDIODRIVER", "dummy", 1);
+        SDL_SetHint("SDL_VIDEODRIVER", "dummy");
+        SDL_SetHint("SDL_AUDIODRIVER", "dummy");
+        return d2linux::RunServer(opts);
     }
 #else
     // [d2linux M2 round 3] the skeleton binary has no game TUs (charter R1:

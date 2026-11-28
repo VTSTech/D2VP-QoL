@@ -175,19 +175,19 @@ D2_WEAK_STR(s_DEU_006e0284, "DEU");
 // reads; the PE renders "ESP" first, same answer here.
 D2_WEAK_STR(gszCrashDumpRegisterFormatString, "ESP");
 
-namespace Fog { namespace Engine { namespace Application {
+namespace Game { namespace Main {
 
-// The allocation pair's step-1 NEW half (globals.cpp / Application.cpp's
-// strong body routes into the Fog pools at step 2). This weak half routes
-// into the plain CRT heap — the SAME domain the weak MISC_OperatorDeleteShim
-// above frees from, so the pair stays consistent until the strong link
-// replaces both. NEVER mix: weak new + strong delete (or the reverse) would
-// cross free() with SMemAlloc.
+// [d2linux M2 globals rung] the NEW half, in the namespace D2Hell externs
+// (Game::Main — step1 previously had it in Fog::Engine::Application, which is
+// the DELETE half's home). Routes into the plain CRT heap — the SAME domain
+// the weak MISC_OperatorDeleteShim above frees from, so the pair stays
+// consistent until the strong link replaces both. NEVER mix: weak new +
+// strong delete (or the reverse) would cross free() with SMemAlloc.
 __attribute__((weak)) void* MISC_OperatorNewShim(uint32_t nSize) {
     return malloc(nSize);
 }
 
-}}}  // namespace Fog::Engine::Application
+}}  // namespace Game::Main
 
 namespace D2Launch { namespace MainMenus {
 
@@ -501,3 +501,204 @@ char gaLanguageCodeAbbrevTable[4] __attribute__((weak)) = { 'E', 'N', 'G', '\x00
 __attribute__((weak)) D2FogArchiveStrc* MPQ_d2data = 0;
 __attribute__((weak)) D2FogArchiveStrc* MPQ_patch_d2 = 0;
 __attribute__((weak)) D2FogArchiveStrc* MPQ_d2exp = 0;
+
+// ---------------------------------------------------------------------------
+// [d2linux M2 globals rung] the D2Lang + Storm globals externs that live in
+// globals/globals.cpp (still a step-2 TU). Same rules as above: verbatim
+// content from globals.cpp, weak linkage so the strong TU wins when it joins.
+// ---------------------------------------------------------------------------
+
+D2_WEAK_STR(s_data_local_lng__s_string_tbl_006e02f8, "data\\local\\lng\\%s\\string.tbl");
+D2_WEAK_STR(s_data_local_font__s_default_map_006e02d8, "data\\local\\font\\%s\\default.map");
+D2_WEAK_STR(s_data_local_lng__s_patchstring_tbl_006e02b4, "data\\local\\lng\\%s\\patchstring.tbl");
+D2_WEAK_STR(s_data_local_lng__s_expansionstring_006e028c, "data\\local\\lng\\%s\\expansionstring.tbl");
+D2_WEAK_STR(s_d2data_mpq_006dc770, "d2data.mpq");
+D2_WEAK_STR(s_patch_d2_mpq_006dc728, "patch_d2.mpq");
+D2_WEAK_STR(s_d2exp_mpq_006cd3a0, "d2exp.mpq");
+D2_WEAK_STR(s_need_dictionary_006d3838, "need dictionary");
+D2_WEAK_STR(s_stream_end_006d382c, "stream end");
+D2_WEAK_STR(s_file_error_006d3820, "file error");
+D2_WEAK_STR(s_stream_error_006d3810, "stream error");
+D2_WEAK_STR(s_data_error_006d3804, "data error");
+D2_WEAK_STR(s_insufficient_memory_006d37f0, "insufficient memory");
+D2_WEAK_STR(s_buffer_error_006d37e0, "buffer error");
+D2_WEAK_STR(s_incompatible_version_006d37c8, "incompatible version");
+D2_WEAK_STR(s_The_syntax_of_the_command_is_inco_006fcbe4, "The syntax of the command is incorrect.");
+D2_WEAK_STR(s_14_006cc77c, "14");
+D2_WEAK_STR(s_____006ccb30, "???");
+// globals.cpp:293 — the empty-string sentinel (1 byte, NUL).
+char lpDefault_006cc837[1] __attribute__((weak)) = { '\x00' };
+// globals.cpp verbatim — the skill-description strings VanillaPlusStash's
+// tooltip paths reference (weak; the strong TU wins when globals.cpp joins).
+D2_WEAK_STR(s_blocks_006e1738, "blocks");
+D2_WEAK_STR(s_block_006e1730, "block");
+D2_WEAK_STR(s___N__006ed59c, " (N)");
+D2_WEAK_STR(s___H__006ed5a4, " (H)");
+D2_WEAK_STR(s_PLen_006e162c, "PLen");
+D2_WEAK_STR(s_Mana_006e1614, "Mana");
+D2_WEAK_STR(s_Fire_006e165c, "Fire");
+D2_WEAK_STR(s_FLen_006e1634, "FLen");
+D2_WEAK_STR(s_Cold_006e164c, "Cold");
+D2_WEAK_STR(s_C_006ed5b4, "C");
+D2_WEAK_STR(s_CLen_006e163c, "CLen");
+
+
+// VanillaPlusCore.cpp's shared ini-path helper, verbatim behavior: resolve
+// "<exe dir>\d2vp.ini". The strong TU (and its option-page closure) stays out
+// of the server slice — it pulls the D2DDraw renderer header — so the body
+// rides here weakly until a server-owned helper replaces it. GLOBAL scope
+// (the VanillaPlusCore.h declaration carries no namespace).
+__attribute__((weak)) BOOL __stdcall ALTTOGGLE_BuildIniPath(char* szIniPath) {
+    szIniPath[0] = '\0';
+    DWORD dwLen = GetModuleFileNameA(nullptr, szIniPath, 240);
+    if (!dwLen || dwLen >= 240) {
+        return FALSE;
+    }
+    char* pSlash = strrchr(szIniPath, '\\');
+    if (!pSlash) {
+        return FALSE;
+    }
+    pSlash[1] = '\0';
+    lstrcatA(szIniPath, "d2vp.ini");
+    return TRUE;
+}
+
+// [d2linux P3] client-render mode flag (D2CMP SpriteCache / the DDraw renderer
+// set it; SpriteCache.cpp's tests read it). The server slice has no renderer:
+// weak definition, perspective off — the same value the PE build uses when the
+// flag was never set.
+__attribute__((weak)) int g_bPerspectiveMode = 0;
+
+namespace D2Client { namespace GAME { namespace Game {
+
+// stpl_SGAMEDATA.cpp stores this /GS EH-check thunk by address (the same
+// stored-not-called contract the WindowHandle twin documents above).
+__attribute__((weak)) void __GSHandlerCheck_EH_6ca026(EHExceptionRecord*, EHRegistrationNode*, CONTEXT*, void*) {}
+
+}}}  // namespace D2Client::GAME::Game
+
+namespace D2Client { namespace GAME { namespace Record {
+
+// globals/D2Client.cpp verbatim — the MSVC type-descriptor string
+// ".?AV$TSHashObjectChunk@USGAMEDATA@@VHASHKEY_NONE@@@" the stpl TU frees
+// through (56 bytes: 53 chars + NUL + 2 pad). Weak; the strong TU wins.
+__attribute__((weak)) char s___AV__TSHashObjectChunk_USGAMEDA_0070f5f4[56] = {
+    '.', '?', 'A', 'V', '?', '$', 'T', 'S', 'H', 'a', 's', 'h', 'O', 'b', 'j', 'e',
+    'c', 't', 'C', 'h', 'u', 'n', 'k', '@', 'U', 'S', 'G', 'A', 'M', 'E', 'D', 'A',
+    'T', 'A', '@', '@', 'V', 'H', 'A', 'S', 'H', 'K', 'E', 'Y', '_', 'N', 'O', 'N',
+    'E', '@', '@', '@', '@', '\x00', '\x00', '\x00'
+};
+
+}}}  // namespace D2Client::GAME::Record
+
+namespace D2Client { namespace GAME { namespace Game {
+
+// globals/D2Client.cpp verbatim — the MSVC type-descriptor ".?AUSGAMEDATA@@"
+// (16 bytes) the stpl TUs free through. Weak; the strong TU wins.
+__attribute__((weak)) char s___AUSGAMEDATA___0070f56c[16] = {
+    '.',
+    '?',
+    'A',
+    'U',
+    'S',
+    'G',
+    'A',
+    'M',
+    'E',
+    'D',
+    'A',
+    'T',
+    'A',
+    '@',
+    '@',
+    '\x00'
+};
+
+}}}  // namespace D2Client::GAME::Game
+
+namespace D2Client {
+
+// globals/D2Client.cpp verbatim — the MSVC type-descriptor
+// ".?AVTSExplicitList@$USGAMEDATA@@" (48 bytes). Weak; strong TU wins.
+__attribute__((weak)) char s___AV__TSExplicitList_USGAMEDATA__0070f584[48] = {
+    '.',
+    '?',
+    'A',
+    'V',
+    '?',
+    '$',
+    'T',
+    'S',
+    'E',
+    'x',
+    'p',
+    'l',
+    'i',
+    'c',
+    'i',
+    't',
+    'L',
+    'i',
+    's',
+    't',
+    '@',
+    'U',
+    'S',
+    'G',
+    'A',
+    'M',
+    'E',
+    'D',
+    'A',
+    'T',
+    'A',
+    '@',
+    '@',
+    '$',
+    '0',
+    '?',
+    'C',
+    'C',
+    'C',
+    'C',
+    'C',
+    'C',
+    'C',
+    'D',
+    '@',
+    '@',
+    '@',
+    '\x00'
+};
+
+}  // namespace D2Client
+
+namespace D2Client { namespace UI { namespace ui {
+
+// The server slice has no dialogs to close: the stpl TU's shutdown path calls
+// this on its way out, and an empty body is the whole behavior here.
+__attribute__((weak)) void __stdcall UI_CloseCurrentDialog() {}
+
+}}}  // namespace D2Client::UI::ui
+
+// globals.cpp verbatim — the BNFTP news-filename string the BNCS path serves.
+D2_WEAK_STR(s_BNNews_D2DV_006df210, "BNNews-D2DV");
+
+// ---------------------------------------------------------------------------
+// [d2linux P3.4c] the Glide renderer's globals (D2Glide module is not in the
+// slice — the server never selects Glide; D2gfx's renderer-selection table
+// stores these by address).
+// ---------------------------------------------------------------------------
+__attribute__((weak)) int gbGlidePerspectiveMode = 0;
+
+namespace D2Glide { namespace Renderer { namespace Glide {
+
+__attribute__((weak)) void* GlideFunctionTable = nullptr;
+
+}}}  // namespace D2Glide::Renderer::Glide
+
+// [d2linux P3.4c] SCmd.cpp's per-opcode S->C packet counter (D2TraceFmt's
+// first-two-packets debug bookkeeping). The decomp dropped its definition —
+// it appears nowhere else in the tree — so the weak definition lives here:
+// 256 counters, one per packet id, zero-initialized (the PE's BSS).
+__attribute__((weak)) unsigned int g_anClientPktCount[256] = {};

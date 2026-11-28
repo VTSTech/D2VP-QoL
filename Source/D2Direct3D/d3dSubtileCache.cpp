@@ -301,13 +301,29 @@ void __fastcall D3DSUBTILE_Free(D3DSubtileCacheStrc * pCache, BOOL bInvalidateAl
           pNode = pCache->pNodeBuffer;
           pComIface = *(IUnknown**)&pNode[nNodeIndex].pTexture;
           if (pComIface) {
-            pComIface->Release();
+#ifdef _WIN32
+  #ifdef _WIN32
+          pComIface->Release();
+#else
+          pComIface->lpVtbl->Release(pComIface);  // VP [d2linux P3.4c]
+#endif
+#else
+            pComIface->lpVtbl->Release(pComIface);  // VP [d2linux P3.4c] linux IUnknown = lpVtbl COM shape
+#endif
             *(uint32_t*)&pNode[nNodeIndex].pTexture = 0;
           }
 
           pComIface2 = *(IUnknown**)&pNode[nNodeIndex].pSurface;
           if (pComIface2) {
-            pComIface2->Release();
+#ifdef _WIN32
+  #ifdef _WIN32
+          pComIface2->Release();
+#else
+          pComIface2->lpVtbl->Release(pComIface2);  // VP [d2linux P3.4c]
+#endif
+#else
+            pComIface2->lpVtbl->Release(pComIface2);  // VP [d2linux P3.4c]
+#endif
             *(uint32_t*)&pNode[nNodeIndex].pSurface = 0;
           }
 

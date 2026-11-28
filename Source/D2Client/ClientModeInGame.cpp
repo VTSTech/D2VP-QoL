@@ -521,19 +521,23 @@ int32_t __stdcall fAPPMODE_client_ReturnAppMode(HMODULE hModule, D2IniConfigStrc
     /* DWORD nSize for GetModuleFileNameA */ /* LPSTR lpFilename for GetModuleFileNameA */ /* HMODULE hModule for GetModuleFileNameA */ HMODULE_007a043c = hModule;
     GetModuleFileNameA(hModule, gszModuleFileName, 0x104);
     BOOL bIsExpansion = LoadDataForGameAndSetupServer(pIniData);
+    D2BOOT_Mark("appmode-client: LoadDataForGame done"); // [d2boot]
     if (!bIsExpansion) {
       return 0;
     }
 
     bIsExpansion = Lng::CLIENT_LoadLNG();
+    D2BOOT_Mark("appmode-client: LNG done"); // [d2boot]
     if (!bIsExpansion) {
       return 0;
     }
 
     D2Win::D2GFX::UI_Init();
+    D2BOOT_Mark("appmode-client: UI_Init done"); // [d2boot]
     D2Win::D2GFX::INIT_SetWndProcBGlobalPointer((::WndProcB)_Message::WndProcB);
     bIsExpansion = Fog::D2CheckExpansionGame();
     int bStringsLoaded = D2Lang::StrTable::strtable::TABLES_LoadStrings(D2Win::Src::D2WinArchive::ReturnZero(), nullptr, bIsExpansion);
+    D2BOOT_Mark("appmode-client: strings done"); // [d2boot]
     if (!bStringsLoaded) {
       return 0;
     }
@@ -541,10 +545,26 @@ int32_t __stdcall fAPPMODE_client_ReturnAppMode(HMODULE hModule, D2IniConfigStrc
     D2Lang::StrTable::strtable::TABLES_GetLangAbbreviation((char*)&D2IniData, 0);
     uint32_t bIsOBNetHost = (uint32_t)(pIniData->nGAMETYPE == GAMETYPE_OBNET_HOST);
     D2Common::DATATBLS::DataTbls::TXT_InitTxtFiles(D2Win::Src::D2WinArchive::ReturnZero(), 0, bIsOBNetHost);
+    D2BOOT_Mark("appmode-client: TXT tables done"); // [d2boot]
     gdwAppMode = APPMODE_SAVE;
     gbQuitGame = 1;
     do {
+      D2BOOT_MarkFmt("appmode-client: mode %d enter", (int)gdwAppMode); // [d2boot]
       gdwAppMode = (*pfModes[gdwAppMode])();
+      D2BOOT_MarkFmt("appmode-client: mode -> %d", (int)gdwAppMode); // [d2boot]
+#ifndef _WIN32
+      // VP-BEGIN [d2linux P3.4c] the realm server stops here: once the QServer
+      // is up (NET_QServer_StartServer ran), the loop's next stop would be the
+      // CLIENT's game-entry path — the 0x6C save upload needs a local
+      // character, which a realm game server doesn't have (realmd supplies
+      // characters through the realm protocol). Hand control back to the
+      // host, which ticks the QServer trio forever.
+      if (gbQServerRunning) {
+        D2BOOT_Mark("appmode-client: QServer up — handing to the host tick loop"); // [d2boot]
+        return 100;  // the host's "server mode" sentinel (outside 1..6)
+      }
+      // VP-END
+#endif
       if ((int)gdwAppMode >= 7) {
         Fog::Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x28e);
         exit(-1);
@@ -970,6 +990,15 @@ void __stdcall QSERVER_InitGlobalGameState() {
     InitializeCriticalSection(&gQServerGameState.tSync.m_critsect);
     atexit(QSERVER_DestroyGlobalGameState);
 }
+
+// VP-BEGIN [d2linux P3.4c] the headless server host needs the QServer game
+// state's ADDRESS to hand QSERVER_SetGlobalInstance (the client chain passed
+// &gQServerGameState from NET_QServer_StartServer; there is no accessor on
+// the PE because the client chain is the only caller there).
+void * __stdcall QSERVER_GetGlobalGameState() {
+    return (void*)&gQServerGameState;
+}
+// VP-END
 
 void QSERVER_DestroyGlobalGameState() {
     DeleteCriticalSection(&gQServerGameState.tSync.m_critsect);

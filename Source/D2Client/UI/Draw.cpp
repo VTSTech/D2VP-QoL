@@ -221,8 +221,26 @@ void __fastcall Draw_UI_LoadGame(int32_t bAdvanceFrame) {
         if (!gnLoadedActIndex) {
           LoadingsScreen();
           if (!gnLoadedActIndex) {
+#ifdef _WIN32
             Fog::Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x19c2);
             exit(-1);
+#else
+            // VP-BEGIN [d2linux P3.4c] headless server: the minimal MPQ set
+            // carries no DATA\GLOBAL\UI\Loading\Loadingscreen.dc6, so the
+            // loading art never loads. The PE halts here, but a realm game
+            // server needs the game loop, not the art — end the empty scene
+            // and keep the frame alive. The rest of this function only draws
+            // that image, so returning is the whole skip.
+            D2gfx::D2GFX::D2GFX_EndScene();
+            GAME::Game::UI_ResetInputState();
+            GAME::Game::GAMEDATA_ClearQueuedClicks();
+            if (!bAdvanceFrame) {
+              return;
+            }
+            gnLoadScreenAnimFrame++;
+            return;
+            // VP-END
+#endif
           }
         }
         if (eGameType == GAMETYPE_OBNET_HOST || eGameType == GAMETYPE_LAN_HOST || eGameType == GAMETYPE_OBNET_JOIN || eGameType == GAMETYPE_LAN_JOIN) {

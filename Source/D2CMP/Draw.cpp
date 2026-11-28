@@ -761,12 +761,12 @@ void __stdcall DRAW_BuildHSLTransformTables(LPPALETTEENTRY pPalette, LPPALETTEEN
       nHSLSrcOffset = 0x40;
       pHSLCopySrc = pDestEntry;
       do {
-        *(tagPALETTEENTRY*)&pHSLLoopPtr[-1].dHue = pHSLCopySrc[-0xc];
-        *(tagPALETTEENTRY*)((uintptr_t)&pHSLLoopPtr[-1].dHue + 4) = pHSLCopySrc[-0xb];
-        *(tagPALETTEENTRY*)&pHSLLoopPtr[-1].dSaturation = pHSLCopySrc[-10];
-        *(tagPALETTEENTRY*)((uintptr_t)&pHSLLoopPtr[-1].dSaturation + 4) = pHSLCopySrc[-9];
-        *(tagPALETTEENTRY*)&pHSLLoopPtr[-1].dLightness = pHSLCopySrc[-8];
-        *(tagPALETTEENTRY*)((uintptr_t)&pHSLLoopPtr[-1].dLightness + 4) = pHSLCopySrc[-7];
+        *(tagPALETTEENTRY*)&pHSLLoopPtr[-1].dHue = *(tagPALETTEENTRY*)&pHSLCopySrc[-0xc];
+        *(tagPALETTEENTRY*)((uintptr_t)&pHSLLoopPtr[-1].dHue + 4) = *(tagPALETTEENTRY*)&pHSLCopySrc[-0xb];
+        *(tagPALETTEENTRY*)&pHSLLoopPtr[-1].dSaturation = *(tagPALETTEENTRY*)&pHSLCopySrc[-10];
+        *(tagPALETTEENTRY*)((uintptr_t)&pHSLLoopPtr[-1].dSaturation + 4) = *(tagPALETTEENTRY*)&pHSLCopySrc[-9];
+        *(tagPALETTEENTRY*)&pHSLLoopPtr[-1].dLightness = *(tagPALETTEENTRY*)&pHSLCopySrc[-8];
+        *(tagPALETTEENTRY*)((uintptr_t)&pHSLLoopPtr[-1].dLightness + 4) = *(tagPALETTEENTRY*)&pHSLCopySrc[-7];
         dHueWrapped = dVar1 + pHSLLoopPtr[-1].dHue;
         pHSLLoopPtr[-1].dHue = dHueWrapped;
         if (360.0 < dHueWrapped) {

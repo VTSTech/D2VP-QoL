@@ -205,8 +205,10 @@ void __fastcall NET_D2GS_SERVER_ProcessClientMessage_GameSetup(D2GSClientMsgEnve
         /* D2GS_GAMELOGON_MULTI */ __frame0.dwJoinParam0 = 0;
       __frame0.dwJoinParam1 = 0;
       Server::SRVLog(6, "[JOIN 1] %d clientid - Begin", nClientId);
+      D2BOOT_MarkFmt("c2s 0x68 GAMELOGON_MULTI recv (clientid %u token %u char %s)", (unsigned)nClientId, (unsigned)pPacket->uMsg.sGameLogonMulti.nGameToken, pPacket->uMsg.sGameLogonMulti.szCharName); // [d2boot]
       if (!BattleNetServerService) {
         nReason = IsTokenFirstGame((uint32_t)pPacket->uMsg.sGameLogonMulti.nGameToken, pPacket->uMsg.sGameLogonMulti.dwClientVersion, pPacket->uMsg.sGameLogonMulti.szCharName);
+        D2BOOT_MarkFmt("c2s 0x68 IsTokenFirstGame -> %u", (unsigned)nReason); // [d2boot]
         if (nReason) {
           Server::ServerCmd::NET_D2GS_SERVER_Send_0xB4_ConnectionRefused(nClientId, nReason);
           D2Net::Game::Server::NET_HACK_AddClientToHackList(nClientId, ".\\GAME\\CCmd.cpp", 0x14b);
@@ -216,6 +218,7 @@ void __fastcall NET_D2GS_SERVER_ProcessClientMessage_GameSetup(D2GSClientMsgEnve
       pPlayerName = pPacket->uMsg.sGameLogonMulti.szCharName;
       szCharName[0] = '\0';
       bServerValidRequest = Server::NET_D2GS_SERVER_IsValidChecks(nClientId, pPacket->uMsg.sGameLogonMulti.nGameToken, pPacket->uMsg.sGameLogonMulti.nCharClass, pPlayerName, pPacket->uMsg.sGameLogonMulti.dwGameHash, (uint32_t)szCharName, (uint32_t)&__frame0.nValidCheckResult, pPacket->uMsg.sGameLogonMulti.nLanguage, (uint32_t)&__frame0.dwJoinParam3, (uint32_t)&__frame0.dwJoinParam2, (uint32_t)&__frame0.dwJoinParam0, (uint32_t)&__frame0.dwJoinParam1, pPacket->uMsg.sGameLogonMulti.dwClientVersion);
+      D2BOOT_MarkFmt("c2s 0x68 IsValidChecks -> %u", (unsigned)bServerValidRequest); // [d2boot]
       if (bServerValidRequest) {
         Server::NET_D2GS_SERVER_SrvJoinGame(nClientId, pPacket->uMsg.sGameLogonMulti.nGameToken, pPacket->uMsg.sGameLogonMulti.nCharClass, pPlayerName, pPacket->uMsg.sGameLogonMulti.dwGameHash, szCharName, __frame0.nValidCheckResult, pPacket->uMsg.sGameLogonMulti.nLanguage, __frame0.dwJoinParam3, __frame0.dwJoinParam2, __frame0.dwJoinParam0, __frame0.dwJoinParam1, pPacket->uMsg.sGameLogonMulti.dwClientVersion);
       }

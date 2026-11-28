@@ -1090,7 +1090,10 @@ void __stdcall D2GFX_SetPalette(LPPALETTEENTRY pPalette) {
       return;
     }
 
-    RENDERER_CurrentRenderedFunctions->nfpSetPalette(gaPaletteCurrentBuffer);
+    // [d2linux P3.4c] the D2CMP tagPALETTEENTRY and the platform PALETTEENTRY
+    // are one 4-byte-entry shape (windows.h folds them on the PE); the
+    // renderer callback carries the platform spelling.
+    RENDERER_CurrentRenderedFunctions->nfpSetPalette((LPPALETTEENTRY)(void*)gaPaletteCurrentBuffer);
 }
 
 void __stdcall D2GFX_SetPaletteTable(BYTE * * ppPaletteTable) {

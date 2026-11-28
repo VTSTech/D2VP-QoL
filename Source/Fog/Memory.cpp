@@ -4,6 +4,9 @@
 #include "Source/Fog/D2MemoryManagerStrc.h"
 #include "Source/Fog/D2PoolManagerStrc.h"
 #include "Source/Fog/Src/ErrorManager.h"
+#ifndef _WIN32
+#include <pthread.h>  // [d2linux P3.4c] the tracked-overflow registry's once-init
+#endif
 #include "Source/Fog/Src/LogManager.h"
 #include "Source/Fog/Src/String/FogString.h"
 #include "3rdparty/Storm/Source/SSTR.h"
@@ -50,6 +53,13 @@ void OutOfMemoryHandler(char * format, ...) {
     char szMessage[4096];
     char szFormattedSize[32];
     vsprintf(szMessage, format, __va);
+#ifndef _WIN32
+    // [d2linux P3.4c] the module log can be hard to reach on a headless box —
+    // surface the OOM on stderr (the boot's stdout is line-buffered now, and
+    // the callers of this handler exit(-1) with no further output).
+    std::fprintf(stderr, "d2linux: OutOfMemoryHandler: %s\n", szMessage);
+    std::fflush(stderr);
+#endif
     Src::LogManager::LOGMANAGER_TraceToModuleLog("", "--------------------------------------------------------");
     Src::LogManager::LOGMANAGER_TraceToModuleLog("", "ERROR: Out of memory!");
     Src::LogManager::LOGMANAGER_TraceToModuleLog("", "%s", szMessage);
@@ -369,24 +379,97 @@ static int32_t __stdcall FindOrCreateBlockWithFreeSlots(D2PoolBlockStrc * * ppOu
     return 0;
 }
 
+// VP-BEGIN [d2linux P3.4c] ONE global tracked-overflow registry. The headless
+// server's tracked system crosses manager instances (the table loaders realloc
+// through a different manager than the one that allocated the record), and the
+// per-manager chains forced the cross-manager walk to nest manager locks — a
+// live ABBA deadlock once the qserver threads allocate concurrently, plus
+// re-linking records between chains smashed adjacent lock storage (glibc's
+// "__owner == 0" assertion). One registry, one lock, owner recorded per
+// record; the PE keeps its per-manager chains byte-identical. The registry
+// lock is always INNERMOST (no engine lock is ever taken while holding it).
+#ifndef _WIN32
+namespace {
+
+struct D2OverflowNode {       // header in front of each tracked user block
+    D2OverflowNode* pNext;    // hash-chain link (bucket = base % 0x3ff)
+    D2PoolManagerStrc* pOwner;  // the allocating manager (diagnostics only)
+};
+
+CRITICAL_SECTION g_overflowCS = {};
+D2OverflowNode* g_overflowHash[0x3ff];
+
+pthread_once_t g_overflowOnce = PTHREAD_ONCE_INIT;
+void OverflowInitOnce() {
+    InitializeCriticalSection(&g_overflowCS);
+}
+void OverflowLock() {
+    pthread_once(&g_overflowOnce, OverflowInitOnce);
+    EnterCriticalSection(&g_overflowCS);
+}
+void OverflowUnlock() {
+    LeaveCriticalSection(&g_overflowCS);
+}
+size_t OverflowBucket(const void* pBase) {
+    return (uintptr_t)pBase % 0x3ff;
+}
+
+}  // namespace
+#endif
+// VP-END
+
 void * __fastcall POOL_AllocOverflowBlock(D2PoolManagerStrc * pMemory, int32_t nSize, char * szFile, int32_t nFileLine) {
-    uint8_t* pNode = (uint8_t*)malloc(nSize + 4);
+    uint8_t* pNode = (uint8_t*)malloc((size_t)nSize + sizeof(D2OverflowNode));
     if (!pNode) {
       OutOfMemoryHandler("(3) Pool Blocks overflowed at %d", pMemory->nBlocks);
       Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Src::ErrorManager::GetInstructionPointer(), 0x388);
       exit(-1);
     }
 
+#ifndef _WIN32
+    // VP-BEGIN [d2linux P3.4c] the registry record: 8-byte header, one lock.
+    OverflowLock();
+    D2OverflowNode* pRecord = (D2OverflowNode*)pNode;
+    size_t nBucket = OverflowBucket(pNode);
+    pRecord->pNext = g_overflowHash[nBucket];
+    pRecord->pOwner = pMemory;
+    g_overflowHash[nBucket] = pRecord;
+    OverflowUnlock();
+    return pNode + sizeof(D2OverflowNode);
+    // VP-END
+#else
     /* LPCRITICAL_SECTION lpCriticalSection for EnterCriticalSection */ EnterCriticalSection(&pMemory->pSync);
     *(uint8_t**)pNode = pMemory->pOverflow[(int)pNode % 0x3ff];
     /* LPCRITICAL_SECTION lpCriticalSection for LeaveCriticalSection */ pMemory->pOverflow[(int)pNode % 0x3ff] = pNode;
     LeaveCriticalSection(&pMemory->pSync);
     return pNode + 4;
+#endif
 }
 
 void __fastcall FreeTrackedAllocation(D2PoolManagerStrc * nManager, void * nUserPtr, char * szFile, int32_t nLine) {
     void* pAllocBase = (void*)((int)nUserPtr - 4);
     void* pPrev = 0;
+#ifndef _WIN32
+    // VP-BEGIN [d2linux P3.4c] the registry walk: one lock, owner ignored (the
+    // record is freed wherever it lives — the cross-manager case that smashed
+    // per-manager chain storage in the first headless-server runs).
+    pAllocBase = (void*)((uintptr_t)nUserPtr - sizeof(D2OverflowNode));
+    OverflowLock();
+    D2OverflowNode** ppLink = &g_overflowHash[OverflowBucket(pAllocBase)];
+    while (*ppLink) {
+      if ((uint8_t*)*ppLink == (uint8_t*)pAllocBase) {
+        *ppLink = (*ppLink)->pNext;
+        OverflowUnlock();
+        free(pAllocBase);
+        return;
+      }
+      ppLink = &(*ppLink)->pNext;
+    }
+    OverflowUnlock();
+    free(pAllocBase);
+    return;
+    // VP-END
+#endif
     EnterCriticalSection(&nManager->pSync);
     uint8_t* pNext = nManager->pOverflow[(int)pAllocBase % 0x3ff];
     do {
@@ -419,12 +502,102 @@ void * __fastcall ReallocTrackedAllocation(D2PoolManagerStrc * pManager, void * 
     void* pAllocBase = (void*)((int)pUserPtr - 4);
     CRITICAL_SECTION* lpCriticalSection = &pManager->pSync;
     void* pPrev = 0;
+#ifndef _WIN32
+    // VP-BEGIN [d2linux P3.4c] the registry realloc: one lock, no manager
+    // nesting. The PE only searches the REQUESTING manager's chain and its
+    // callers die on the null (records crossing manager instances — the
+    // headless server's table loaders); the registry holds every record, so
+    // the realloc lands regardless of which manager allocated.
+    pAllocBase = (void*)((uintptr_t)pUserPtr - sizeof(D2OverflowNode));
+    OverflowLock();
+    D2OverflowNode** ppLink = &g_overflowHash[OverflowBucket(pAllocBase)];
+    while (*ppLink) {
+      if ((uint8_t*)*ppLink == (uint8_t*)pAllocBase) {
+        D2OverflowNode* pRecord = *ppLink;
+        void* pNewBase = realloc(pAllocBase, (size_t)nNewSize + sizeof(D2OverflowNode));
+        if (!pNewBase) {
+          OverflowUnlock();
+          return nullptr;
+        }
+        if (pNewBase != (void*)pAllocBase) {
+          // moved: relink at the new bucket. The header moved WITH the block —
+          // all record access goes through the NEW base; the old node pointer
+          // is dangling the moment realloc returns (the freed-old-node relink
+          // was the heap smasher behind every "smallbin double linked list
+          // corrupted" abort of the headless boots).
+          D2OverflowNode* pNewRecord = (D2OverflowNode*)pNewBase;
+          *ppLink = pNewRecord->pNext;             // unlink OLD via the copied link
+          size_t nBucket = OverflowBucket(pNewBase);
+          pNewRecord->pNext = g_overflowHash[nBucket];
+          g_overflowHash[nBucket] = pNewRecord;    // insert the NEW base
+        }
+        OverflowUnlock();
+        return (void*)((uint8_t*)pNewBase + sizeof(D2OverflowNode));
+      }
+      ppLink = &(*ppLink)->pNext;
+    }
+    // Untracked base (a non-overflow/pool block or garbage): PE-faithful
+    // answer is nullptr — the caller's tracked contract is broken, and blind
+    // realloc of a pool-owned pointer would corrupt the bitmap allocator.
+    OverflowUnlock();
+    return nullptr;
+    // VP-END
+#endif
     EnterCriticalSection(lpCriticalSection);
     uint8_t* pHashCursor = pManager->pOverflow[(int)pAllocBase % 0x3ff];
     while (true) {
       pCurrent = pHashCursor;
       if (!pCurrent) {
         /* LPCRITICAL_SECTION lpCriticalSection for LeaveCriticalSection */ LeaveCriticalSection(lpCriticalSection);
+        // VP-BEGIN [d2linux P3.4c] the tracked record was not in THIS manager
+        // (a realloc crossing manager instances — the headless server's table
+        // loaders hit it). The PE's answer is nullptr, which its caller treats
+        // as fatal. On linux the tracked system's bookkeeping is advisory, so
+        // fall back to a plain heap move instead of dying: the caller keeps a
+        // consistent pointer and the new record lands in this manager.
+#ifndef _WIN32
+        // The record may live in a SIBLING manager's overflow chain (the
+        // headless server's table loaders cross instances). Walk every
+        // registered manager's chain: libc realloc on the found malloc'd
+        // block handles grow/shrink correctly, and the record stays in its
+        // owning chain (its free path does the same walk).
+        {
+          for (int nScan = 0; nScan < pGlobalPoolSystem.nManagers; nScan++) {
+            D2PoolManagerStrc* pScanManager = &pGlobalPoolSystem.pManagers[nScan];
+            uint8_t* pScanCursor = pScanManager->pOverflow[(int)pAllocBase % 0x3ff];
+            uint8_t* pScanPrev = nullptr;
+            while (pScanCursor) {
+              if (pScanCursor == (uint8_t*)pAllocBase) {
+                // found: libc realloc in the OWNING manager's chain. The
+                // requesting manager's CS is already held by this function;
+                // take the owner's only when it is a different one.
+                void* pNewBase = realloc(pAllocBase, (size_t)nNewSize + 4);
+                if (!pNewBase) {
+                  if (pScanManager != pManager) {
+                    LeaveCriticalSection(&pScanManager->pSync);
+                  }
+                  return nullptr;
+                }
+                if (!pScanPrev) {
+                  pScanManager->pOverflow[(int)pAllocBase % 0x3ff] = *(uint8_t**)pNewBase;
+                } else {
+                  *(uint32_t*)pScanPrev = *(uint32_t*)pNewBase;
+                }
+                if (pScanManager != pManager) {
+                  LeaveCriticalSection(&pScanManager->pSync);
+                }
+                // re-insert at the new address under the requesting manager
+                *(uint8_t**)pNewBase = pManager->pOverflow[(int)(uintptr_t)pNewBase % 0x3ff];
+                pManager->pOverflow[(int)(uintptr_t)pNewBase % 0x3ff] = (uint8_t*)pNewBase;
+                return (void*)((uintptr_t)pNewBase + 4);
+              }
+              pScanPrev = pScanCursor;
+              pScanCursor = *(uint8_t**)pScanCursor;
+            }
+          }
+        }
+#endif
+        // VP-END
         return nullptr;
       }
       if (pCurrent == (unsigned char*)pAllocBase) {

@@ -41,6 +41,7 @@
 #include "Source/D2Game/Objects/ObjectsRgn.h"
 #include "Source/Fog/Engine/Application.data.h"
 #include "Source/Fog/Src/ErrorManager.data.h"
+#include "Redivivus/d2_boot.h"
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -5040,6 +5041,9 @@ void __fastcall ERRORMANAGER_InitErrorManager(char * dwUnused1, char * szText, B
       iBitIdx = 0;
       do {
         uCookie = 1 << D2_SHIFT_COUNT(iBitIdx);
+        // VP-BEGIN [d2linux P3.4c] boot-trace the self-check
+        D2BOOT_MarkFmt("fog bitmask self-check [%d]: table=0x%08x expect=0x%08x", (int)iBitIdx, BitBuffer::gadwBitMasks[iBitIdx], uCookie);
+        // VP-END
         if (BitBuffer::gadwBitMasks[iBitIdx] != uCookie) {
           nBadAddr = GetInstructionPointer();
           Safesock::WSACleanup();

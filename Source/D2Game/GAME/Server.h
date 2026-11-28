@@ -314,6 +314,9 @@ int Unreferenced_0052bfe0();
 int32_t __fastcall SERVER_IsTokenValid(uint16_t nToken);
 void __stdcall SetupAsBnetServer(struct D2BattleNetEventCallbackTable * pBnetCallbacks);
 void __stdcall QSERVER_PutNewGameOnTokenList(::SGAMEDATA * dwGameServerAddr, uint16_t nToken);
+// VP-BEGIN [d2linux P3.5]
+int __stdcall QSERVER_LinkRealmToken(uint16_t nRealmToken, uint16_t nGameToken);
+// VP-END
 // Allocates a 16-bit server token from the global 1024-slot token array. Locks csTokenHash critical section, increments QServerNextToken_Maybe (wraps at 0x400), scans for first unused slot (value == 0), marks it as allocated (0xffffffff), and returns the token. If all slots occupied, returns without allocating (upper 16 bits zero).
 uint16_t __stdcall QSERVER_GenerateToken();
 // Loads DRLG act and transitions client to state 2 (LoadingAct). Ensures act's dungeon generation is initialized, tells client to load act graphics/data, then advances connection state. Called after character validation during join flow.

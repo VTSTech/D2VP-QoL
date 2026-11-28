@@ -463,6 +463,26 @@ void __stdcall QSERVER_PutNewGameOnTokenList(::SGAMEDATA * dwGameServerAddr, uin
     exit(-1);
 }
 
+// VP-BEGIN [d2linux P3.5] realm joins: realmd issues its own join tokens (the
+// client's GAMELOGON carries one), and the JOINGAMEREQ tells us both — the
+// game (by the engine token the create reply carried) and the realm token to
+// accept for it. Register the mapping in the SAME table SERVER_IsTokenValid
+// reads, so the engine's own join path validates the realm token without a
+// replacement. Returns 1 when linked, 0 when either token is unknown/occupied.
+int __stdcall QSERVER_LinkRealmToken(uint16_t nRealmToken, uint16_t nGameToken) {
+    EnterCriticalSection(&gQServerGameListCs);
+    ::SGAMEDATA* pGame = gaQServerGameByToken[nGameToken];
+    if ((uintptr_t)pGame <= 1 || gaQServerGameByToken[nRealmToken] != 0) {
+      LeaveCriticalSection(&gQServerGameListCs);
+      return 0;
+    }
+    gaQServerGameByToken[nRealmToken] = pGame;
+    LeaveCriticalSection(&gQServerGameListCs);
+    D2BOOT_MarkFmt("realm: linked realm token %u -> game token %u", (unsigned)nRealmToken, (unsigned)nGameToken); // [d2boot]
+    return 1;
+}
+// VP-END
+
 // Allocates a 16-bit server token from the global 1024-slot token array. Locks csTokenHash critical section, increments QServerNextToken_Maybe (wraps at 0x400), scans for first unused slot (value == 0), marks it as allocated (0xffffffff), and returns the token. If all slots occupied, returns without allocating (upper 16 bits zero).
 uint16_t __stdcall QSERVER_GenerateToken() {
     /* LPCRITICAL_SECTION lpCriticalSection for EnterCriticalSection */ EnterCriticalSection(&gQServerGameListCs);

@@ -1470,6 +1470,19 @@ void * __stdcall SMemAlloc(uint32_t nSize, char * szFile, uint32_t nLine, uint32
       SMEM_FreeEmptyHeaps();
     }
 
+#ifndef _WIN32
+    // [d2linux P3.4c] the PE's SMem arena is VirtualAlloc-backed: fresh memory
+    // arrives ZEROED and callers rely on it — TSGrowableArray growth runs list
+    // constructors over uninitialized elements (TSHashTable bucket arrays),
+    // whose walks terminate on the zero terminator; a malloc-backed answer is
+    // garbage, so the walk dereferences it (the gCelCmpCacheHandler
+    // static-init crash, and the same class everywhere else). Zero-fill
+    // restores the observed PE semantics.
+    if (pMemory) {
+      memset(pMemory, 0, nSize);
+    }
+#endif
+
     return pMemory;
 }
 
@@ -1532,6 +1545,14 @@ uint32_t * __stdcall SMemHeapAlloc(uint32_t nHeapId, uint32_t nSize, uint32_t dw
     if (g_SMemPendingCleanupHeap && g_SMemPendingCleanupHeap != (void*)pHeap) {
       SMEM_FreeEmptyHeaps();
     }
+
+#ifndef _WIN32
+    // [d2linux P3.4c] zero-fill to match the PE's VirtualAlloc-backed arena
+    // (see the note in SMemAlloc above).
+    if (pAllocated) {
+      memset(pAllocated, 0, nSize);
+    }
+#endif
 
     return pAllocated;
 }

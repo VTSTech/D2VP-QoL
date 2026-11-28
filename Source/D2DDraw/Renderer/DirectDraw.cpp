@@ -1090,7 +1090,17 @@ BOOL Release() {
 
       gnGlideWindowHandle = 0;
       if (gpDDrawComObject) {
+        // VP-BEGIN [d2linux P3.4c] this static is never stored to (dead COM
+        // bookkeeping), so the call never executes on either platform; the
+        // linux IUnknown is the {lpVtbl}-headed COM shape the compat layer
+        // defines, the PE's is windows.h's C++ virtual — both spellings kept,
+        // PE byte-identical behavior.
+#ifdef _WIN32
         gpDDrawComObject->Release();
+#else
+        gpDDrawComObject->lpVtbl->Release(gpDDrawComObject);
+#endif
+        // VP-END
         gpDDrawComObject = 0;
       }
       if (pWindowHandleBuffer) {

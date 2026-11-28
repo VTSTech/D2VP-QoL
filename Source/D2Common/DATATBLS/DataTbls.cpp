@@ -690,6 +690,15 @@ void * __stdcall CompileTxt(D2PoolManagerStrc * pMemory, char * szTableName, D2B
       pBinField = Fog::Src::Excel::STRUCT_CreateBinFieldExcelAndFillData(pArchiveTxt, nSize);
       nTxtLineCount = Fog::Src::Excel::TXT_GetLinesCountFromBinFieldExcel(pBinField);
       nBinAllocSize = nTxtLineCount * nEndOffset;
+#ifndef _WIN32
+      // [d2linux P3.4c] per-table boot trail: a heap smash during table load
+      // shows up as a malloc abort on a LATER table — this line names the last
+      // table that PARSED clean and the geometry to sanity-check.
+      std::fprintf(stderr, "d2linux: CompileTxt '%s' rows=%llu stride=%d bytes=%llu (file %u)\n",
+                   szTableName, (unsigned long long)nTxtLineCount, nEndOffset,
+                   (unsigned long long)nBinAllocSize, nSize);
+      std::fflush(stderr);
+#endif
       pDataTable = D2_ALLOC_POOL_AT(nullptr, nBinAllocSize, ".\\DATATBLS\\DataTbls.cpp", 0x8c9);
       memset(pDataTable, 0, nBinAllocSize);
       Fog::Src::Excel::TXT_ParseDataAndPutIntoStructure(pBinField, pBinFieldInput, (char*)pDataTable, nTxtLineCount, nEndOffset);

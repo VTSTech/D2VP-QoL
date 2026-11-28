@@ -154,18 +154,9 @@ static void d2_boot_vmark(const char* pszFormat, va_list ap) {
     fputc('\n', f);
 }
 
-void D2BOOT_Mark(const char* pszMark) {
-    FILE* f = d2_boot_log();
-    if (!f) return;
-    fprintf(f, "%s\n", pszMark ? pszMark : "");
-}
-
-void D2BOOT_MarkFmt(const char* pszFormat, ...) {
-    va_list ap;
-    va_start(ap, pszFormat);
-    d2_boot_vmark(pszFormat, ap);
-    va_end(ap);
-}
+// D2BOOT_Mark/D2BOOT_MarkFmt: the REAL definitions now live in
+// Redivivus/d2_boot.cpp (which joined the slice at P3.4c — the M1 shim copies
+// here were the PE-only stand-ins and are superseded by the strong TU).
 
 void D2Trace(const char* pszWhere) {
     fprintf(stderr, "d2trace: %s\n", pszWhere ? pszWhere : "");
@@ -249,6 +240,16 @@ void* _set_se_translator(void* pfnTranslator) {
 
 void RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
                     DWORD nNumberOfArguments, const ULONG_PTR* lpArguments) {
+    // [d2linux P3.4c] 0x406d1388 is the MSVC thread-name raise (crashy.cpp's
+    // DebugThread names "MiniDump Thread" when a debugger is present). On the
+    // PE the DEBUGGER swallows it first-chance — no user handler or filter
+    // ever sees it, and it is not a crash. Here there is no debugger layer to
+    // swallow it, so dispatching it onward made Fog's own dump thread kill the
+    // process (UnhandledExceptionFilter -> DumpLog -> TerminateProcess) at a
+    // random point of every gdb-observed boot. Name it, return.
+    if (dwExceptionCode == 0x406d1388u) {
+        return;
+    }
     // Build the record the handlers read, capture a live context, walk the
     // chain in registration order, then honor the unhandled filter. The
     // signal path in d2_linux_crash.cpp funnels through the same walk.
@@ -359,3 +360,26 @@ void d2_linux_dispatch_exception(EXCEPTION_RECORD* pRecord, CONTEXT* pContext) {
 }
 
 }  // extern "C"
+
+// ---------------------------------------------------------------------------
+// [d2linux P3] MSVC CRT leftovers the server slice's TUs call.
+// ---------------------------------------------------------------------------
+// Pure-virtual-call thunk: with no vtable-callout reporting on this platform,
+// abort loudly — a pure virtual dispatch here is a codegen defect, not a
+// runtime condition to survive.
+extern "C" void _purecall(void) {
+    fprintf(stderr, "[d2linux] _purecall: pure virtual function called\n");
+    abort();
+}
+
+// MSVC's in-place string reverse (PlayerSave2/Item tooltip formatting paths).
+extern "C" char* _strrev(char* pText) {
+    if (!pText) return nullptr;
+    const size_t n = strlen(pText);
+    for (size_t i = 0; i < n / 2; i++) {
+        const char c = pText[i];
+        pText[i] = pText[n - 1 - i];
+        pText[n - 1 - i] = c;
+    }
+    return pText;
+}

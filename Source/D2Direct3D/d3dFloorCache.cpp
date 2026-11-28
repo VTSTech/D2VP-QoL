@@ -372,13 +372,21 @@ void __fastcall D3DFLOOR_Free(D3DFloorCacheStrc * pCache, BOOL bInvalidateAll) {
           pCurNode = pCache->pNodeBuffer;
           pIface = *(IUnknown**)&pCurNode[nNodeIndex].pSurface;
           if (pIface) {
+#ifdef _WIN32
             pIface->Release();
+#else
+            pIface->lpVtbl->Release(pIface);  // VP [d2linux P3.4c]
+#endif
             *(uint32_t*)&pCurNode[nNodeIndex].pSurface = 0;
           }
 
           pIface2 = *(IUnknown**)&pCurNode[nNodeIndex].pTexture;
           if (pIface2) {
+#ifdef _WIN32
             pIface2->Release();
+#else
+            pIface2->lpVtbl->Release(pIface2);  // VP [d2linux P3.4c]
+#endif
             *(uint32_t*)&pCurNode[nNodeIndex].pTexture = 0;
           }
 

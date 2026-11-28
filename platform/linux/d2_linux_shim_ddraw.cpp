@@ -923,8 +923,12 @@ const D2DDSurfaceVtbl g_surface_vtable = {
 // ---------------------------------------------------------------------------
 // The ddraw.dll entry point the game links.
 // ---------------------------------------------------------------------------
-extern "C" HRESULT __stdcall DirectDrawCreate(void* lpGuid, D2DDObj** lplpDD,
-                                              void* pUnkOuter) {
+extern "C" HRESULT __stdcall DirectDrawCreate(GUID* lpGuid, IDirectDraw1** lplpDD,
+                                              IUnknown* pUnkOuter) {
+    // The d2_platform.h spelling (GUID*, IDirectDraw1**, IUnknown*) is the ONE
+    // declaration every TU sees; the shim's D2DDObjFull is {lpVtbl}-headed, so
+    // the pointer crosses by cast (the M2 self-test's typed view does the same).
+    (void)lpGuid;
     if (!lplpDD) return D2DD_E_INVALIDARG;
     if (pUnkOuter) {  // aggregation: never requested by the game
         DdUnsupported("DirectDrawCreate with pUnkOuter (aggregation)");
@@ -939,7 +943,7 @@ extern "C" HRESULT __stdcall DirectDrawCreate(void* lpGuid, D2DDObj** lplpDD,
     dd->mode_h = 0;
     dd->mode_bpp = 0;
     dd->primary = nullptr;
-    *lplpDD = (D2DDObj*)dd;
+    *lplpDD = (IDirectDraw1*)dd;
     std::printf("d2linux ddraw: DirectDrawCreate guid=%s (the DX1 8bpp shim)\n",
                 lpGuid ? "<game guid>" : "NULL");
     return DD_OK;

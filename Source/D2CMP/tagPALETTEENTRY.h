@@ -21,6 +21,16 @@ struct __attribute__((packed)) tagPALETTEENTRY {
     /* 0x01 */ BYTE peGreen;
     /* 0x02 */ BYTE peBlue;
     /* 0x03 */ BYTE peFlags;
+
+    // [d2linux P3] the linux platform shadow declares its own PALETTEENTRY
+    // (d2_platform.h's mingw psdk shape) while this header declares the game's
+    // tagPALETTEENTRY — one 4-byte shape, two spellings. The PE folds them via
+    // windows.h's typedef; on linux the assignment sites (D2CMP/Draw.cpp's
+    // palette tables) convert through this member.
+    tagPALETTEENTRY& operator=(const PALETTEENTRY& o) {
+        peRed = o.peRed; peGreen = o.peGreen; peBlue = o.peBlue; peFlags = o.peFlags;
+        return *this;
+    }
 };
 
 #endif // _WIN32

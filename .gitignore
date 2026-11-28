@@ -7,3 +7,4 @@ sites2.tsv
 *.bak
 build*/
 a.out
+/tools/__pycache__

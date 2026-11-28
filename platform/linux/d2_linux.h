@@ -21,6 +21,13 @@ struct HostOptions {
     int  smoke_frames = 3;
     int  window_w = 800;
     int  window_h = 600;
+    bool server = false;      // [d2linux P3.4c] --server: the realm game server
+    const char* server_name = "d2linux";  // --server-name=NAME (the hosted game)
+    // [d2linux P3.5] the realm presence (see d2_linux_realm.h for the contract)
+    const char* realm_store = "";   // --realm-store=host:port (the redis store)
+    const char* realm_ip = "";      // --realm-ip=ADVERTISED-IP (never 127.0.0.1)
+    int  realm_port = 4000;         // --realm-port=N (the port clients dial)
+    int  realm_max_games = 25;      // --realm-max-games=N
 };
 
 // Returns false on a bad argument (usage already printed).

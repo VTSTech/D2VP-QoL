@@ -89,9 +89,10 @@ void __stdcall GlobalMemoryStatus(MEMORYSTATUS* lpBuffer);
 // --- the tree's own spelling (Fog/Engine/Application/Service.h:
 // --- `typedef struct SC_HANDLE__ * SC_HANDLE`) — only the fwd tag here.
 struct SC_HANDLE__;
+typedef void (__stdcall* LPSERVICE_MAIN_FUNCTIONA)(DWORD, char**);
 struct _SERVICE_TABLE_ENTRYA {
     char* lpServiceName;
-    void* lpServiceProc;
+    LPSERVICE_MAIN_FUNCTIONA lpServiceProc;
 };
 BOOL __stdcall StartServiceCtrlDispatcherA(const _SERVICE_TABLE_ENTRYA* lpServiceStartTable);
 BOOL __stdcall SetServiceStatus(SERVICE_STATUS_HANDLE hServiceStatus, _SERVICE_STATUS* lpServiceStatus);
@@ -252,11 +253,40 @@ BOOL __stdcall GetUserNameA(LPSTR lpBuffer, LPDWORD pcbBuffer);   // ClientModeI
 // only under _WIN32; the linux build compiles ErrorManager.cpp's references
 // against these (definitions: support/d2_crt_impl.cpp under D2LINUX_GAME).
 // C++ linkage, outside the extern "C" block — same as the tree's.
+// The global sockaddr is forward-declared here (the QServer TUs complete it
+// from the D2Net/Safesock shapes; same-scope merge) so the _Wrappers socket
+// wrappers below can spell ::sockaddr without a platform SDK on linux.
+struct sockaddr;
 namespace _Wrappers {
 void CRT_ExceptionFilter1(EHExceptionRecord* pExceptionRecord, EHRegistrationNode* pRegistrationNode, CONTEXT* pContext, void* pDispatcherContext);
 void CRT_ExceptionFilter2(EHExceptionRecord* pExceptionRecord, EHRegistrationNode* pRegistrationNode, CONTEXT* pContext, void* pDispatcherContext);
 void CRT_ExceptionFilter3(EHExceptionRecord* pExceptionRecord, EHRegistrationNode* pRegistrationNode, CONTEXT* pContext, void* pDispatcherContext);
+// [d2linux P3] QServer98/NT call the winsock API through the CRT wrapper
+// namespace (Fog/Src/QServer). Definitions: d2_linux_shim_win32.cpp — the same
+// fds-as-SOCKETS model the M1 winsock surface (d2_socket/closesocket/WSAStartup)
+// already runs. IOCP is deliberately absent: bUseNtLocalMode (QServer.cpp) picks
+// the NT completion-port stack only for single-player on NT; a realm game server
+// always takes the QServer98 blocking-socket path.
+int bind(SOCKET s, const struct ::sockaddr* name, int namelen);
+int listen(SOCKET s, int backlog);
+SOCKET accept(SOCKET s, struct ::sockaddr* addr, int* addrlen);
+void WSASetLastError(int iError);
+HRESULT __stdcall DirectDrawEnumerateA(BOOL (__stdcall* lpCallback)(GUID*, char*, char*, void*), void* lpContext);
 }  // namespace _Wrappers
+
+// [d2linux P3] kernel32 thread exit (QServer98's listener threads call it to end
+// themselves). Definition: d2_linux_shim_win32.cpp — pthread_exit on the shim's
+// thread model (CreateThread's D2Thread).
+void __stdcall ExitThread(DWORD dwExitCode);
+// [d2linux P3] IO completion port surface: declarations only so QServerNT links.
+// Never dispatched on the 98 path (see the _Wrappers note above); the definitions
+// return failure loudly enough to name themselves in a log if that ever changes.
+typedef ULONG_PTR* PULONG_PTR;
+HANDLE __stdcall CreateIoCompletionPort(HANDLE FileHandle, HANDLE ExistingCompletionPort,
+                              ULONG_PTR CompletionKey, DWORD NumberOfConcurrentThreads);
+BOOL __stdcall GetQueuedCompletionStatus(HANDLE CompletionPort, LPDWORD lpNumberOfBytesTransferred,
+                               PULONG_PTR lpCompletionKey, LPOVERLAPPED* lpOverlapped, DWORD dwMilliseconds);
+
 BOOL __stdcall DuplicateHandle(HANDLE hSourceProcessHandle, HANDLE hSourceHandle, HANDLE hTargetProcessHandle,
                      HANDLE* lpTargetHandle, DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwOptions);
 #define DUPLICATE_SAME_ACCESS 0x0002u
@@ -442,6 +472,130 @@ HANDLE __stdcall CreateFileMappingA(HANDLE hFile, SECURITY_ATTRIBUTES* lpAttribu
 LPVOID __stdcall MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwFileOffsetHigh,
                      DWORD dwFileOffsetLow, SIZE_T dwNumberOfBytesToMap);
 BOOL __stdcall UnmapViewOfFile(LPCVOID lpBaseAddress);
+int __stdcall CompareFileTime(const FILETIME* lpFileTime1, const FILETIME* lpFileTime2);  // [d2linux P3] PlayerSave2.cpp
+
+// --- [d2linux P3] time / locale / case-mapping surface for BnSend.cpp (the
+// BNCS 0x12 LocaleInfo packet and chat casing). en-US constants: the value a
+// retail US install reports; the realm reads the LCID/LANGID fields only.
+void GetSystemTime(SYSTEMTIME* lpSystemTime);
+// GetLocalTime: already declared by d2_platform.h's non-Windows branch (plain).
+DWORD __stdcall GetTimeZoneInformation(void* lpTimeZoneInformation);  // 0 = TIME_ZONE_ID_UNKNOWN
+DWORD __stdcall GetSystemDefaultLCID();
+DWORD __stdcall GetUserDefaultLCID();
+WORD __stdcall GetSystemDefaultLangID();
+WORD __stdcall GetUserDefaultLangID();
+int __stdcall GetLocaleInfoA(DWORD Locale, DWORD LCType, char* lpLCData, int cchData);
+LPSTR __stdcall CharLowerBuffA(char* lpsz, DWORD cchLength);
+// --- [d2linux P3.4c] client-TU surface: IME (chat input; no IME on this
+// platform), display enumeration (headless: no modes), and the PE's
+// self-patching pair (VirtualProtect/FlushInstructionCache — mprotect-backed).
+typedef struct HIMC__* HIMC;  // matches Chat.h's spelling
+HIMC __stdcall ImmGetContext(HWND hWnd);
+BOOL __stdcall ImmReleaseContext(HWND hWnd, HIMC hIMC);
+LONG __stdcall ImmGetCompositionStringA(HIMC hIMC, DWORD dwIndex, void* lpBuf, DWORD dwBufLen);
+BOOL __stdcall ImmGetOpenStatus(HIMC hIMC);
+BOOL __stdcall VirtualProtect(LPVOID lpAddress, SIZE_T dwSize, DWORD flNewProtect, LPDWORD lpflOldProtect);
+BOOL __stdcall FlushInstructionCache(HANDLE hProcess, LPCVOID lpBaseAddress, SIZE_T dwSize);
+BOOL __stdcall EnumDisplaySettingsA(LPCSTR lpszDeviceName, DWORD iModeNum, LPDEVMODEA lpDevMode);
+#define DM_PELSWIDTH 0x80000u
+typedef DEVMODEA* LPDEVMODEA;
+#define DM_PELSHEIGHT 0x100000u
+HACCEL __stdcall LoadAcceleratorsA(HINSTANCE hInstance, LPCSTR lpTableName);
+int TranslateAcceleratorA(HWND hWnd, HACCEL hAccTable, void* lpMsg);  // lpMsg = the game's tagMSG (Message.h)
+HMODULE __stdcall LoadLibraryExA(LPCSTR lpLibFileName, HANDLE hFile, DWORD dwFlags);
+// --- [d2linux P3.4c] Chat.cpp's IME surface — no IME on this platform; every
+// function reports closed/empty, so the chat input runs the plain-ASCII path.
+typedef struct HKL__* HKL;            // Chat.h's spelling
+typedef tagCANDIDATELIST* LPCANDIDATELIST;  // compat header's struct
+HKL __stdcall GetKeyboardLayout(DWORD idThread);
+DWORD __stdcall ImmGetCandidateListCountA(HIMC hIMC, DWORD* lpdwListCount);
+DWORD __stdcall ImmGetCandidateListA(HIMC hIMC, DWORD deIndex, LPCANDIDATELIST lpCandList, DWORD dwBufLen);
+BOOL __stdcall ImmGetConversionStatus(HIMC hIMC, DWORD* lpfdwConversion, DWORD* lpfdwSentence);
+BOOL __stdcall ImmSetConversionStatus(HIMC hIMC, DWORD fdwConversion, DWORD fdwSentence);
+BOOL __stdcall ImmSetOpenStatus(HIMC hIMC, BOOL fOpen);
+BOOL __stdcall ImmIsIME(HKL hKL);
+BOOL __stdcall ImmSimulateHotKey(HWND hWnd, DWORD dwHotKeyID);
+// --- [d2linux P3.4c] renderer/GDI extras (D2Gdi Windowed, D2DDraw, D2Direct3D,
+// WardenClient) — GDI memory DCs headless-stub to failure-free no-ops; the PE's
+// DirectDrawCreate extern (d2_platform.h) has its implementation in
+// d2_linux_shim_ddraw.cpp; the _Wrappers spellings wire to the same.
+// d2_platform.h declares DirectDrawCreate (non-Windows branch) but at least
+// one client TU fails to see it through the include stack — re-declare here
+// (same signature, harmless) so the renderer TUs link.
+HRESULT __stdcall DirectDrawCreate(GUID* lpGUID, struct IDirectDraw1** lplpDD, struct IUnknown* pUnkOuter);
+struct IUnknown {
+    struct IUnknownVtbl {
+        HRESULT (__stdcall *QueryInterface)(IUnknown*, const GUID&, void**);
+        unsigned long (__stdcall *AddRef)(IUnknown*);
+        unsigned long (__stdcall *Release)(IUnknown*);
+    } * lpVtbl;
+};
+HDC __stdcall CreateCompatibleDC(HDC hdc);
+HBITMAP __stdcall CreateCompatibleBitmap(HDC hdc, int cx, int cy);
+void __stdcall GetSystemTimeAsFileTime(LPFILETIME lpSystemTimeAsFileTime);
+BOOL __stdcall MoveWindow(HWND hWnd, int X, int Y, int nWidth, int nHeight, BOOL bRepaint);
+// --- [d2linux P3.4c] the GDI DIB/palette surface (D2Gdi windowed renderer,
+// d3d*Cache). Headless: the DIB section mallocs its own bits (the PE shares
+// them with GDI), the palette/GDI objects are tokens, and the blits no-op.
+typedef struct tagBITMAPINFO {
+    BITMAPINFOHEADER bmiHeader;
+    // RGBQUAD's body lives in D2CMP/Draw.h (not yet included when this forced
+    // header runs) — an ABI-identical inline element keeps BITMAPINFO complete.
+    struct { unsigned char rgbBlue, rgbGreen, rgbRed, rgbReserved; } bmiColors[1];
+} BITMAPINFO, *LPBITMAPINFO;
+typedef struct tagLOGPALETTE {
+    WORD palVersion;
+    WORD palNumEntries;
+    PALETTEENTRY palPalEntry[1];
+} LOGPALETTE, *LPLOGPALETTE;
+HBITMAP __stdcall CreateDIBSection(HDC hdc, const BITMAPINFO* lpbmi, UINT usage, void** ppvBits, HANDLE hSection, DWORD offset);
+HPALETTE __stdcall CreatePalette(const LOGPALETTE* plpal);
+UINT __stdcall SetDIBColorTable(HDC hdc, UINT iStart, UINT cEntries, const RGBQUAD* prgbq);
+HPALETTE __stdcall SelectPalette(HDC hdc, HPALETTE hPal, BOOL bForceBkgd);
+UINT __stdcall RealizePalette(HDC hdc);
+BOOL __stdcall StretchBlt(HDC hdcDest, int xDest, int yDest, int wDest, int hDest, HDC hdcSrc, int xSrc, int ySrc, int wSrc, int hSrc, DWORD rop);
+void __stdcall GdiFlush(void);
+UINT __stdcall SetPaletteEntries(HPALETTE hpal, UINT iStart, UINT cEntries, const PALETTEENTRY* pPalEntries);
+// --- [d2linux P3.4c] D2Multi (ChatDlg/ComCallback) time/locale/temp-file batch
+BOOL __stdcall FileTimeToLocalFileTime(const FILETIME* lpFileTime, LPFILETIME lpLocalFileTime);
+BOOL __stdcall FileTimeToSystemTime(const FILETIME* lpFileTime, SYSTEMTIME* lpSystemTime);
+UINT __stdcall GetACP(void);
+int __stdcall GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME* lpDate, LPCSTR lpFormat, char* lpDateStr, int cchDate);
+UINT __stdcall GetTempFileNameA(LPCSTR lpPathName, LPCSTR lpPrefixString, UINT uUnique, LPSTR lpTempFileName);
+// --- [d2linux P3.4c] sound-entry + version + window-foreground (D2Sound,
+// D2SoundUntil, OOGUtilities) — headless: no devices, no version resource.
+int32_t __stdcall DirectSoundCreate(const GUID* pcGuidDevice, struct IDirectSound** ppDS, struct IUnknown* pUnkOuter);
+int32_t __stdcall DirectSoundEnumerateA(BOOL (__stdcall* pCallback)(int, char*, char*, DWORD), void* pContext);  // the d2_platform spelling (int32_t, not HRESULT)
+BOOL __stdcall VerQueryValueA(LPCVOID pBlock, LPCSTR lpSubBlock, void** lplpBuffer, UINT* puLen);
+BOOL __stdcall SetForegroundWindow(HWND hWnd);
+#define HWND_NOTOPMOST ((HWND)(uintptr_t)-2)
+BOOL __stdcall IsClipboardFormatAvailable(UINT format);
+// --- [d2linux P3.4c] the Windows-service control surface (Game::Main's
+// D2GS-service mode) and the shell AppBar probe. Headless linux: the service
+// dispatcher is never entered (console run), the SCM handles are refused.
+typedef struct _SERVICE_STATUS* SERVICE_STATUS_HANDLE_P;  // not used; handle = void*
+#define SC_MANAGER_ALL_ACCESS 0xf003fu
+#define SERVICE_ALL_ACCESS 0xf01ffu
+struct SC_HANDLE__;  // Main.h owns the typedef; same tag here keeps the mangled type identical
+typedef struct SC_HANDLE__* SC_HANDLE;
+SC_HANDLE __stdcall OpenSCManagerA(LPCSTR lpMachineName, LPCSTR lpDatabaseName, DWORD dwDesiredAccess);
+SC_HANDLE __stdcall OpenServiceA(SC_HANDLE hSCManager, LPCSTR lpServiceName, DWORD dwDesiredAccess);
+BOOL __stdcall CloseServiceHandle(SC_HANDLE hSCObject);
+SERVICE_STATUS_HANDLE_P __stdcall RegisterServiceCtrlHandlerA(LPCSTR lpServiceName, void (__stdcall* lpHandlerProc)(DWORD));
+typedef void (__stdcall* LPHANDLER_FUNCTION)(DWORD);
+// StartServiceCtrlDispatcherA / SetServiceStatus: already declared by the
+// compat header (Application.cpp's service surface, _SERVICE_TABLE_ENTRYA
+// spelling) — definitions below conform to that spelling.
+HWND __stdcall SHAppBarMessage(DWORD dwMessage, void* pData);
+BOOL __stdcall ReadProcessMemory(HANDLE hProcess, LPCVOID lpBaseAddress, void* lpBuffer, SIZE_T nSize, SIZE_T* lpNumberOfBytesRead);
+LONG __stdcall d2_InterlockedCompareExchange(LONG* pDestination, LONG nExchange, LONG nComperand);
+// --- [d2linux P3] BnDownload's file-download thread surface
+uintptr_t _beginthreadex(void* security, unsigned stackSize, unsigned (__stdcall* startAddress)(void*),
+                void* arglist, unsigned initflag, unsigned* thrdaddr);
+BOOL __stdcall SetFileTime(HANDLE hFile, const FILETIME* lpCreationTime,
+                 const FILETIME* lpLastAccessTime, const FILETIME* lpLastWriteTime);
+HINSTANCE __stdcall ShellExecuteA(HWND hwnd, LPCSTR lpOperation, LPCSTR lpFile,
+                        LPCSTR lpParameters, LPCSTR lpDirectory, INT nShowCmd);
 BOOL __stdcall GetFileTime(HANDLE hFile, LPFILETIME lpCreationTime, LPFILETIME lpLastAccessTime,
                  LPFILETIME lpLastWriteTime);
 LPSTR __stdcall _fullpath(char* absPath, const char* relPath, size_t maxLength);
@@ -475,6 +629,8 @@ struct hostent* gethostbyname(const char* name);   // libc serves it; the decl m
 // --- (boot event), Storm/WindowHandle (message pump; M1 pumps nothing),
 // --- D2Hell (process spawn, drive list — fail-soft in M1).
 #define WAIT_OBJECT_0_W 0
+#define WAIT_OBJECT_0 0u
+#define WAIT_FAILED 0xFFFFFFFFu
 #define WAIT_TIMEOUT 258u
 #define INFINITE 0xFFFFFFFFu
 // CreateEventW: already declared by d2_platform.h's non-Windows branch (plain).
@@ -619,7 +775,8 @@ BOOL __stdcall AdjustWindowRectEx(LPRECT lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 HWND __stdcall GetDesktopWindow(void);
 BOOL __stdcall SystemParametersInfoA(UINT uiAction, UINT uiParam, void* pvParam, UINT fWinIni);
 LONG __stdcall ChangeDisplaySettingsA(DEVMODEA* lpDevMode, DWORD dwFlags);
-void* __stdcall MonitorFromWindow(HWND hWnd, DWORD dwFlags);   // HMONITOR (opaque)
+typedef struct HMONITOR__* HMONITOR;  // the compat MONITORINFO's spelling
+HMONITOR __stdcall MonitorFromWindow(HWND hWnd, DWORD dwFlags);
 BOOL __stdcall GetMonitorInfoA(void* hMonitor, MONITORINFO* lpmi);
 HWND __stdcall FindWindowA(LPCSTR lpClassName, LPCSTR lpWindowName);
 HWND __stdcall SetFocus(HWND hWnd);
@@ -639,13 +796,13 @@ int __stdcall ShowCursor(BOOL bShow);
 void* __stdcall LoadCursorA(HINSTANCE hInstance, LPCSTR lpCursorName);  // HCURSOR
 void* __stdcall SetCursor(void* hCursor);                               // HCURSOR
 BOOL __stdcall SetCursorPos(int X, int Y);
-BOOL __stdcall GetCursorPos(struct POINT* lpPoint);
+BOOL __stdcall GetCursorPos(void* lpPoint);  // tree TUs pass their own tagPOINT/POINT (one 8-byte shape)
 BOOL __stdcall ClipCursor(const RECT* lpRect);
 
 // --- GDI (wingdi.h) — D2DDraw's debug-font rasterizer ONLY (the game's real
 // --- fonts are DC6-based). A NULL HDC makes the mask fill blank, which is the
 // --- honest "no debug text" answer; nothing else in the slice touches GDI.
-typedef uint32_t COLORREF;   // 0x00bbggrr
+typedef unsigned long COLORREF;   // 0x00bbggrr (the tree's DirectDraw.h spelling)
 HDC __stdcall CreateDCA(LPCSTR lpszDriver, LPCSTR lpszDevice, LPCSTR lpszOutput, const void* lpInitData);
 HFONT __stdcall CreateFontA(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight,
                   DWORD bItalic, DWORD bUnderline, DWORD bStrikeOut, DWORD iCharSet,

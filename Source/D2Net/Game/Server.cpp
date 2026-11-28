@@ -522,7 +522,22 @@ void __stdcall NET_D2GS_SERVER_Send_0xAF00() {
 
 // Wrapper that creates and stores the global QServer instance. Calls NET_QServer_Init with port 4000, three packet modes (setup/in-game/system), and registers four callbacks: packet size classifier, client accepted (0xAF01), client freed (0x70), and single-player packet handler. Stores result in global pQServer variable.
 void __stdcall QSERVER_CreateAndInit(eD2GSConnectionType neD2GSConnectionType, eD2GSGameType eD2GameType) {
+#ifndef _WIN32
+    // VP-BEGIN [d2linux P3.5] the realm edge (realmd) owns :4000 on the host
+    // that also runs this game server — clients dial the edge, the edge dials
+    // the game server's advertised address. The engine's 4000 becomes a
+    // default, overridable with D2LINUX_GAME_PORT, so one host can carry both.
+    int nGamePort = 4000;
+    {
+        const char* szEnv = getenv("D2LINUX_GAME_PORT");
+        if (szEnv && szEnv[0]) nGamePort = atoi(szEnv);
+        if (nGamePort <= 0 || nGamePort > 65535) nGamePort = 4000;
+    }
+    pQServer = Fog::Src::NET_QServer_Init(neD2GSConnectionType, 3, nGamePort, eD2GameType, NET_D2GS_CLIENT_CheckIfPacketSizeIsCorrect, NET_D2GS_SERVER_Send_0xAF01, NET_D2GS_CLIENT_Send_0x70, HandleIncomingPacketBuffer);
+#else
     pQServer = Fog::Src::NET_QServer_Init(neD2GSConnectionType, 3, 4000, eD2GameType, NET_D2GS_CLIENT_CheckIfPacketSizeIsCorrect, NET_D2GS_SERVER_Send_0xAF01, NET_D2GS_CLIENT_Send_0x70, HandleIncomingPacketBuffer);
+#endif
+    // VP-END
 }
 
 BOOL __stdcall NET_D2GS_CLIENT_CheckIfConnectionTypeIsSinglePlayer() {
