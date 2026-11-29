@@ -360,6 +360,77 @@ the edge, not the join path. Not chased further.
 The ladder bit still differs (working server sets it, we clear it by creating
 SINGLEPLAYER games) and may matter for some characters.
 
+## 4.6 P3.8 DONE — gamble refresh works (2026-11-29)
+
+A real D2VP client's gamble-window Refresh button re-rolls the stock in place.
+Server side is `Source/D2Game/UNIT/VanillaPlusGamble.cpp`, one thin VP hook in
+`SCMD_0x38_NpcMenuSelect` and one in `SUNITNPC_ValidateNpcInteraction`, gated
+by `[features] gamble_refresh=1`.
+
+**The decisive method: read the CLIENT source.** The user keeps it at
+`~/workspace/D2VP-QoL` (Windows x86, R241 = commit 36ae22e). Three rounds of
+guessing the packet contract came out wrong; the source settled it in one read:
+
+- The button sends the EXISTING C->S 0x38 NPC Menu Select with the magic params
+  dword `0x5246` (`D2VP_GAMBLE_REFRESH_PARAM`). menuId is NOT part of the
+  contract — a capture shows 4 for one character and 5 for another.
+- Removals/new items are QUEUED through the inventory update list
+  (UNITFLAGEX_ITEMINIT / UNITFLAGEX_ISVENDORITEM + UpsertToUpdateList +
+  ITEM_EditItemData_eD2ItemCmd) and flushed with
+  `SUNITPROXY_SendProxyItemsToClient`. A direct 0x9D parses fine client-side
+  but never touches the open gamble panel — which is why items kept
+  "only adding".
+- The removal flush passes (pGame, pNpc, pPlayer, pClient): sunitproxy.h's
+  parameter names are shifted by one, and passing the player makes every packet
+  bail out silently.
+- ITEM_RemoveItemFromCurrentLocation halts the process on a gamble item
+  (ITEMMODE_DeleteItemFromInventory's "not a normal container" error) — never
+  use it here.
+
+**Lesson that keeps repeating this phase:** the decompiled server source does
+not tell you what a modded client expects, and the Zig reference client is not
+a fidelity oracle. When a client-side feature misbehaves, read the client's
+own source first.
+
+**Also fixed:** `ALTTOGGLE_BuildIniPath` produced a backslash path that plain
+libc fopen cannot resolve, so EVERY d2vp.ini lookup silently used its default.
+Normalised to '/'. The shared-stash gate (P3.9) was inert on Linux for the
+same reason — it should work now.
+
+## 4.7 P3.9 DONE — shared stash + character saves (2026-11-29)
+
+**CHARACTER SAVES were broken since P3.5** — invisible until someone actually
+played, because the realm service table implemented the LOAD half
+(fpGetDatabaseCharacter) and never the SAVE half (fpSaveDatabaseCharacter null
+= the engine's save-to-realm path was a no-op).
+
+Implementing it surfaced three things:
+- SaveToFileBnet's account name is EMPTY for realm clients (CreateClient is
+  handed the account before the field is filled), and the callback's 4th
+  argument is the CLIENT CONTAINER handle, not a char name. The save resolves
+  char+account through a seat table keyed by that container, captured at join
+  when the save is delivered.
+- The .d2s rides a 2-byte realm packet header. VERIFY THE MAGIC (aa 55 aa 55)
+  before storing and REFUSE otherwise: a corrupt save in redis locks the
+  character out of the game entirely (the load falls back to a fresh
+  character), which is far worse than a lost session. This bit us once — a
+  shifted buffer went out and the user's character came back as a fresh level 1.
+- gs-native's save upload (polling <save dir><char>.d2s) is kept as a
+  second path, but on THIS engine the realm save goes through the callback;
+  the poller also refuses non-.d2s files.
+
+SHARED STASH: VPSHARED_IsSinglePlayerGame refused every realm game
+(nGameType is a BNet host type, not SGAMETYPE_SINGLEPLAYER) — the toggle was
+dead. A realm game hosted by this server (BattleNetServerService installed) is
+now accepted alongside offline. Per-account .sss:
+_d2vp_shared_<account>.sss, state re-keys at the toggle (a second account
+parks the previous account's page and forces a fresh file read).
+
+ALSO: when the engine reaps an empty game, the realm report loop skipped it
+WITHOUT sending the roster's GAMEINFO_LEAVEs — charlocks were then held
+forever and every later create failed with "error creating game". Fixed: an
+unresolvable tracked game flushes its roster as LEAVEs.
+
 ## 5. Gotchas that cost time (do not repeat)
 
 - **Elaborated-type in a namespace**: `struct sockaddr` inside `namespace _Wrappers`

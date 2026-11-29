@@ -33,6 +33,7 @@
 #include "D2Client/D2ClientStrc.h"
 #include "D2Client/GAME/Game/SGAMEDATA.h"
 #include "D2Common/Stats/StatsEx.h"
+#include "Source/Fog/Source/SFile.h"
 #include "Redivivus/d2_boot.h"
 
 namespace d2linux {
@@ -786,6 +787,80 @@ int RealmFindPlayerToken(int nToken, void*, void*, void*, void*, void*, void*) {
     return D2Game::GAME::Server::SERVER_IsTokenValid((uint16_t)nToken) != 0;
 }
 
+// [P3.9] the SAVE half. SaveToFileBnet passes (uint32_t)szAccountName as
+// nAccountId and (uint32_t)szCharName as nToken — they are STRING POINTERS,
+// not ids — plus a buffer that is a 2-byte realm packet header followed by the
+// .d2s. Store the .d2s back to the same key the load read.
+// Seats keyed by the client container handle: the save callback carries that
+// handle (not a char name), so the join records the pairing here.
+struct SeatByContainer { void* container; char szChar[16]; char szAccount[64]; };
+constexpr size_t kMaxSeatContainers = 32;
+static SeatByContainer g_seatByContainer[kMaxSeatContainers];
+static size_t g_nSeatByContainer = 0;
+
+void RealmSaveDatabaseCharacter(int nAccountId, void* pHeader, int nSize, int nToken) {
+    // nAccountId IS the account name (SaveGameAllGameTypes passes
+    // (uint32_t)szAccountName). But nToken is NOT the char name — it is the
+    // client container handle (GetClientContainer's value, e.g. 0x5c0), so
+    // resolving the char comes from our own join table: the most recent char
+    // this server seated for that account.
+    const char* szAccount = (const char*)(uintptr_t)nAccountId;
+    const uint8_t* pBytes = (const uint8_t*)pHeader;
+    if (!szAccount || !pBytes || nSize < 8) {
+        D2BOOT_Mark("realm: save refused (bad args)"); // [d2boot]
+        return;
+    }
+    // The engine's account name is EMPTY for realm clients (CreateClient is
+    // handed the account before it is filled), so resolve the seat by the
+    // CLIENT CONTAINER the save carries: it is the same handle the join saw
+    // when the character's save was delivered.
+    const char* szChar = nullptr;
+    const char* szSeatAccount = nullptr;
+    for (size_t i = 0; i < g_nSeatByContainer; ++i) {
+        if ((uintptr_t)g_seatByContainer[i].container == (uintptr_t)nToken) {
+            szChar = g_seatByContainer[i].szChar;
+            szSeatAccount = g_seatByContainer[i].szAccount;
+            break;
+        }
+    }
+    if (!szChar) {
+        D2BOOT_MarkFmt("realm: save refused (no seat for container %x acct=\"%s\")",
+                       (unsigned)nToken, szAccount); // [d2boot]
+        return;
+    }
+    szAccount = szSeatAccount;
+    // The .d2s starts after the 2-byte packet header; verify by its magic.
+    // Locate the .d2s by its magic (aa 55 aa 55 LE) at offset 0 or 2. If it is
+    // nowhere in the head, REFUSE rather than store: a corrupt save here locks
+    // the character out of the game entirely (the load falls back to a fresh
+    // character), which is far worse than a lost session.
+    const uint8_t* pSave = nullptr;
+    int nSaveLen = 0;
+    for (int off = 0; off <= 2 && off + 4 <= nSize; ++off) {
+        if (pBytes[off] == 0x55 && pBytes[off + 1] == 0xaa &&
+            pBytes[off + 2] == 0x55 && pBytes[off + 3] == 0xaa) {
+            pSave = pBytes + off;
+            nSaveLen = nSize - off;
+            break;
+        }
+    }
+    if (!pSave) {
+        D2BOOT_MarkFmt("realm: save REFUSED (no d2s magic in %d bytes)", nSize); // [d2boot]
+        return;
+    }
+    D2BOOT_MarkFmt("realm: save acct=%p char=%p hdr=%p size=%d",
+                   (void*)szAccount, (void*)szChar, pHeader, nSize); // [d2boot]
+    char szKey[160];
+    snprintf(szKey, sizeof(szKey), "realmd:char:%s:%s", szAccount, szChar);
+    const char* args[] = { "SET", szKey };
+    size_t lens[] = { 3, strlen(szKey) };
+    pthread_mutex_lock(&g_redisMx);
+    bool ok = RedisCmdLocked(args, lens, 2, pSave, (size_t)nSaveLen, nullptr);
+    pthread_mutex_unlock(&g_redisMx);
+    D2BOOT_MarkFmt("realm: char save stored (%s/%s, %d bytes) ok=%d",
+                   szAccount, szChar, nSaveLen, (int)ok); // [d2boot]
+}
+
 void __fastcall RealmGetDatabaseCharacter(D2ClientStrc* pClient, LPCSTR szCharName, DWORD nClientId, LPCSTR) {
     // rung 2: the save comes FROM THE REALM STORE (realmd:char:{account}:{char}
     // — the same key gs-native's chardb reads). The account reaches us only
@@ -818,6 +893,14 @@ void __fastcall RealmGetDatabaseCharacter(D2ClientStrc* pClient, LPCSTR szCharNa
             D2ClientStrc* pReal = (D2ClientStrc*)((char*)pClient - 0x68);
             pReal->nSaveOpenSize = 0;
             pReal->pSaveGame = nullptr;
+            // Record the container -> char/account pairing for the save half:
+            // the save callback carries the container handle, not a char name.
+            if (g_nSeatByContainer < kMaxSeatContainers) {
+                SeatByContainer& seat = g_seatByContainer[g_nSeatByContainer++];
+                seat.container = pReal->pClientContainer;
+                snprintf(seat.szChar, sizeof(seat.szChar), "%s", szCharName);
+                snprintf(seat.szAccount, sizeof(seat.szAccount), "%s", szAccount);
+            }
             D2BOOT_MarkFmt("realm: char save fetched (%s/%s, %u bytes) -> accumulator",
                            szAccount, szCharName, (unsigned)g_fetchReply.len); // [d2boot]
             D2Game::GAME::Clients::CLIENT_AccumulateSaveData(nClientId,
@@ -858,6 +941,7 @@ void RealmInstallService() {
     if (g_realmServiceSet) return;
     g_realmService.fpFindPlayerToken = &RealmFindPlayerToken;
     g_realmService.fpGetDatabaseCharacter = &RealmGetDatabaseCharacter;
+    g_realmService.fpSaveDatabaseCharacter = &RealmSaveDatabaseCharacter;
     g_realmService.fpLeaveGame = &RealmLeaveGame;
     g_realmService.fpLoadComplete = &RealmLoadComplete;
     g_realmService.fpGetDatabaseFileTime = &RealmGetDatabaseFileTime;
@@ -869,6 +953,93 @@ void RealmInstallService() {
 // ---------------------------------------------------------------------------
 // the realm thread + the tick-side pump
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// [P3.9] character-save upload — the gs-native mechanism.
+//
+// The engine persists on its own timer into <save dir><charname>.d2s and
+// nothing reads those files back, so this is the step that turns a played
+// session into a character the realm has. Poll the seats this server has
+// seated, read each save file, and PUT it to the store when it changed.
+// (gs-native does exactly this rather than hooking the engine's save: it uses
+// the serializer Blizzard shipped, on the schedule Blizzard shipped.)
+// ---------------------------------------------------------------------------
+#include <sys/stat.h>
+
+struct SeatSave { char szChar[64]; char szAccount[64]; long long lastMs; };
+constexpr size_t kMaxSeatSaves = 64;
+static SeatSave g_seatSaves[kMaxSeatSaves];
+static size_t g_nSeatSaves = 0;
+static long long g_lastSavePollMs = 0;
+
+static long long RealmNowMs() {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static void RealmPollSaves() {
+    long long now = RealmNowMs();
+    if (now - g_lastSavePollMs < 5000) return;   // gs-native cadence
+    g_lastSavePollMs = now;
+
+    char szDir[1024];
+    Fog::Source::SFile::GetAndCreateSavePath(szDir, sizeof(szDir));
+
+    for (size_t i = 0; i < g_joinAccountCount; ++i) {
+        const char* szChar = g_joinAccounts[i][0];
+        const char* szAccount = g_joinAccounts[i][1];
+        if (!szChar[0] || !szAccount[0]) continue;
+
+        // Find/refresh this seat's upload record.
+        SeatSave* pSeat = nullptr;
+        for (size_t k = 0; k < g_nSeatSaves; ++k) {
+            if (strcmp(g_seatSaves[k].szChar, szChar) == 0) { pSeat = &g_seatSaves[k]; break; }
+        }
+        if (!pSeat) {
+            if (g_nSeatSaves >= kMaxSeatSaves) continue;
+            pSeat = &g_seatSaves[g_nSeatSaves++];
+            memset(pSeat, 0, sizeof(*pSeat));
+            snprintf(pSeat->szChar, sizeof(pSeat->szChar), "%s", szChar);
+            snprintf(pSeat->szAccount, sizeof(pSeat->szAccount), "%s", szAccount);
+        }
+
+        char szPath[1200];
+        snprintf(szPath, sizeof(szPath), "%s%s.d2s", szDir, szChar);
+        struct stat st;
+        if (stat(szPath, &st) != 0) continue;                 // not written yet
+        long long mtimeMs = (long long)st.st_mtime * 1000;
+        if (mtimeMs <= pSeat->lastMs) continue;               // unchanged
+        if (st.st_size < 100) continue;                       // not a real save
+
+        FILE* f = fopen(szPath, "rb");
+        if (!f) continue;
+        static uint8_t saveBuf[64 * 1024];
+        size_t nSave = fread(saveBuf, 1, sizeof(saveBuf), f);
+        fclose(f);
+        // Only a real .d2s: anything else here would overwrite the realm's
+        // good copy and lock the character out of the game.
+        if (nSave < 100 || saveBuf[0] != 0x55 || saveBuf[1] != 0xaa ||
+            saveBuf[2] != 0x55 || saveBuf[3] != 0xaa) {
+            D2BOOT_MarkFmt("realm: save upload REFUSED (not a .d2s: %02x%02x%02x%02x)",
+                           saveBuf[0], saveBuf[1], saveBuf[2], saveBuf[3]); // [d2boot]
+            continue;
+        }
+
+        char szKey[160];
+        snprintf(szKey, sizeof(szKey), "realmd:char:%s:%s", szAccount, szChar);
+        const char* args[] = { "SET", szKey };
+        size_t lens[] = { 3, strlen(szKey) };
+        pthread_mutex_lock(&g_redisMx);
+        bool ok = RedisCmdLocked(args, lens, 2, saveBuf, nSave, nullptr);
+        pthread_mutex_unlock(&g_redisMx);
+        if (ok) {
+            pSeat->lastMs = mtimeMs;
+            D2BOOT_MarkFmt("realm: char save uploaded (%s/%s, %u bytes)",
+                           szAccount, szChar, (unsigned)nSave); // [d2boot]
+        }
+    }
+}
+
 void* RealmThread(void*) {
     bool announced = false;
     bool complained = false;
@@ -905,6 +1076,7 @@ void* RealmThread(void*) {
             if (h.size > n || h.size < sizeof(RmHeader)) continue;
             OnPacket(h.type, h.seqno, buf + sizeof(RmHeader), h.size - sizeof(RmHeader));
         }
+        RealmPollSaves();   // [P3.9] upload changed character saves
         struct timespec ts = { 0, 20 * 1000 * 1000 };
         nanosleep(&ts, nullptr);
     }
@@ -1046,7 +1218,23 @@ void RealmReportGames() {
         // this returns the game UNLOCKED — it is the create-side resolver —
         // so take the game's own critical section before reading it.
         ::SGAMEDATA* pGame = D2Game::GAME::Server::QSERVER_GetGameByEngineToken(token);
-        if (!pGame) continue;  // the engine already collected it (empty/idle timeout)
+        if (!pGame) {
+            // The engine collected the game (empty/idle timeout). Its seats
+            // must still be released: skipping here left the charlocks held
+            // forever and every character on that game locked out of new
+            // games with "error creating game".
+            TrackedGame& tg = g_trackedGames[i];
+            for (size_t r = 0; r < tg.rosterCount; ++r) {
+                SendGameInfo(kGameInfoLeave, token, 0, tg.roster[r].szChar,
+                             tg.roster[r].szAccount, 0, 0);
+                D2BOOT_MarkFmt("realm: gameinfo LEAVE (game gone) token=%u char=\"%s\"",
+                               (unsigned)token, tg.roster[r].szChar); // [d2boot]
+            }
+            tg.rosterCount = 0;
+            tg.lastPlayers = -1;
+            tg.lastInWorld = -1;
+            continue;
+        }
         if (!pGame->lpCriticalSection) continue;  // mid-destroy; the next tick re-checks
 
         // Take the snapshot under the game lock, then release it BEFORE any

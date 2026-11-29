@@ -95,6 +95,8 @@
 #include "Source/D2Game/PLAYER/PlayerSave2.h"
 #include "Source/D2Game/UNIT/Party.h"
 #include "Source/D2Game/UNIT/SUnit.h"
+#include "Source/D2Game/GAME/Server.data.h"
+#include "Source/D2Game/GAME/Clients.h"
 #include "Source/Fog/D2PoolManagerStrc.h"
 #include "Source/Fog/Memory.h"
 #include "Source/Fog/Source/SFile.h"
@@ -148,6 +150,7 @@ constexpr int VPSTASH_PAGES = 10;
 
 struct VPStashState {
     ::SGAMEDATA * pOwnerGame;   // owning game (ownership pin / lazy reset)
+    char szAccount[64];         // [P3.9] whose shared stash is loaded ("" = none)
     int gbSharedActive;         // 1 while page 4 holds a shared page's set
     int gnActiveSharedPage;     // 0..VPSTASH_PAGES-1 - which shared page is materialized (while gbSharedActive)
     int gbSharedLoaded;         // 1 once the .sss was read this game (success or degrade)
@@ -196,7 +199,15 @@ static void VPSHARED_EnsureOwner(::SGAMEDATA * pGame) {
 }
 
 static BOOL VPSHARED_IsSinglePlayerGame(::SGAMEDATA * pGame) {
-    return pGame && pGame->nGameType == SGAMETYPE_SINGLEPLAYER;
+    // [P3.9] realm games are hosted by THIS server with BattleNetServerService
+    // installed and report a BNet host type (nGameType 0), so the retail
+    // single-player test refused every realm game and the toggle was dead.
+    // A realm game is our server's own authority for the shared page exactly
+    // as an offline game is, so accept it too.
+    if (pGame && pGame->nGameType == SGAMETYPE_SINGLEPLAYER) {
+        return TRUE;
+    }
+    return pGame && IsBattleNetServer != 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +217,33 @@ static void VPSHARED_BuildFilePath(char * szOut, size_t nSize) {
     char szSaveDir[1024];
     szOut[0] = '\0';
     Fog::Source::SFile::GetAndCreateSavePath(szSaveDir, 0x400);
+    // [P3.9] per-account on the realm: one file per account, so two accounts
+    // hosting on this server never see each other's stash. SP keeps the
+    // un-suffixed name (its account is the single local one and the old file
+    // stays valid).
+    if (s_VpStash.szAccount[0]) {
+        // account names are [a-z0-9] realm-side; keep the file name safe
+        char szSafe[64];
+        char * d = szSafe;
+        for (const char * q = s_VpStash.szAccount; *q && d < szSafe + sizeof(szSafe) - 1; ++q) {
+            *d++ = (*q == '\\' || *q == '/' || *q == ':' || *q == ' ') ? '_' : *q;
+        }
+        *d = '\0';
+        sprintf(szOut, "%s_d2vp_shared_%s.sss", szSaveDir, szSafe);
+        return;
+    }
     sprintf(szOut, "%s_d2vp_shared.sss", szSaveDir);
+}
+
+// [P3.9] the account a player belongs to, via the client record. Empty when
+// the client cannot be resolved (SP-without-realm logs in with none).
+static void VPSHARED_AccountOf(D2UnitStrc * pUnit, char * szOut, size_t nSize) {
+    szOut[0] = '\0';
+    D2ClientStrc * pClient = pUnit ? D2Game::UNIT::SUnit::SUNIT_GetClient(
+        pUnit, ".\\PLAYER\\VanillaPlusStash.cpp", 0x1) : nullptr;
+    if (pClient) {
+        D2Game::GAME::Clients::GetAccountName(pClient, szOut);
+    }
 }
 
 // Additive byte-sum, the .d2s checksum convention.
@@ -760,6 +797,28 @@ void __stdcall VPSHARED_OnClickButton(::SGAMEDATA * pGame, D2UnitStrc * pUnit, i
         return;
     }
     VPSHARED_EnsureOwner(pGame);
+
+    // [P3.9] per-account: the state holds ONE account's shared stash. If a
+    // different account asks (two accounts in one realm game, or a game
+    // where the previous account left), park the old account's page — which
+    // writes its .sss and restores its personal set — and re-key to the new
+    // one. The next load reads the new account's file.
+    char szAccount[64];
+    VPSHARED_AccountOf(pUnit, szAccount, sizeof(szAccount));
+    if (szAccount[0] && s_VpStash.szAccount[0] &&
+        strcmp(szAccount, s_VpStash.szAccount) != 0) {
+        if (s_VpStash.gbSharedActive) {
+            D2BOOT_MarkFmt("shared stash: re-key %s -> %s (parking active page)",
+                           s_VpStash.szAccount, szAccount); // [d2boot]
+            VPSHARED_ToggleToPersonal(pGame, pUnit);
+        }
+        s_VpStash.gbSharedLoaded = 0;  // force the new account's file read
+    }
+    if (szAccount[0] && !s_VpStash.szAccount[0]) {
+        snprintf(s_VpStash.szAccount, sizeof(s_VpStash.szAccount), "%s", szAccount);
+        D2BOOT_MarkFmt("shared stash: account %s", szAccount); // [d2boot]
+    }
+
     // dwParam = the ABSOLUTE desired page: 0 personal, 1..10 shared pages
     // 1..10 (ten since R82 - the param word is wide enough for the planned
     // 100 too). Anything above the page count is ignored with a mark (never

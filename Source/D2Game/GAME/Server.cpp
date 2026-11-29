@@ -2320,21 +2320,7 @@ static void __stdcall FlushClientPackets(::SGAMEDATA * pGame, int32_t bSendStatu
         // '\x01' Huffman-compresses every packet and the client desyncs on
         // the first one — it reads a compressed size byte as an opcode.
         nErrorLine = D2Net::Game::Server::NET_D2GS_SERVER_SendPacketToClient('\x02', pClient->nClientNo, pPacketList->pBytes, pPacketList->nSize);
-#ifndef _WIN32
-        // [d2linux P3.8 TEMP] S2C opcode trace. The OFFLINE game runs this same
-        // send path in-process, so this names every packet the client is given
-        // without needing a capture — that is how the working gamble refresh
-        // can be diffed against ours.
-        {
-          static int s_nS2C = 0;
-          unsigned char op0 = (unsigned char)pPacketList->pBytes[0];
-          if (s_nS2C < 120 || op0 == 0x9d || op0 == 0x9c) {
-            ++s_nS2C;
-            D2BOOT_MarkFmt("s2c: op=0x%02x size=%d rc=%d",
-                           (unsigned)op0, (int)pPacketList->nSize, (int)nErrorLine); // [d2boot]
-          }
-        }
-#endif
+
         if ((uint32_t)nErrorLine > 0) {
           bSendStatusUpdates++;
           pPacketList->nSize = 0;
