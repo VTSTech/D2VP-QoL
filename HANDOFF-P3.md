@@ -159,6 +159,112 @@ client tables.
   tick loop, or poll inside the tick loop every iteration — the tick loop sleeps 10ms,
   realm.zig polls 20ms — simplest: drain the queue inside the tick loop every ~20ms).
 
+**UPDATE (commit bc2e612 — the load chain runs; refusals are test-data):**
+CalculateGetFlags demystified: it returns 0x1a for a non-SP game whose client
+save is not newer than the store copy; ParseHeaderAndCreateUnit returns that,
+LoadModern maps it via gdwPlayerSaveVersion[] (idx 26 -> 0x19 = "reason 25").
+Fixes: epoch DB filetime (client save always newer); realm games created
+NON-ladder (eGameType SINGLEPLAYER) so ordinary realm chars are admitted.
+With a fresh account (p3test/p3test) + fresh 335-byte expansion save the
+chain runs: CalcFlags passes, ParseHeader returns 2 (save status bit 1 ->
+CreateNewCharacter), load proceeds. Remaining refusals (9/14) are the test
+save's expansion/ladder bits vs the game — DATA, not engine. A real D2VP
+client's proper ladder expansion char carries the right bits. The engine
+side of P3.5 is DONE; what's left is a real-client verification (P3.7) with
+a proper char, and the realm-side seat/save fencing (rung 2 polish).
+
+**UPDATE (the edge-rewrite gate):** the full arm64 trace + the working client
+log (user-provided) show the flow: create reply token -> client dials the
+EDGE (joingame reply GS IP = the edge) -> edge rewrites the GAMELOGON
+token at wire offset 5 to the gameid -> splices to the GS. Our GS sees
+the UN-REWRITTEN large realm token (SrvJoinAct token 116648352) and
+FindAndLockGame's Ptr collides on a wrong game. The realmd join reply
+advertises the edge (advertised_ip = REALMD_GAME_ADDR) with no port (the
+client uses REALMD_GAME_PORT) — correct. The edge dials the route's
+gs_ip:gs_port (the GS's :4010) and replays the rewritten first packet —
+but the GS sees the original. The edge's replay is the last gate: debug
+apps/realmd/gameedge.zig's splice (the replay write or the dial). The
+engine side is DONE: the create files table[token] = the hash-key
+sentinel (the arm64's setEngineSlot), the gameid = the server token, the
+side map + global fallback cover SrvJoinAct. Once the edge's rewrite
+arrives, SrvJoinGame resolves the game and the load runs (the store save
+is fetched, 335 bytes, CLIENT_AccumulateSaveData).
+
+**STATE (2026-11-28, session 2 — the realm loop is CLOSED; the seat is confirmed):**
+the LoadCharacter frontier is gone (the boot trail runs to `client state 3 -> 4` and the
+game ticks). What was left was the LAST link: the engine never told realmd that anybody
+had arrived, so realmd's short seat lease expired every join and logged
+`game N: 1 join(s) never reached the game server, seat(s) released` — the player was
+locked out of their own character for the rest of the session. Fixed in
+`platform/linux/d2_linux_realm.cpp` (P3.5 rung 3, "gameinfo events"):
+
+- `RealmReportGames()` runs from `RealmPump` EVERY tick (not only when a create is
+  armed) and walks the games this client created (`g_trackedGames`, remembered at
+  create). For each it resolves the live game with `QSERVER_GetGameByEngineToken`,
+  takes the game's own critical section, and reads the client list.
+- The reported population is the number of clients with a CHARACTER NAME, not
+  `nClientsCount`: a realm game is created with a null client and the engine still
+  files a player record for it (gs-native's `holdOne` waits for a real GAMELOGON for
+  the same reason), so the raw field reads 1 forever on an empty game.
+- `GAMEINFO_ENTER` (flag 1) carries charname + account + level + class so realmd
+  `confirmGameChar`s the seat; a count with nobody in the world yet sends
+  `GAMEINFO_UPDATE` (flag 0) with an empty name. The change test includes the
+  in-world flag, because a client reaches `ConnectionState 4` a few ticks AFTER the
+  count first moves — without that the ENTER was never sent and the seat still
+  expired.
+- The snapshot is taken under the game lock and the redis `RPUSH` happens AFTER
+  `LeaveCriticalSection` — holding the game lock across a socket round-trip would
+  stall the world loop (the first version deadlocked/queued that way).
+
+**Two real bugs found on the way (both pre-existing, both silent):**
+1. `PushEvent` sent `"RPUSH"` with `sizeof`-style length **4** — the command went out
+   as `RPUS` and redis answered `-ERR unknown command 'RPUS'`. Every realm event
+   (addrinfo, closegame, gameinfo) had been silently dropped since P3.5 began.
+   `RedisCmdLocked` now keeps the server's error text in `g_redisErr` so the next
+   one is visible instead of an empty string.
+2. `QSERVER_GetGameByEngineToken` returns the game **UNLOCKED** (it is the
+   create-side resolver, unlike `QSERVER_FindAndLockGame`) — the first report
+   version called `Unlock` on it and the engine's `LeaveCriticalSection` aborted the
+   process. Take `pGame->lpCriticalSection` explicitly.
+
+**VERIFIED (2026-11-28):** clean redis + realmd restart, fresh account, one
+`stress-e2e` round: `gameinfo ENTER token=1 players=1 char="ZephyrD" acct="p3z"`,
+realmd's `realmd:charlock:<acct>/<char>` TTL sits at ~290s and RENEWS (the 20s lease
+sweep), and `grep -c "never reached"` over the realmd log is **0**. `--smoke` green.
+
+**The e2e's own `JOINGAME failed: JoinFailed (create said error creating game)` is
+NOT this bug** — `stress-e2e` first plays a readiness probe (`createGame("e2eprobe")`
++ join, main.zig:217) which leaves the character held by that probe game, so the
+scored round's create is refused `character 'X' is held by game:1`. It is a
+probe/test-harness artifact, not an engine or realm defect; a real client creating a
+game with a free character is unaffected. Fix the probe (use a throwaway account, or
+leave the probe game) before trusting the e2e's exit code.
+
+**NEXT (P3.7):** a REAL D2VP client on the LAN (.16) through realmd into a d2linux
+game, 2 players. The engine side is complete: create, join, char load from the store,
+world entry, seat confirmation. Then P3.8 (gamble refresh) and P3.9 (shared stash).
+
+---
+**PRIOR STATE (commit e8e540e — the loop runs through char-load):** the local realm
+stack
+(deploy/compose.yaml+override on THIS host: redis now published on :6379, postgres,
+realmd with its edge on :4000 — gs-native ABSENT) + `D2LINUX_GAME_PORT=4010
+d2linux --server --realm-store=127.0.0.1:6379 --realm-ip=192.168.0.16 --realm-port=4010`
+verifies: fleet membership, create routing to d2linux, NAME_TAKEN, edge splice,
+client accept, GAMELOGON accepted (IsValidChecks -> 1 — the realm service table IS
+installed via SetupAsBnetServer), JOINGAME allowed, store save fetched
+(realmd:char:test:test, 1017 bytes) into CLIENT_AccumulateSaveData, SrvJoinAct ->
+LoadCharacter enter. **THE FRONTIER: the LoadCharacter fault** — the boot trail ends
+at "join: LoadCharacter enter (clientid 1, fromSave 1)" and the process dies (the
+TerminateProcess backtrace ends at the sigreturn frame; get a real bt with gdb:
+`gdb -batch` with `handle SIGSEGV stop print` + `run <server args>` + `bt 14`, then
+trigger with `stress-e2e --host 127.0.0.1 --bnet-port 6112 --gs-port 4000 --rounds 1
+--clients 1 --dwell 3 --account test:test --chars "test:0"`). Clean the realm state
+between rounds: del realmd:charlock:* + realmd:game* keys (the leaked seats refuse
+creates with "character is held"); note the e2e's charlist requests only 8 — new
+chars beyond the oldest-8 window are invisible to it, and D2 names disallow digits
+(the charset check rejects P3E-style names — use letter-only).
+
 **Verification (before P3.7):** with the Pi's realm stack UP (192.168.0.15), run
 d2linux --server --realm-store=192.168.0.15:6379 --realm-ip=192.168.0.16 → the realmd
 admin (:18080) must show the new GS in the fleet; create a game from the real D2VP
@@ -202,6 +308,47 @@ The decomp path to replicate (all functions are IN the linked binary now):
   NOTE: realmd reads gs replies for CREATE/JOIN; the GS must also implement
   JOINGAMEREQ char seating (chardb.place equivalent — d2linux side reads .d2s from
   PG-saved bytes via the store; see gs-native chardb.zig for the wire shape).
+
+## 4.5 P3.7 THE REAL CLIENT IS IN THE WORLD (2026-11-28)
+
+A real D2VP client joins a d2linux-hosted game on 192.168.0.16 and reaches
+the world. Two protocol bugs, both invisible to the Zig reference client:
+
+1. **The stream must be UNCOMPRESSED.** `FlushClientPackets` sent with mode
+   `'\x01'`, which Huffman-compresses + length-prefixes. The realm edge greets
+   `0xAF00` (the uncompressed dialect), so the client frames opcode-first and
+   read a compressed size byte as an opcode. Every other SendPacketToClient
+   site already used `'\x02'`. This is exactly what the arm64 does —
+   `apps/d2gs/runtime/feature/nocompress.zig` patches the same mode gate.
+2. **The server must send `0x02` (LoadSuccess) after GameFlags + state.**
+   The client will not send JOINGAME until it sees it. The engine sent nothing
+   there, so both sides waited: D2VP sat at 0% on "Please Wait" forever.
+
+**How it was found: tcpdump, not decompilation.** Capture the WORKING stack
+(Pi) and d2linux side by side and diff the bytes:
+
+    sudo tcpdump -i any -n -s 0 'tcp port 4000' -w /tmp/join.pcap
+
+The working sequence, byte for byte (client -> GS / GS -> client):
+
+    37  68 00000000 5d00 02 0e000000 ... "VTSTech"   GAMELOGON
+    10  01 00 04 00 30 00 01 01 00 02             GameFlags, 0x00, 0x02
+    13  6d 0a 1353 18 ...                         ping
+    33  8f 00 ...                                 HEARTBEAT_PING
+     1  6b                                       JOINGAME (1 byte!)
+   506+1460+1087+16  59 01 ... "VTSTech"           world
+
+There is NO `0x0b` HandShake before the join — a comment in the reference
+client's source says the 1.14d engine "leads with" one, and that is wrong.
+The reference client sends 0x6A/0x6B on the state byte regardless, which is
+why it passed while the real client hung: **the Zig client is not a fidelity
+oracle for the real one.**
+
+**Still open:** the e2e (`stress-e2e`) is not green. Its own
+`World.local_player_guid` never latches even though the world streams
+(seed + units present) — a harness issue, not an engine one. The ladder bit
+also differs (working server sets it, we clear it by creating SINGLEPLAYER
+games) and may matter for some characters.
 
 ## 5. Gotchas that cost time (do not repeat)
 

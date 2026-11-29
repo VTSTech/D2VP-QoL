@@ -187,6 +187,118 @@ static D2UnitIdToNameFunc PFN_UnitTypeCallbackTable[5] = { &D2Game::GAME::Server
 static _RTL_CRITICAL_SECTION gQServerGameListCs = {}; D2_STATIC_GUARD(gQServerGameListCs, "gQServerGameListCs");
 static ::SGAMEDATA * gaQServerGameByToken[1025] = {}; D2_STATIC_GUARD(gaQServerGameByToken, "gaQServerGameByToken");
 static TSExportTableSync<::SGAMEDATA, HSGAMEDATA__*, HSGAMEDATALOCK__*, CCritSect, 0>* gpQServerGameState = 0; D2_STATIC_GUARD(gpQServerGameState, "gpQServerGameState");
+// VP-BEGIN [d2linux P3.5] realm tokens are 32-bit (realmd mints large ones);
+// the engine's table is 1024 x 16-bit. A side map holds the full 32-bit
+// realm token -> game for tokens the array can't index. Consulted by
+// SERVER_IsTokenValid, SrvJoinGame and FindAndLockGame as a fallback.
+struct D2RealmTokenEntry { uint32_t nToken; ::SGAMEDATA* pGame; };
+uint32_t g_nLastGameHashKey = 0;
+uint32_t __stdcall QSERVER_GetLastGameHashKey() { return g_nLastGameHashKey; }
+static D2RealmTokenEntry g_realmTokenMap[64];
+static size_t g_nRealmTokenMap = 0;
+static ::SGAMEDATA* RealmTokenLookup(uint32_t nToken) {
+    for (size_t i = 0; i < g_nRealmTokenMap; ++i) {
+        if (g_realmTokenMap[i].nToken == nToken) return g_realmTokenMap[i].pGame;
+    }
+    return nullptr;
+}
+void __stdcall QSERVER_SetRealmToken(uint32_t nRealmToken, ::SGAMEDATA* pGame) {
+    EnterCriticalSection(&gQServerGameListCs);
+    for (size_t i = 0; i < g_nRealmTokenMap; ++i) {
+        if (g_realmTokenMap[i].nToken == nRealmToken) {
+            g_realmTokenMap[i].pGame = pGame;
+            LeaveCriticalSection(&gQServerGameListCs);
+            return;
+        }
+    }
+    if (g_nRealmTokenMap < 64) {
+        g_realmTokenMap[g_nRealmTokenMap].nToken = nRealmToken;
+        g_realmTokenMap[g_nRealmTokenMap].pGame = pGame;
+        ++g_nRealmTokenMap;
+    }
+    LeaveCriticalSection(&gQServerGameListCs);
+}
+// VP-END
+// The realm client (platform/linux) calls the namespaced spelling; the body
+// above is at global scope (it predates the namespace block). Forward.
+// global-scope forward decls (the bodies are below; the forwarders above them)
+int __stdcall QSERVER_LinkRealmToken(uint32_t nRealmToken, uint16_t nGameToken);
+::SGAMEDATA* __stdcall QSERVER_GetGameByEngineToken(uint16_t nGameToken);
+namespace D2Game { namespace GAME { namespace Server {
+void __stdcall QSERVER_SetRealmToken(uint32_t nRealmToken, ::SGAMEDATA* pGame) {
+    ::QSERVER_SetRealmToken(nRealmToken, pGame);
+}
+int __stdcall QSERVER_LinkRealmToken(uint32_t nRealmToken, uint16_t nGameToken) {
+    return ::QSERVER_LinkRealmToken(nRealmToken, nGameToken);
+}
+::SGAMEDATA* __stdcall QSERVER_GetGameByEngineToken(uint16_t nGameToken) {
+    return ::QSERVER_GetGameByEngineToken(nGameToken);
+}
+uint32_t __stdcall QSERVER_GetLastGameHashKey() {
+    return ::QSERVER_GetLastGameHashKey();
+}
+}}}
+// VP-BEGIN [d2linux P3.5] resolve the engine token to the real game. The
+// array entry is the hash-key sentinel; the game is in the hash under it.
+::SGAMEDATA* __stdcall QSERVER_GetGameByEngineToken(uint16_t nGameToken) {
+    ::SGAMEDATA* pSentinel = gaQServerGameByToken[nGameToken];
+    if ((uintptr_t)pSentinel <= 1) return nullptr;
+    if (gpQServerGameState) {
+        ::SGAMEDATA* pReal = gpQServerGameState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(
+            (uint32_t)(uintptr_t)pSentinel, &gpQServerGameState->tKey);
+        if (pReal) return pReal;
+    }
+    return nullptr;
+}
+// VP-END
+// VP-BEGIN [d2linux P3.5] realm joins: realmd issues its own join tokens (the
+// client's GAMELOGON carries one), and the JOINGAMEREQ tells us both — the
+// game (by the engine token the create reply carried) and the realm token to
+// accept for it. Register the mapping in the SAME table SERVER_IsTokenValid
+// reads, so the engine's own join path validates the realm token without a
+// replacement. Returns 1 when linked, 0 when either token is unknown/occupied.
+int __stdcall QSERVER_LinkRealmToken(uint32_t nRealmToken, uint16_t nGameToken) {
+    EnterCriticalSection(&gQServerGameListCs);
+    ::SGAMEDATA* pSentinel = gaQServerGameByToken[nGameToken];
+    if ((uintptr_t)pSentinel <= 1) {
+      LeaveCriticalSection(&gQServerGameListCs);
+      return 0;
+    }
+    // The array holds the hash-key as a sentinel. The REAL game was stored
+    // in the side map at CREATE time (keyed by the engine token) — use it.
+    // Fall back to resolving the sentinel for the small-token path.
+    // The edge rewrites the client's GAMELOGON token to the GAMEID (the
+    // hash key the create reply carried) — key the side map by THAT, not
+    // the realm token, so SrvJoinGame's lookup (the rewritten token) finds
+    // the game. The REAL game was stored at CREATE time keyed by the engine
+    // token; the gameid IS the hash key, so look it up directly.
+    ::SGAMEDATA* pReal = RealmTokenLookup(nGameToken);
+    if (!pReal) pReal = RealmTokenLookup(nRealmToken);
+    if (!pReal) pReal = pSentinel;
+    // Store under BOTH the game token (the edge-rewritten id) AND the large
+    // realm token (what the GS sees when the edge's replay hasn't rewritten
+    // it yet) — SrvJoinAct's lookup then resolves either way.
+    for (int pass = 0; pass < 2; ++pass) {
+      uint32_t key = pass == 0 ? nGameToken : nRealmToken;
+      if (!key) continue;
+      bool found = false;
+      for (size_t i = 0; i < g_nRealmTokenMap; ++i) {
+        if (g_realmTokenMap[i].nToken == key) {
+          g_realmTokenMap[i].pGame = pReal;
+          found = true;
+          break;
+        }
+      }
+      if (!found && g_nRealmTokenMap < 64) {
+        g_realmTokenMap[g_nRealmTokenMap].nToken = key;
+        g_realmTokenMap[g_nRealmTokenMap].pGame = pReal;
+        ++g_nRealmTokenMap;
+      }
+    }
+    LeaveCriticalSection(&gQServerGameListCs);
+    return 1;
+}
+// VP-END
 static int g_nMemoryCounter = 0; D2_STATIC_GUARD(g_nMemoryCounter, "g_nMemoryCounter");
 static int StartingAct = 0; D2_STATIC_GUARD(StartingAct, "StartingAct");
 static uint32_t maxMemoryUsage = 0; D2_STATIC_GUARD(maxMemoryUsage, "maxMemoryUsage");
@@ -415,6 +527,9 @@ int __stdcall FreeServer() {
 int32_t __fastcall SERVER_IsTokenValid(uint16_t nToken) {
     /* LPCRITICAL_SECTION lpCriticalSection for EnterCriticalSection */ EnterCriticalSection(&gQServerGameListCs);
     ::SGAMEDATA* nTokenSlotValue = gaQServerGameByToken[nToken];
+#ifndef _WIN32
+    if ((uintptr_t)nTokenSlotValue <= 1) nTokenSlotValue = RealmTokenLookup(nToken);
+#endif
     ::SGAMEDATA* nResult = 0;
     if (nTokenSlotValue && nTokenSlotValue != (::SGAMEDATA*)-1) {
       nResult = nTokenSlotValue;
@@ -462,26 +577,25 @@ void __stdcall QSERVER_PutNewGameOnTokenList(::SGAMEDATA * dwGameServerAddr, uin
     Fog::Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x18a);
     exit(-1);
 }
-
-// VP-BEGIN [d2linux P3.5] realm joins: realmd issues its own join tokens (the
-// client's GAMELOGON carries one), and the JOINGAMEREQ tells us both — the
-// game (by the engine token the create reply carried) and the realm token to
-// accept for it. Register the mapping in the SAME table SERVER_IsTokenValid
-// reads, so the engine's own join path validates the realm token without a
-// replacement. Returns 1 when linked, 0 when either token is unknown/occupied.
-int __stdcall QSERVER_LinkRealmToken(uint16_t nRealmToken, uint16_t nGameToken) {
+// VP-BEGIN [d2linux P3.5] realm join ids: realmd mints large tokens the
+// 1024-entry table can't index. The realm client assigns a small sequential
+// join id (the arm64's next_join_id) and files the game's HASH KEY (the
+// gameid the edge rewrites the client's token to) at that index — the
+// engine's own direct reads (SrvJoinGame, SERVER_IsTokenValid) then work
+// without a side map.
+int __stdcall QSERVER_SetRealmJoinId(uint16_t nJoinId, uint32_t nGameHashKey) {
     EnterCriticalSection(&gQServerGameListCs);
-    ::SGAMEDATA* pGame = gaQServerGameByToken[nGameToken];
-    if ((uintptr_t)pGame <= 1 || gaQServerGameByToken[nRealmToken] != 0) {
+    if (nJoinId == 0 || nJoinId >= 1024 || gaQServerGameByToken[nJoinId] != 0) {
       LeaveCriticalSection(&gQServerGameListCs);
       return 0;
     }
-    gaQServerGameByToken[nRealmToken] = pGame;
+    gaQServerGameByToken[nJoinId] = (::SGAMEDATA*)(uintptr_t)nGameHashKey;
     LeaveCriticalSection(&gQServerGameListCs);
-    D2BOOT_MarkFmt("realm: linked realm token %u -> game token %u", (unsigned)nRealmToken, (unsigned)nGameToken); // [d2boot]
     return 1;
 }
 // VP-END
+
+
 
 // Allocates a 16-bit server token from the global 1024-slot token array. Locks csTokenHash critical section, increments QServerNextToken_Maybe (wraps at 0x400), scans for first unused slot (value == 0), marks it as allocated (0xffffffff), and returns the token. If all slots occupied, returns without allocating (upper 16 bits zero).
 uint16_t __stdcall QSERVER_GenerateToken() {
@@ -536,8 +650,18 @@ void __fastcall CLIENT_LoadActAndSetState2(::SGAMEDATA * pGame, D2ClientStrc * p
 }
 
 static void CLIENT_SendGameFlagsAndSetState1(::SGAMEDATA * pGame, D2ClientStrc * pClient) {
+    // [d2linux P3.5] byte-for-byte what the working stack sends here, taken
+    // from a tcpdump of a real client joining the arm64 GS:
+    //   01 <arenaflags:4> <difficulty> <expansion> <ladder>   0x01 GameFlags
+    //   00                                                    0x00 state
+    //   02                                                    0x02 LoadSuccess
+    // The client will not send JOINGAME (0x6B) until it has seen the 0x02; the
+    // engine sent neither it nor anything else here, so the client sat on
+    // "Please Wait" at 0% forever. (0x0B HandShake is NOT part of this
+    // sequence — the arm64 capture has no 0x0b before the join.)
     SCmd::NET_D2GS_SERVER_Send_0x01_NEWGAME(pClient, 1, pGame);
     SCmd::NET_D2GS_SERVER_SendStateCommand(pClient, 0);
+    SCmd::NET_D2GS_SERVER_SendStateCommand(pClient, 2);
     Clients::CLIENT_SetConnectionState(pClient, 1);
 }
 
@@ -836,14 +960,29 @@ BOOL __fastcall NET_D2GS_SERVER_IsValidChecks(int32_t nClientID, uint16_t nGameT
     int nFindTokenResult;
     char szExistingPlayerName[16];
     BOOL bGotPlayerName = SCmd::STRING_CheckIfStringLengthDoNotExceedSize(pPlayerName, 0x10);
+#ifndef _WIN32
+    D2BOOT_MarkFmt("realm: IsValidChecks name-len=%u lang=%u", (unsigned)bGotPlayerName, (unsigned)language); // [d2boot]
+#endif
     if (bGotPlayerName && language < 0xe) {
       bGotPlayerName = Clients::NET_D2GS_SERVER_GetPlayerNameByClientId(nClientID, szExistingPlayerName);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("realm: IsValidChecks getname=%u existing='%.16s'", (unsigned)bGotPlayerName, szExistingPlayerName); // [d2boot]
+#endif
       if (bGotPlayerName) {
         bGotPlayerName = Clients::SERVER_IsPlayerCharacterInGame(pPlayerName, szExistingPlayerName);
+#ifndef _WIN32
+        D2BOOT_MarkFmt("realm: IsValidChecks name-in-game=%u", (unsigned)bGotPlayerName); // [d2boot]
+#endif
         if (bGotPlayerName) {
           nCheckResult2 = SERVER_IsTokenValid(nGameToken);
+#ifndef _WIN32
+          D2BOOT_MarkFmt("realm: IsValidChecks token-valid=%d class=%u", nCheckResult2, (unsigned)charClass); // [d2boot]
+#endif
           if (nCheckResult2 && charClass < 7) {
             bNameValid = STRING_CheckIfPlayerNameDoNotContainForbidenChars(pPlayerName, 0x10);
+#ifndef _WIN32
+            D2BOOT_MarkFmt("realm: IsValidChecks name-chars=%u svc=%u", (unsigned)bNameValid, (unsigned)(uintptr_t)BattleNetServerService); // [d2boot]
+#endif
             if (bNameValid) {
               if (BattleNetServerService) {
                 /* FARPROC lpfn for IsBadCodePtr */ bGotPlayerName = IsBadCodePtr((FARPROC)BattleNetServerService->fpFindPlayerToken);
@@ -1192,6 +1331,14 @@ void NET_D2GS_SERVER_HandleAnyIncomingPacket() {
       if (s_nBootSetupPkts < 24) {
         s_nBootSetupPkts++;
         D2BOOT_MarkFmt("srv c2s setup pkt (clientid %u, op 0x%02x)", (unsigned)((const D2GSClientMsgEnvelopeStrc*)pBytes)->nClientId, (unsigned)((const D2GSClientMsgEnvelopeStrc*)pBytes)->uMsg.nOpcode); // [d2boot]
+        // [d2linux P3.5] raw head: the edge rewrites the GAMELOGON token at
+        // wire offset 5; after the QServer prepends nClientId(u32) the
+        // engine reads it at 9. Dump the bytes to see which the GS gets.
+        {
+            const uint8_t* b = (const uint8_t*)pBytes;
+            D2BOOT_MarkFmt("srv raw: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+                b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7],b[8],b[9],b[10],b[11]); // [d2boot]
+        }
       }
       CCmd::NET_D2GS_SERVER_ProcessClientMessage_GameSetup((D2GSClientMsgEnvelopeStrc*)pBytes, nSizeMode0);
     }
@@ -2168,7 +2315,23 @@ static void __stdcall FlushClientPackets(::SGAMEDATA * pGame, int32_t bSendStatu
           return;
         }
 
-        nErrorLine = D2Net::Game::Server::NET_D2GS_SERVER_SendPacketToClient('\x01', pClient->nClientNo, pPacketList->pBytes, pPacketList->nSize);
+        // Mode '\x02' = raw. The realm edge greets 0xAF00 (the UNCOMPRESSED
+        // dialect), so the client frames opcode-first straight off the wire;
+        // '\x01' Huffman-compresses every packet and the client desyncs on
+        // the first one — it reads a compressed size byte as an opcode.
+        nErrorLine = D2Net::Game::Server::NET_D2GS_SERVER_SendPacketToClient('\x02', pClient->nClientNo, pPacketList->pBytes, pPacketList->nSize);
+#ifndef _WIN32
+        if ((unsigned char)pPacketList->pBytes[0] == 0x59) {
+          static int s_n59 = 0;
+          if (s_n59 < 6) {
+            ++s_n59;
+            D2BOOT_MarkFmt("flush59: no=%u size=%d rc=%d guid=%08x",
+                           (unsigned)pClient->nClientNo, (int)pPacketList->nSize,
+                           (int)nErrorLine,
+                           (unsigned)*(uint32_t*)(pPacketList->pBytes + 1)); // [d2boot]
+          }
+        }
+#endif
         if ((uint32_t)nErrorLine > 0) {
           bSendStatusUpdates++;
           pPacketList->nSize = 0;
@@ -2216,7 +2379,22 @@ void __fastcall QSERVER_DestroyGameByToken(uint32_t nToken) {
     TSExportTableSync<::SGAMEDATA, HSGAMEDATA__*, HSGAMEDATALOCK__*, CCritSect, 0>* pQServerState = gpQServerGameState;
     CCritSect* lpCriticalSection = &gpQServerGameState->tSync;
     /* LPCRITICAL_SECTION lpCriticalSection for EnterCriticalSection */ EnterCriticalSection(&lpCriticalSection->m_critsect);
+#ifndef _WIN32
+    // The side map FIRST: realm tokens are large and Ptr collides on them
+    // (returns a wrong game); the map holds the correct hash key.
+    ::SGAMEDATA* pGame = nullptr;
+    {
+      ::SGAMEDATA* pKey = RealmTokenLookup(nToken);
+      if (pKey) pGame = pQServerState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(
+          (uint32_t)(uintptr_t)pKey, &pQServerState->tKey);
+    }
+    if (!pGame) pGame = pQServerState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(nToken, &pQServerState->tKey);
+#else
     ::SGAMEDATA* pGame = pQServerState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(nToken, &pQServerState->tKey);
+#endif
+#ifndef _WIN32
+
+#endif
     if (!pGame) {
       /* LPCRITICAL_SECTION lpCriticalSection for LeaveCriticalSection */ LeaveCriticalSection(&lpCriticalSection->m_critsect);
       return;
@@ -2250,7 +2428,22 @@ void __fastcall QSERVER_DestroyGameByToken(uint32_t nToken) {
     TSExportTableSync<::SGAMEDATA, HSGAMEDATA__*, HSGAMEDATALOCK__*, CCritSect, 0>* pQServerState = gpQServerGameState;
     CCritSect* lpCriticalSection = &gpQServerGameState->tSync;
     /* LPCRITICAL_SECTION lpCriticalSection for EnterCriticalSection */ EnterCriticalSection(&lpCriticalSection->m_critsect);
+#ifndef _WIN32
+    // The side map FIRST: realm tokens are large and Ptr collides on them
+    // (returns a wrong game); the map holds the correct hash key.
+    ::SGAMEDATA* pGame = nullptr;
+    {
+      ::SGAMEDATA* pKey = RealmTokenLookup(nToken);
+      if (pKey) pGame = pQServerState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(
+          (uint32_t)(uintptr_t)pKey, &pQServerState->tKey);
+    }
+    if (!pGame) pGame = pQServerState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(nToken, &pQServerState->tKey);
+#else
     ::SGAMEDATA* pGame = pQServerState->TSHashTable<::SGAMEDATA, HASHKEY_NONE>::Ptr(nToken, &pQServerState->tKey);
+#endif
+#ifndef _WIN32
+
+#endif
     if (!pGame) {
       /* LPCRITICAL_SECTION lpCriticalSection for LeaveCriticalSection */ LeaveCriticalSection(&lpCriticalSection->m_critsect);
       return nullptr;
@@ -3087,7 +3280,9 @@ void __fastcall NET_D2GS_SERVER_SrvJoinGame(int32_t nClientId, uint16_t nGameTok
 
     /* LPCRITICAL_SECTION lpCriticalSection for EnterCriticalSection */ EnterCriticalSection(&gQServerGameListCs);
     uint32_t nGameTokenLocal = (uint32_t)nGameToken;
-    ::SGAMEDATA* pGame = gaQServerGameByToken[nGameTokenLocal];
+    // The realm client files the game's HASH KEY at table[joinId] (the
+    // arm64's setEngineSlot) — the engine's own direct read resolves it.
+    ::SGAMEDATA* pGame = gaQServerGameByToken[nGameTokenLocal & 0x3ff];
     ::SGAMEDATA* nToken = 0;
     if (pGame && pGame != (::SGAMEDATA*)-1) {
       nToken = pGame;
@@ -3309,6 +3504,9 @@ int32_t __stdcall QSERVER_DispatchAndCleanup(uint32_t * pTokenCursor, int32_t bF
 ::SGAMEDATA * __fastcall NET_SERVER_FindGameByClientId(int32_t nClientId) {
     uint32_t nToken = D2Net::Game::Server::QSERVER_GetClientGameToken(nClientId);
     ::SGAMEDATA* pGame = QSERVER_FindAndLockGame(nToken);
+#ifndef _WIN32
+    D2BOOT_MarkFmt("SrvJoinAct: client %u token %u -> game %p eGameType %d", (unsigned)nClientId, nToken, (void*)pGame, pGame ? (int)pGame->eGameType : -1); // [d2boot]
+#endif
     if (!pGame) {
       return nullptr;
     }
@@ -3325,6 +3523,9 @@ int32_t __stdcall QSERVER_DispatchAndCleanup(uint32_t * pTokenCursor, int32_t bF
 void __stdcall QSERVER_ClientDisconnectCallback(int32_t nClientId, char * szFile, int32_t nLine) {
     uint32_t nToken = D2Net::Game::Server::QSERVER_GetClientGameToken(nClientId);
     ::SGAMEDATA* pGame = QSERVER_FindAndLockGame(nToken);
+#ifndef _WIN32
+    D2BOOT_MarkFmt("SrvJoinAct: client %u token %u -> game %p eGameType %d", (unsigned)nClientId, nToken, (void*)pGame, pGame ? (int)pGame->eGameType : -1); // [d2boot]
+#endif
     if (pGame) {
       BOOL bIsInGame;
       bIsInGame = Clients::IsClientInGame(pGame, nClientId);
@@ -3335,6 +3536,9 @@ void __stdcall QSERVER_ClientDisconnectCallback(int32_t nClientId, char * szFile
       }
 
       bIsInGame = Clients::IsClientInGame(pGame, nClientId);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("SrvJoinAct: game=%p client=%u inGame=%d firstClient=%p", (void*)pGame, (unsigned)nClientId, (int)bIsInGame, (void*)pGame->pClient); // [d2boot]
+#endif
       if (bIsInGame) {
         Clients::CleanUpClient(pGame, nClientId, 1);
       }
@@ -3357,14 +3561,28 @@ void __fastcall NET_D2GS_SERVER_SrvJoinAct(int32_t nClientId) {
     int32_t nReason;
     uint32_t nToken = D2Net::Game::Server::QSERVER_GetClientGameToken(nClientId);
     ::SGAMEDATA* pGame = QSERVER_FindAndLockGame(nToken);
+#ifndef _WIN32
+    D2BOOT_MarkFmt("SrvJoinAct: client %u token %u -> game %p eGameType %d", (unsigned)nClientId, nToken, (void*)pGame, pGame ? (int)pGame->eGameType : -1); // [d2boot]
+#endif
     if (pGame) {
       BOOL bIsInGame;
       bIsInGame = Clients::IsClientInGame(pGame, nClientId);
-      if (bIsInGame) {
-        pClient = Clients::SERVER_GetClientFromGmeByClientId(pGame, nClientId);
+      // VP-BEGIN [d2linux P3.5] realm join: SrvJoinGame just created a FRESH
+      // client for this id (its save fetched from the store), but the
+      // IsClientInGame gate can read false when the token resolves through the
+      // realm-token link vs the hash the client was linked into. The realm flow
+      // always creates a new client here, so load it even when the gate is
+      // false — the gate's purpose (no double-load) is preserved by the client
+      // being new. pClient is looked up by id either way.
+      pClient = Clients::SERVER_GetClientFromGmeByClientId(pGame, nClientId);
+      if (bIsInGame || pClient) {
         nReason = Clients::CLIENT_LoadCharacterAndSendGameData(pClient, pGame, 1, nullptr, 0, 0);
         if (nReason) {
+#ifndef _WIN32
+          D2BOOT_MarkFmt("SrvJoinAct: char load REFUSED (reason %d, gameType %d, charStatus save-side) - client gets 0xB4", (int)nReason, (int)pGame->eGameType); // [d2boot]
+#else
           D2BOOT_MarkFmt("SrvJoinAct: char load REFUSED (reason %d) - client gets 0xB4", (int)nReason); // [d2boot]
+#endif
           ServerCmd::NET_D2GS_SERVER_Send_0xB4_ConnectionRefused(nClientId, nReason);
           Clients::CleanUpClient(pGame, nClientId, 1);
           D2Net::Game::Server::NET_HACK_AddClientToHackList(nClientId, ".\\GAME\\Game.cpp", 0x672);
@@ -3381,6 +3599,7 @@ void __fastcall NET_D2GS_SERVER_SrvJoinAct(int32_t nClientId) {
         SRVLog(6, "[JOIN 5] %d clientid, SrvJoinAct: Added to game.", nClientId);
         return;
       }
+      // VP-END
 
       Server::Unlock(pGame);
     }
@@ -3395,6 +3614,9 @@ void __fastcall QServer_AlternativeDisconnect(uint32_t nClientId, uint32_t nDisc
 
     uint32_t nToken = D2Net::Game::Server::QSERVER_GetClientGameToken(nClientId);
     ::SGAMEDATA* pGame = QSERVER_FindAndLockGame(nToken);
+#ifndef _WIN32
+    D2BOOT_MarkFmt("SrvJoinAct: client %u token %u -> game %p eGameType %d", (unsigned)nClientId, nToken, (void*)pGame, pGame ? (int)pGame->eGameType : -1); // [d2boot]
+#endif
     if (!pGame) {
       return;
     }
@@ -3644,6 +3866,11 @@ uint32_t __stdcall GAME_CreateBattleNetGame(char * szGameName, char * szGamePass
       Fog::Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x319);
       exit(-1);
     }
+    // VP-BEGIN [d2linux P3.5] the realm's gameid is the HASH KEY (gs-native's
+    /// last_gameid singleton), not the server token — the edge rewrites the
+    /// client's GAMELOGON token to it and FindAndLockGame resolves it via Ptr.
+    g_nLastGameHashKey = nHashToken;
+    // VP-END
 
     LPCRITICAL_SECTION lpCriticalSection = (LPCRITICAL_SECTION)D2_ALLOC_POOL_AT(nullptr, 0x18, ".\\GAME\\Game.cpp", 0x31c);
     /* LPCRITICAL_SECTION lpCriticalSection for InitializeCriticalSection */ pGame->lpCriticalSection = lpCriticalSection;

@@ -926,6 +926,9 @@ int __fastcall MakeSaveFile(::SGAMEDATA * pGame, D2UnitStrc * pUnit, uint8_t * p
 int __fastcall CalculateGetFlags(::SGAMEDATA * pGame, uint16_t dwCharacterStatus, D2ClientStrc * pClient) {
     eD2ArenaFlags eArenaFlags;
     FILETIME ftDatabase;
+#ifndef _WIN32
+    D2BOOT_MarkFmt("CalcFlags: pGame=%p raw@0x74=%d eGameType=%d status=%u IsBnet=%d", (void*)pGame, *(int*)((char*)pGame+0x74), (int)pGame->eGameType, (unsigned)dwCharacterStatus, (int)IsBattleNetServer); // [d2boot]
+#endif
     if (dwCharacterStatus & 0x20) {
       if (!pGame->bExpansion) {
         return 8;
@@ -1974,6 +1977,9 @@ int32_t __fastcall PLAYERSAVE_LoadModernFormat(::SGAMEDATA * pGame, D2ClientStrc
     }
 
     nLoadError = PLAYERSAVE_ParseHeaderAndCreateUnit(pGame, pClient, &pReadPos, pBufEnd, ppUnit);
+#ifndef _WIN32
+    D2BOOT_MarkFmt("LoadModern: ParseHeader -> %d", nLoadError); // [d2boot]
+#endif
     if (nLoadError) {
       uint32_t nNewCharError;
       if (nLoadError == 2) {
@@ -1990,30 +1996,54 @@ int32_t __fastcall PLAYERSAVE_LoadModernFormat(::SGAMEDATA * pGame, D2ClientStrc
       dwFileVersion = pSaveHeader->dwFileVersion;
       pUnit = *ppUnit;
       nLoadError = PLRSAVE_ReadQuestsFromBuffer(pGame, pUnit, (int**)&pReadPos, (int*)pBufEnd, dwFileVersion);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: quests -> %d", nLoadError); // [d2boot]
+#endif
       bIsFatalError = nLoadError < 0;
       if (!nLoadError) {
         nLoadError = ReadWaypoints(pGame, pUnit, (short int**)&pReadPos, (short int*)pBufEnd, dwFileVersion);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: waypoints -> %d", nLoadError); // [d2boot]
+#endif
         bIsFatalError = nLoadError < 0;
         if (!nLoadError) {
           nLoadError = LoadPlayerIntro(pGame, pUnit, (short int**)&pReadPos, (short int*)pBufEnd, dwFileVersion);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: intro -> %d", nLoadError); // [d2boot]
+#endif
           bIsFatalError = nLoadError < 0;
           if (!nLoadError) {
             nLoadError = ReadStats(pGame, pUnit, (short int**)&pReadPos, (short int*)pBufEnd, dwFileVersion, (uint32_t)pSaveHeader->nConst16);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: stats -> %d", nLoadError); // [d2boot]
+#endif
             bIsFatalError = nLoadError < 0;
             if (!nLoadError) {
               nSavedHitpoints = D2Common::Stats::StatsEx::STATSEX_GetCurrentStat(pUnit, UNITSTAT_hitpoints, 0);
               nSavedMana = D2Common::Stats::StatsEx::STATSEX_GetCurrentStat(pUnit, UNITSTAT_mana, 0);
               nLoadError = LoadHardSkills(pGame, pUnit, (short int**)&pReadPos, (short int*)pBufEnd, dwFileVersion, (uint32_t)pSaveHeader->nMaxSkillsCount);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: hardskills -> %d", nLoadError); // [d2boot]
+#endif
               bIsFatalError = nLoadError < 0;
               if (!nLoadError) {
                 nLoadError = PLRSAVE_LoadItemsFromBuffer(pGame, pUnit, (D2UnitStrc**)&pReadPos, (uint8_t*)pBufEnd, dwFileVersion, 0, &nSubError);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: items -> %d", nLoadError); // [d2boot]
+#endif
                 bIsFatalError = nLoadError < 0;
                 if (!nLoadError) {
                   nLoadError = PLRSAVE_LoadCorpseFromBuffer(pGame, pUnit, (D2UnitStrc**)&pReadPos, (D2UnitStrc*)pBufEnd, dwFileVersion, &nSubError);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: corpse -> %d", nLoadError); // [d2boot]
+#endif
                   bIsFatalError = nLoadError < 0;
                   if (!nLoadError) {
                     pMerc = LoadMerc(pGame, pUnit, &pSaveHeader->sMerc, dwFileVersion);
                     nLoadError = LoadMerc2(pGame, pUnit, pMerc, (D2UnitStrc**)&pReadPos, (D2UnitStrc*)pBufEnd, dwFileVersion, &nSubError);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: merc2 -> %d", nLoadError); // [d2boot]
+#endif
                     bIsFatalError = nLoadError < 0;
                     if (!nLoadError) {
                       if (pMerc) {
@@ -2021,6 +2051,9 @@ int32_t __fastcall PLAYERSAVE_LoadModernFormat(::SGAMEDATA * pGame, D2ClientStrc
                       }
 
                       nLoadError = LoadGolem(pGame, pUnit, (short int**)&pReadPos, (D2UnitStrc*)pBufEnd, dwFileVersion);
+#ifndef _WIN32
+      D2BOOT_MarkFmt("LoadModern: golem -> %d", nLoadError); // [d2boot]
+#endif
                       if (!nLoadError) {
                         SetStatsAndHotkeys(pGame, pUnit, nSavedHitpoints, nSavedMana);
                         return 0;
@@ -2036,6 +2069,9 @@ int32_t __fastcall PLAYERSAVE_LoadModernFormat(::SGAMEDATA * pGame, D2ClientStrc
         }
       }
     }
+#ifndef _WIN32
+    D2BOOT_MarkFmt("LoadModern: step-error=%d fatal=%d (26=0x19 refusal)", nLoadError, (int)bIsFatalError); // [d2boot]
+#endif
     if (bIsFatalError || nLoadError >= 0x1b) {
       nLoadError = 1;
     }

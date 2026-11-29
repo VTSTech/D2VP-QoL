@@ -442,9 +442,27 @@ void __stdcall NET_SetQServerCallbackFunction(void * pfnCallback) {
     Fog::Src::SetReservedHook(pQServer, pfnCallback);
 }
 
+// VP-BEGIN [d2linux P3.5] realm path: the Fog per-client token store
+// (SetClientServerTokenByClientId) silently drops the token when the client
+// isn't in the QServer's own list (FindClientByClientId returns null), so
+// GetClientGameToken answers 0 and SrvJoinAct can't resolve the game. The
+// realm path is one client per game, so a global last-assigned token is a
+// safe fallback — the Pi's gs-native replaces the token table outright for
+// the same reason.
+static uint32_t g_nRealmLastToken = 0;
+void __stdcall QSERVER_SetRealmLastToken(uint16_t nEngineToken) {
+    g_nRealmLastToken = nEngineToken;
+}
+
 void __stdcall AssignClientToToken(int32_t nClientId, uint32_t nToken) {
     if (nClientId) {
       Fog::Src::SetClientServerTokenByClientId(pQServer, nClientId, nToken);
+      // The realm path's GAMELOGON token is realmd's (large); the engine's
+      // game is keyed by the small engine token. Store the engine token as
+      // the fallback (the realm path is one client per game) — SrvJoinAct
+      // resolves it through the side map.
+      g_nRealmLastToken = nToken & 0xffff;
+      if (g_nRealmLastToken > 0x400) g_nRealmLastToken = 0;
       return;
     }
 
@@ -455,11 +473,13 @@ uint32_t __stdcall QSERVER_GetClientGameToken(uint32_t nClientId) {
     if (nClientId) {
       uint32_t nToken;
       nToken = Fog::Src::GetClientServerTokenByClientId(pQServer, nClientId);
+      if (!nToken) nToken = g_nRealmLastToken;  // realm fallback
       return nToken;
     }
 
     return gnDefaultClientGameToken;
 }
+// VP-END
 
 void __fastcall NET_SendPacketWithFlags(char * szText, uint16_t nSize, int32_t nFlags) {
     if (nSize > 0x204) {

@@ -735,6 +735,19 @@ SOCKET __fastcall StartListening(D2QServerStrc * pQServer, uint32_t nPort) {
     if (nResult == -1) {
       nResult = WSAGetLastError();
       LogManager::LOGFILE_WriteStringToFile("[SERVER]  QSNTInit failed on bind() - err=%d", nResult);
+#ifndef _WIN32
+      // [d2linux P3.5] a failed bind used to be logged to the Storm log and
+      // then IGNORED: the server carried on, published itself to the realm and
+      // printed "QSERVER running", but nothing was listening — the edge's dial
+      // failed and every client saw a dead GS. Say it on stderr and refuse to
+      // run, so a port clash is a startup error instead of a mystery.
+      std::fprintf(stderr,
+                   "d2linux: FATAL cannot bind the game port %d (errno=%d) — "
+                   "another server, or a socket still closing\n",
+                   (int)nPortLocal, nResult);
+      std::fflush(stderr);
+      TerminateProcess(GetCurrentProcess(), 1);
+#endif
     } else {
       /* int backlog for listen */ /* SOCKET s for listen */ nResult = _Wrappers::listen(hListenSocket, 0xfa);
       if (nResult != -1) {
@@ -742,6 +755,10 @@ SOCKET __fastcall StartListening(D2QServerStrc * pQServer, uint32_t nPort) {
         pQServer->nListeningWorkers = nResult + 1;
         pQServer->aIoCompletionPorts[nResult] = (HANDLE)pIocp;
         pQServer->aListenPorts[nResult] = (u_short)nPortLocal;
+#ifndef _WIN32
+        std::fprintf(stderr, "d2linux: game socket listening on %d\n", (int)nPortLocal);
+        std::fflush(stderr);
+#endif
         pQServer->aListenSockets[nResult] = hListenSocket;
         pQServer->aWorkerSlotValues[nResult] = 1;
         pThreadArgs = (uint32_t*)D2_ALLOC_AT(8, ".\\Src\\QServer\\QServerNT.cpp", 0xa2);
@@ -765,6 +782,14 @@ SOCKET __fastcall StartListening(D2QServerStrc * pQServer, uint32_t nPort) {
 
       nResult = WSAGetLastError();
       LogManager::LOGFILE_WriteStringToFile("[SERVER]  QSNTInit failed on listen() - err=%d", nResult);
+#ifndef _WIN32
+      // Same reasoning as the bind failure above: a dead listener that still
+      // looks alive is the worst possible failure mode.
+      std::fprintf(stderr, "d2linux: FATAL listen(%d) failed (errno=%d)\n",
+                   (int)nPortLocal, nResult);
+      std::fflush(stderr);
+      TerminateProcess(GetCurrentProcess(), 1);
+#endif
     }
 
     Safesock::closeSocket(hListenSocket);

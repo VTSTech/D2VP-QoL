@@ -314,8 +314,16 @@ int Unreferenced_0052bfe0();
 int32_t __fastcall SERVER_IsTokenValid(uint16_t nToken);
 void __stdcall SetupAsBnetServer(struct D2BattleNetEventCallbackTable * pBnetCallbacks);
 void __stdcall QSERVER_PutNewGameOnTokenList(::SGAMEDATA * dwGameServerAddr, uint16_t nToken);
+int __stdcall QSERVER_SetRealmJoinId(uint16_t nJoinId, uint32_t nGameHashKey);
 // VP-BEGIN [d2linux P3.5]
-int __stdcall QSERVER_LinkRealmToken(uint16_t nRealmToken, uint16_t nGameToken);
+int __stdcall QSERVER_LinkRealmToken(uint32_t nRealmToken, uint16_t nGameToken);
+void __stdcall QSERVER_SetRealmToken(uint32_t nRealmToken, ::SGAMEDATA* pGame);
+// VP-BEGIN [d2linux P3.5] realm create: resolve the engine token to the REAL
+// game (the array holds a hash-key sentinel; the game is in the hash under
+// it). The realm client stores this in the side map at CREATE time.
+::SGAMEDATA* __stdcall QSERVER_GetGameByEngineToken(uint16_t nGameToken);
+uint32_t __stdcall QSERVER_GetLastGameHashKey();
+// VP-END
 // VP-END
 // Allocates a 16-bit server token from the global 1024-slot token array. Locks csTokenHash critical section, increments QServerNextToken_Maybe (wraps at 0x400), scans for first unused slot (value == 0), marks it as allocated (0xffffffff), and returns the token. If all slots occupied, returns without allocating (upper 16 bits zero).
 uint16_t __stdcall QSERVER_GenerateToken();

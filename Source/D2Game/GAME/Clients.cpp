@@ -1808,6 +1808,9 @@ int32_t __fastcall CLIENT_LoadCharacterAndSendGameData(D2ClientStrc * pClient, :
       }
 
       pClient->fClientFlags |= 1;
+#ifndef _WIN32
+      D2BOOT_MarkFmt("join: game=%p eGameType=%d expansion=%d class=%u", (void*)pGame, (int)pGame->eGameType, (int)pGame->bExpansion, (unsigned)pClient->nClass); // [d2boot]
+#endif
       if (!pGame->bExpansion && pClient->nClass >= 5) {
         szErrorName = "nError";
         Fog::Src::LogManager::LOGMANAGER_TraceToModuleLog("", "[PLAYER CREATE]  ClientAddPlayerToGame()  Error Creating:%s  Error:%d=%s", GetCharName(pClient), 0x18, szErrorName);

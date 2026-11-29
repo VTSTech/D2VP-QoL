@@ -366,6 +366,15 @@ BOOL __fastcall CreateSocketOnline(D2QServerStrc * pQServer, u_short nPort) {
       optTcpNoDelay[6] = '\0';
       optTcpNoDelay[7] = '\0';
       setsockopt(s, 6, 1, optTcpNoDelay + 4, 4);
+#ifndef _WIN32
+      // [d2linux P3.5] the setsockopt calls below use WIN32 constants
+      // (SOL_SOCKET=0xffff, SO_KEEPALIVE=8, SO_REUSEADDR=4). On Linux those
+      // are 1, 9 and 2, so every one of them failed with ENOPROTOOPT and was
+      // ignored — in particular SO_REUSEADDR was NEVER set, so bind() failed
+      // whenever the port was still in TIME_WAIT from the previous run. That
+      // is the intermittent "server is up but nothing is listening".
+      setsockopt(s, 1 /*SOL_SOCKET*/, 2 /*SO_REUSEADDR*/, optTcpNoDelay, 4);
+#endif
       /* int optlen for setsockopt */ optTcpNoDelay[0] = '\x01';
       optTcpNoDelay[1] = '\0';
       optTcpNoDelay[2] = '\0';
@@ -384,6 +393,17 @@ BOOL __fastcall CreateSocketOnline(D2QServerStrc * pQServer, u_short nPort) {
       bindAddr.sa_data[1] = (char)(uPortNetOrder >> 8);
       /* sockaddr * addr for bind */ /* SOCKET s for bind */ pQServer->aListenPorts[0] = nPort;
       nResult = _Wrappers::bind(pQServer->aListenSockets[0], &bindAddr, 0x10);
+      if (nResult == -1) {
+#ifndef _WIN32
+        // A failed bind used to close the socket and carry on: the server
+        // printed "QSERVER running" and published itself to the realm with
+        // nothing listening. Say it and refuse to run.
+        std::fprintf(stderr, "d2linux: FATAL bind(%d) failed (errno=%d)\n",
+                     (int)nPort, WSAGetLastError());
+        std::fflush(stderr);
+        TerminateProcess(GetCurrentProcess(), 1);
+#endif
+      }
       if (nResult != -1) {
         /* int backlog for listen */ /* SOCKET s for listen */ nResult = _Wrappers::listen(s, 0x19);
         if (nResult == -1) {

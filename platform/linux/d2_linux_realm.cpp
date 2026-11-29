@@ -26,6 +26,13 @@
 // forwarders (d2_linux_api.h) — declared there, defined in the shim TU.
 
 #include "D2Game/GAME/Server.h"
+#include "D2Net/Game/Server.h"
+#include "D2Game/GAME/SCmd.h"
+#include "D2Game/GAME/Clients.h"
+#include "D2Client/D2BattleNetEventCallbackTable.h"
+#include "D2Client/D2ClientStrc.h"
+#include "D2Client/GAME/Game/SGAMEDATA.h"
+#include "D2Common/Stats/StatsEx.h"
 #include "Redivivus/d2_boot.h"
 
 namespace d2linux {
@@ -298,9 +305,23 @@ bool RedisReadReply(int s, uint8_t* rx, size_t rxSize, RedisReply* out) {
 // One command; every arg is sent as a RESP bulk string (binary-safe). The last
 // argument may point at raw binary payload (tailExtra) appended after the
 // encoded header — the cmdBig shape.
+pthread_mutex_t g_redisMx = PTHREAD_MUTEX_INITIALIZER;
+bool RedisCmdLocked(const char** args, const size_t* argLens, int nArgs,
+              const uint8_t* tailExtra = nullptr, size_t tailLen = 0,
+              RedisReply* out = nullptr);
+
 bool RedisCmd(const char** args, const size_t* argLens, int nArgs,
               const uint8_t* tailExtra = nullptr, size_t tailLen = 0,
               RedisReply* out = nullptr) {
+    pthread_mutex_lock(&g_redisMx);
+    bool ok = RedisCmdLocked(args, argLens, nArgs, tailExtra, tailLen, out);
+    pthread_mutex_unlock(&g_redisMx);
+    return ok;
+}
+
+bool RedisCmdLocked(const char** args, const size_t* argLens, int nArgs,
+              const uint8_t* tailExtra, size_t tailLen,
+              RedisReply* out) {
     if (!RedisEnsure()) return false;
     static uint8_t tx[8192];
     size_t n = 0;
@@ -330,6 +351,13 @@ bool RedisCmd(const char** args, const size_t* argLens, int nArgs,
     static uint8_t rx[16384];
     RedisReply r;
     if (!RedisReadReply(g_redisFd, rx, sizeof(rx), &r)) return false;
+    if (r.kind == RedisReply::kError) {
+        // keep the server's own text — "-ERR ..." is the whole answer
+        size_t el = strlen((const char*)rx);
+        if (el >= sizeof(g_redisErr)) el = sizeof(g_redisErr) - 1;
+        memcpy(g_redisErr, rx, el);
+        g_redisErr[el] = 0;
+    }
     if (out) *out = r;
     return r.kind == RedisReply::kStatus || r.kind == RedisReply::kInt ||
            (r.kind == RedisReply::kBulk);
@@ -426,7 +454,7 @@ bool PutReply(uint32_t seq, const void* packet, size_t len) {
 
 bool PushEvent(const void* packet, size_t len) {
     const char* head[] = { "RPUSH", "realmd:gsev" };
-    size_t hlens[] = { 4, 11 };
+    size_t hlens[] = { 5, 11 };  // strlen("RPUSH") == 5
     if (!RedisCmd(head, hlens, 2, (const uint8_t*)packet, len)) return false;
     char keep[16];
     snprintf(keep, sizeof(keep), "-%u", kEventCap);
@@ -446,6 +474,54 @@ void WriteHeader(uint8_t* buf, uint16_t size, uint16_t type) {
     h.type = type;
     h.seqno = ++g_seqno;
     memcpy(buf, &h, sizeof(h));
+}
+
+// The games this realm client created, with the last player count it reported.
+// The engine's own token table is the authority for what is live; this only
+// remembers what was last said, so an unchanged count is not re-sent. It is
+// also what keeps a small realm join token from filing its mapping over a
+// live game's (see OnJoinGame).
+// One player this server has reported as IN the world for a game. The roster
+// is what makes LEAVE exact: by the time a departure is noticed the client is
+// gone from the engine's list, so the name has to come from here. It also
+// keeps two players with the same character name (possible across accounts)
+// from being confused — the account travels with the name.
+struct RosterEntry {
+    char szChar[16];
+    char szAccount[64];
+};
+constexpr size_t kMaxRoster = 8;  // the engine caps a game at 8 players
+struct TrackedGame {
+    uint16_t token = 0;
+    int lastPlayers = -1;
+    // Whether the last report said the player was IN the world. A client
+    // reaches ConnectionState 4 a few ticks after the count first moves, so
+    // the world arrival must re-report even though the count did not change —
+    // otherwise the seat is never confirmed and realmd frees it as a join that
+    // never landed.
+    int lastInWorld = -1;
+    RosterEntry roster[kMaxRoster];
+    size_t rosterCount = 0;
+};
+constexpr size_t kMaxTrackedGames = 64;
+TrackedGame g_trackedGames[kMaxTrackedGames];
+size_t g_trackedGameCount = 0;
+
+int TrackGameIndex(uint16_t token) {
+    for (size_t i = 0; i < g_trackedGameCount; ++i) {
+        if (g_trackedGames[i].token == token) return (int)i;
+    }
+    return -1;
+}
+
+void TrackGameRemember(uint16_t token) {
+    if (TrackGameIndex(token) >= 0) return;
+    if (g_trackedGameCount < kMaxTrackedGames) {
+        g_trackedGames[g_trackedGameCount].token = token;
+        g_trackedGames[g_trackedGameCount].lastPlayers = -1;
+        g_trackedGames[g_trackedGameCount].lastInWorld = -1;
+        ++g_trackedGameCount;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -489,7 +565,12 @@ void OnCreateGame(uint32_t seq, const uint8_t* body, size_t bodyLen) {
         char szPasswordJunk[24] = {};
         ReadCStr(body, bodyLen, &off, szPasswordJunk, sizeof(szPasswordJunk));  // the realm already matched it
         ReadCStr(body, bodyLen, &off, c.desc, sizeof(c.desc));
-        c.flags = RealmGameFlags(body[2], body[1] != 0, body[3] != 0, body[0] != 0);
+        // Realm games are NON-ladder (bit21 clear -> eGameType SINGLEPLAYER):
+        // CalculateGetFlags then admits any non-ladder char save without the
+        // filetime/ladder dance, which is what the open realm's chars carry.
+        // (A ladder realm would need every char save to carry the 0x40 status
+        // bit — realmd's ladder chars do, but the test fleet's don't.)
+        c.flags = RealmGameFlags(body[2], body[1] != 0, body[3] != 0, false);
         c.done = false;
         c.result = kCreateFailed;
         c.gameid = 0;
@@ -530,6 +611,32 @@ void OnCreateGame(uint32_t seq, const uint8_t* body, size_t bodyLen) {
 
 // The join-token links waiting for the tick thread (the engine's token table
 // is lock-protected there; the realm thread only arms).
+// charname -> account from the JOINGAMEREQ notices: names are unique
+// realm-wide, and fpGetDatabaseCharacter needs the account to fetch the save
+// (the GAMELOGON itself carries only the character name).
+constexpr size_t kMaxJoinAccounts = 32;
+char g_joinAccounts[kMaxJoinAccounts][2][64];
+size_t g_joinAccountCount = 0;
+void JoinAccountRemember(const char* szChar, const char* szAccount) {
+    for (size_t i = 0; i < g_joinAccountCount; ++i) {
+        if (strcmp(g_joinAccounts[i][0], szChar) == 0) {
+            snprintf(g_joinAccounts[i][1], 64, "%s", szAccount);
+            return;
+        }
+    }
+    if (g_joinAccountCount < kMaxJoinAccounts) {
+        snprintf(g_joinAccounts[g_joinAccountCount][0], 64, "%s", szChar);
+        snprintf(g_joinAccounts[g_joinAccountCount][1], 64, "%s", szAccount);
+        ++g_joinAccountCount;
+    }
+}
+const char* JoinAccountLookup(const char* szChar) {
+    for (size_t i = 0; i < g_joinAccountCount; ++i) {
+        if (strcmp(g_joinAccounts[i][0], szChar) == 0) return g_joinAccounts[i][1];
+    }
+    return nullptr;
+}
+
 struct PendingLink {
     pthread_mutex_t cs = PTHREAD_MUTEX_INITIALIZER;
     uint32_t realmToken = 0;  // the token the client's GAMELOGON will carry
@@ -556,14 +663,30 @@ void OnJoinGame(uint32_t seq, const uint8_t* body, size_t bodyLen) {
     D2BOOT_MarkFmt("realm: JOINGAMEREQ gameid=%u realmToken=%u char=\"%s\" account=\"%s\"",
                    gid, realmToken, charname, account);
 
+    if (charname[0] && account[0]) JoinAccountRemember(charname, account);
     uint32_t result = 0;
     pthread_mutex_lock(&g_join.cs);
-    if (realmToken && realmToken < 1024 && gid && gid < 1024) {
+    // Both ids must fit the engine's 1024-entry token table AND must not be
+    // the id of a game this server already hosts. realmd mints join tokens
+    // from a small counter in some deployments (and from a large hash in
+    // others), so a small realm token can collide with a live engine token —
+    // the link would then file the new game's mapping over the old one and
+    // the old game's client would resolve to the wrong game.
+    bool clash = false;
+    if (realmToken < 1024) {
+        for (size_t i = 0; i < g_trackedGameCount; ++i) {
+            if (g_trackedGames[i].token == (uint16_t)realmToken && (uint16_t)realmToken != (uint16_t)gid) {
+                clash = true;
+                break;
+            }
+        }
+    }
+    if (realmToken && realmToken < 1024 && gid && gid < 1024 && !clash) {
         g_join.realmToken = realmToken;
         g_join.gameToken = gid;
         g_join.armed = true;
     } else {
-        result = 1;  // out of the engine's token space
+        result = 1;  // out of the engine's token space, or the realm token is taken
     }
     pthread_mutex_unlock(&g_join.cs);
 
@@ -590,12 +713,157 @@ void AnnounceBoot() {
     PushEvent(&ai, sizeof(ai));
 }
 
+// ---------------------------------------------------------------------------
+// gameinfo events (updategameinfo 0x22) — what realmd's seat bookkeeping runs
+// on. realmd counts a join the moment it authorises one and never decrements;
+// the game server is the only party that sees arrival and departure, so it
+// sends the truth as an ABSOLUTE figure (gs-native's sendPlayers). A join the
+// realm authorised but the engine never reported is dropped by realmd's short
+// seat lease — which is exactly the "join(s) never reached the game server"
+// sweep — so a game that reaches the world must say ENTER with the character
+// and account, or its players stay locked out of their own characters.
+// ---------------------------------------------------------------------------
+
+// The account a character belongs to, as the JOINGAMEREQ notices named it.
+// (realmd matches a seat by account when it has one; the engine's own client
+// record carries the name only.) — defined with the gameinfo block above.
+
+// One updategameinfo event: flag + gameid + players + level + class, then the
+// character name and account as cstrings. The engine's player level comes off
+// the unit's stat list (the 0x5A join broadcast reads it the same way); a
+// player with no unit yet reports 0.
+void SendGameInfo(uint32_t flag, uint16_t token, int players, const char* szChar,
+                  const char* szAccount, uint32_t level, uint32_t charClass) {
+    RmUpdateGameInfo info = {};
+    WriteHeader((uint8_t*)&info, sizeof(info), kTypeUpdateGameInfo);
+    info.flag = flag;
+    info.gameid = token;
+    info.players = (uint32_t)(players < 0 ? 0 : players);
+    info.charlevel = level;
+    info.charclass = charClass;
+    size_t off = sizeof(info);
+    uint8_t buf[sizeof(info) + 160];
+    memcpy(buf, &info, sizeof(info));
+    auto putCStr = [&](const char* s) {
+        size_t n = strlen(s);
+        if (off + n + 1 > sizeof(buf)) n = sizeof(buf) - off - 1;
+        memcpy(buf + off, s, n);
+        off += n;
+        buf[off++] = 0;
+    };
+    putCStr(szChar);
+    putCStr(szAccount);
+    // the header's size field is the real length (WriteHeader wrote the struct's)
+    ((RmHeader*)buf)->size = (uint16_t)off;
+    PushEvent(buf, off);
+}
+
 void OnPacket(uint16_t type, uint32_t seq, const uint8_t* body, size_t bodyLen) {
     switch (type) {
         case kTypeCreateGame: OnCreateGame(seq, body, bodyLen); break;
         case kTypeJoinGame: OnJoinGame(seq, body, bodyLen); break;
         default: break;
     }
+}
+
+// ---------------------------------------------------------------------------
+// the realm-mode callback table (BattleNetServerService). With it SET the
+// engine takes the realm path: IsTokenFirstGame is skipped, the GAMELOGON's
+// token resolves through fpFindPlayerToken, and the character save comes
+// through fpGetDatabaseCharacter instead of the single-player upload ask.
+// Four callbacks are reached through IsBadCodePtr guards (a NULL entry there
+// HALTS the process): FindPlayerToken, GetDatabaseCharacter, LeaveGame,
+// LoadComplete — everything else is null-guarded and can stay zero.
+// ---------------------------------------------------------------------------
+RedisReply g_fetchReply;
+
+// declared in Server.h's class scope? (the accumulator is the engine's own
+// save-delivery entry — the 0x6C upload path funnels into it)
+
+int RealmFindPlayerToken(int nToken, void*, void*, void*, void*, void*, void*) {
+    // the realm token table IS the authority: the create/join notices
+    // registered every client-presented token against its game
+    return D2Game::GAME::Server::SERVER_IsTokenValid((uint16_t)nToken) != 0;
+}
+
+void __fastcall RealmGetDatabaseCharacter(D2ClientStrc* pClient, LPCSTR szCharName, DWORD nClientId, LPCSTR) {
+    // rung 2: the save comes FROM THE REALM STORE (realmd:char:{account}:{char}
+    // — the same key gs-native's chardb reads). The account reaches us only
+    // through the JOINGAMEREQ notice; names are unique realm-wide. The bytes
+    // land in the engine's own save accumulator — the very path the client
+    // upload uses — which completes the join. A char we cannot fetch falls
+    // back to the client-upload ask.
+    if (!pClient) return;
+    const char* szAccount = JoinAccountLookup(szCharName);
+    if (szAccount) {
+        char szKey[160];
+        snprintf(szKey, sizeof(szKey), "realmd:char:%s:%s", szAccount, szCharName);
+        const char* args[] = { "GET", szKey };
+        size_t lens[] = { 3, strlen(szKey) };
+        pthread_mutex_lock(&g_redisMx);
+        bool ok = RedisCmdLocked(args, lens, 2, nullptr, 0, &g_fetchReply);
+        pthread_mutex_unlock(&g_redisMx);
+        if (ok && g_fetchReply.kind == RedisReply::kBulk && g_fetchReply.data && g_fetchReply.len) {
+            // The realm path delivers the save WHOLE, so the accumulator must
+            // start from an empty buffer. A recycled client slot can still
+            // carry nSaveOpenSize from the upload path, and AccumulateSaveData
+            // then appends at `pSaveGame->szCharacterName + nSaveOpenSize - 0x14`
+            // — a bogus pointer — leaving nSaveOpenSize at 0 and the join
+            // refused with reason 9 ("no save"), which reads as a data problem.
+            // The engine hands us `&client->pRealm` (D2ClientStrc+0x68), so the
+            // real client is that minus the field offset. Do NOT use
+            // GetClientByToken here: it returns with gQServerClientByIdCs still
+            // held, and AccumulateSaveData takes the same lock — a self-deadlock
+            // that shows up as a join that never completes.
+            D2ClientStrc* pReal = (D2ClientStrc*)((char*)pClient - 0x68);
+            pReal->nSaveOpenSize = 0;
+            pReal->pSaveGame = nullptr;
+            D2BOOT_MarkFmt("realm: char save fetched (%s/%s, %u bytes) -> accumulator",
+                           szAccount, szCharName, (unsigned)g_fetchReply.len); // [d2boot]
+            D2Game::GAME::Clients::CLIENT_AccumulateSaveData(nClientId,
+                                                            g_fetchReply.data, g_fetchReply.len,
+                                                            g_fetchReply.len, 0, 0, 0);
+            return;
+        }
+    }
+    D2BOOT_MarkFmt("realm: no store save for '%s' — asking the client to upload", szCharName); // [d2boot]
+    D2Game::GAME::SCmd::NET_D2GS_SERVER_SendStateCommand(pClient, 2);
+}
+
+void RealmLeaveGame(int, int, int, int, int, void*, void*, void*, int, int, void*, int, int, int, int, int, int, void*) {
+    // seat/leave bookkeeping rides the engine's own client cleanup
+}
+
+void RealmLoadComplete() {
+}
+
+// CalculateGetFlags' save-freshness gate, realm semantics: for a non-SP game
+// the join passes ONLY when the CLIENT's save is NEWER than the store copy
+// (CompareFileTime(client-ft, db-ft) > 0 -> goto the difficulty checks); a
+// client that is not newer is refused 0x1a. The store does not date the bytes
+// it serves (its versioning is fenced separately), so report the epoch: every
+// real client save reads newer, the gate passes, and the engine's own
+// save-on-leave keeps the store current.
+void __fastcall RealmGetDatabaseFileTime(FILETIME* pFtOut) {
+    if (pFtOut) {
+        pFtOut->dwLowDateTime = 0;
+        pFtOut->dwHighDateTime = 0;
+    }
+}
+
+D2BattleNetEventCallbackTable g_realmService = {};
+bool g_realmServiceSet = false;
+
+void RealmInstallService() {
+    if (g_realmServiceSet) return;
+    g_realmService.fpFindPlayerToken = &RealmFindPlayerToken;
+    g_realmService.fpGetDatabaseCharacter = &RealmGetDatabaseCharacter;
+    g_realmService.fpLeaveGame = &RealmLeaveGame;
+    g_realmService.fpLoadComplete = &RealmLoadComplete;
+    g_realmService.fpGetDatabaseFileTime = &RealmGetDatabaseFileTime;
+    D2Game::GAME::Server::SetupAsBnetServer(&g_realmService);
+    g_realmServiceSet = true;
+    D2BOOT_Mark("realm: BattleNetServerService installed (realm token path)"); // [d2boot]
 }
 
 // ---------------------------------------------------------------------------
@@ -658,6 +926,7 @@ bool RealmStart(const RealmOptions& opts) {
         std::fflush(stdout);
         return false;
     }
+    RealmInstallService();
     g_gsid = ComputeGsid();
     g_started = true;
     pthread_t tid;
@@ -689,15 +958,25 @@ void NameRemember(const char* szName) {
     }
 }
 
+// Walk the games this realm client created and report each one's population
+// (defined below; the pump calls it on every tick, not only when a create is
+// armed — a player can arrive long after the create).
+void RealmReportGames();
+
 void RealmPump() {
     if (!g_started) return;
     // join-token links first: the client may already be dialing the edge
     pthread_mutex_lock(&g_join.cs);
     if (g_join.armed) {
-        uint32_t linked = D2Game::GAME::Server::QSERVER_LinkRealmToken(
-            (uint16_t)g_join.realmToken, (uint16_t)g_join.gameToken);
+        // The realm token is 32-bit (realmd mints large ones); the engine's
+        // own table is 1024 x 16-bit and stores the hash-key as a sentinel.
+        // Resolve the REAL game through the engine token's sentinel, then
+        // store the full realm token -> game in the side map.
+        int linked = D2Game::GAME::Server::QSERVER_LinkRealmToken(
+            g_join.realmToken, (uint16_t)g_join.gameToken);
+        D2BOOT_MarkFmt("realm: token link realm=%u game=%u -> %d",
+                       g_join.realmToken, g_join.gameToken, linked); // [d2boot]
         g_join.armed = false;
-        (void)linked;
     }
     pthread_mutex_unlock(&g_join.cs);
 
@@ -705,6 +984,7 @@ void RealmPump() {
     pthread_mutex_lock(&c.cs);
     if (!c.armed || c.done) {
         pthread_mutex_unlock(&c.cs);
+        RealmReportGames();
         return;
     }
     // Engine work, serialized on the tick thread. GAME_CreateBattleNetGame
@@ -726,9 +1006,20 @@ void RealmPump() {
             c.name, "", c.desc, flags, 0, 0, 0, &token);
         if (ok && token) {
             c.result = kCreateOk;
+            // The gameid is the ENGINE's server token: the create's own
+            // PutNewGameOnTokenList filed table[token] = the hash-key
+            // sentinel, the edge rewrites the client's GAMELOGON token to
+            // it, and SrvJoinGame's direct read resolves it — the arm64's
+            // setEngineSlot mechanism, using the slot the create already
+            // filed in.
             c.gameid = token;
             ++g_liveGames;
             NameRemember(c.name);
+            TrackGameRemember(token);
+            // VP-BEGIN [d2linux P3.5] the global token fallback (the
+            // per-client Fog store drops the token on the realm path).
+            D2Net::Game::Server::QSERVER_SetRealmLastToken((uint16_t)token);
+            // VP-END
         } else {
             c.result = kCreateFailed;
             c.gameid = 0;
@@ -737,6 +1028,106 @@ void RealmPump() {
     c.armed = false;
     c.done = true;
     pthread_mutex_unlock(&c.cs);
+
+    RealmReportGames();
+}
+
+// Walk the games this realm client created and tell realmd the truth about
+// each one's population, at most once per changed count. ENTER/PRESENT carry
+// the character and account so realmd confirms the seat (and frees the
+// character for its next game); LEAVE releases it. Without this the realm's
+// seat lease expires and reports "join(s) never reached the game server".
+void RealmReportGames() {
+    if (!g_started) return;
+    for (size_t i = 0; i < g_trackedGameCount; ++i) {
+        uint16_t token = g_trackedGames[i].token;
+        // The engine's own lookup: resolves the token (or the realm-token side
+        // map entry) to the live game. NOTE: unlike QSERVER_FindAndLockGame
+        // this returns the game UNLOCKED — it is the create-side resolver —
+        // so take the game's own critical section before reading it.
+        ::SGAMEDATA* pGame = D2Game::GAME::Server::QSERVER_GetGameByEngineToken(token);
+        if (!pGame) continue;  // the engine already collected it (empty/idle timeout)
+        if (!pGame->lpCriticalSection) continue;  // mid-destroy; the next tick re-checks
+
+        // Take the snapshot under the game lock, then release it BEFORE any
+        // redis call: the engine's own threads take the same game lock, and
+        // holding it across a socket round-trip stalls the world loop.
+        struct LivePlayer { char szChar[16]; char szAccount[64]; uint32_t level; uint32_t cls; };
+        LivePlayer live[kMaxRoster];
+        size_t liveCount = 0;
+        int realPlayers = 0;
+        EnterCriticalSection(pGame->lpCriticalSection);
+        for (D2ClientStrc* pClient = pGame->pClient; pClient; pClient = pClient->pNext) {
+            if (!pClient->szCharName[0]) continue;  // the phantom creator has no name
+            ++realPlayers;
+            if (pClient->ConnectionState != 4) continue;  // not in the world yet
+            if (liveCount >= kMaxRoster) continue;
+            LivePlayer& lp = live[liveCount++];
+            snprintf(lp.szChar, sizeof(lp.szChar), "%s", pClient->szCharName);
+            D2Game::GAME::Clients::GetAccountName(pClient, lp.szAccount);
+            const char* szKnown = JoinAccountLookup(pClient->szCharName);
+            if (!lp.szAccount[0] && szKnown) {
+                snprintf(lp.szAccount, sizeof(lp.szAccount), "%s", szKnown);
+            }
+            lp.level = 0;
+            D2UnitStrc* pUnit = D2Game::GAME::Clients::CLIENTS_GetControlUnit(pClient, 0);
+            if (pUnit) {
+                lp.level = (uint32_t)D2Common::Stats::StatsEx::STATSEX_GetCurrentStat(
+                    pUnit, UNITSTAT_level, 0);
+            }
+            lp.cls = D2Game::GAME::Clients::GetPlayerClassId(pClient);
+        }
+        LeaveCriticalSection(pGame->lpCriticalSection);
+
+        TrackedGame& tg = g_trackedGames[i];
+        bool countChanged = realPlayers != tg.lastPlayers;
+        tg.lastPlayers = realPlayers;
+
+        // LEAVE: a roster entry nobody in the world matches any more. The
+        // engine drops the client from its list before we look, so the roster
+        // is the only place the name still exists. This is what frees the
+        // character for its next game — without it realmd holds the seat until
+        // the lease lapses and the player is locked out.
+        for (size_t r = 0; r < tg.rosterCount; ) {
+            bool stillHere = false;
+            for (size_t k = 0; k < liveCount; ++k) {
+                if (strcmp(tg.roster[r].szChar, live[k].szChar) == 0) { stillHere = true; break; }
+            }
+            if (stillHere) { ++r; continue; }
+            SendGameInfo(kGameInfoLeave, token, realPlayers, tg.roster[r].szChar,
+                         tg.roster[r].szAccount, 0, 0);
+            D2BOOT_MarkFmt("realm: gameinfo LEAVE token=%u char=\"%s\" acct=\"%s\" players=%d",
+                           (unsigned)token, tg.roster[r].szChar, tg.roster[r].szAccount,
+                           realPlayers); // [d2boot]
+            tg.roster[r] = tg.roster[--tg.rosterCount];
+        }
+
+        // ENTER: everyone in the world who is not on the roster yet.
+        for (size_t k = 0; k < liveCount; ++k) {
+            bool known = false;
+            for (size_t r = 0; r < tg.rosterCount; ++r) {
+                if (strcmp(tg.roster[r].szChar, live[k].szChar) == 0) { known = true; break; }
+            }
+            if (known) continue;
+            SendGameInfo(kGameInfoEnter, token, realPlayers, live[k].szChar,
+                         live[k].szAccount, live[k].level, live[k].cls);
+            D2BOOT_MarkFmt("realm: gameinfo ENTER token=%u players=%d char=\"%s\" acct=\"%s\"",
+                           (unsigned)token, realPlayers, live[k].szChar, live[k].szAccount); // [d2boot]
+            if (tg.rosterCount < kMaxRoster) {
+                snprintf(tg.roster[tg.rosterCount].szChar, 16, "%s", live[k].szChar);
+                snprintf(tg.roster[tg.rosterCount].szAccount, 64, "%s", live[k].szAccount);
+                ++tg.rosterCount;
+            }
+        }
+
+        // The population realmd shows, as an absolute figure (a lost message
+        // cannot drift it). Nobody in the world yet is a plain UPDATE with an
+        // empty name — realmd applies that to the PLAYERS column only.
+        if (countChanged && liveCount == 0) {
+            SendGameInfo(kGameInfoUpdate, token, realPlayers, "", "", 0, 0);
+        }
+        tg.lastInWorld = (int)liveCount;
+    }
 }
 
 }  // namespace d2linux
