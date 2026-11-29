@@ -152,6 +152,7 @@
 #include "Source/D2Game/Seed.inline.h"
 #include "Source/Fog/Src/Safesock.h"
 #include "Redivivus/d2_boot.h" // [d2boot] gamble diagnostics [R128] (issue #32)
+#include "Source/D2Game/UNIT/VanillaPlusGamble.h" // [d2linux P3.8] gamble refresh
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -2112,7 +2113,7 @@ static uint32_t __stdcall SUNITNPC_RepairAndRecharge(::SGAMEDATA * pGame, uint32
 
 // Server-side: builds the randomized gamble-screen inventory offered by a gambling NPC to a player. Allocates a gamble record (new player inventory + player GUID) onto the NPC game-data list. Using the NPC's RNG seed and difficulty GambleRare/Set/Unique/Uber/Ultra weights, rolls up to 14 items from the per-level gamble table, repairs/recharges item codes, picks a quality tier, creates each item (ITEM_CreateFromTemplate), marks it identified and on the inventory page, places it into the gamble inventory via SERVER_ItemToInventory, and frees the item if placement fails.
 // @sourcefile .\UNIT\SUNITNPC.CPP
-void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pPlayerUnit, int32_t nNpcGameData) {
+void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pPlayerUnit, int32_t nNpcGameData, D2NpcProxyInventoryStrc * pReuse) {
     // Static local variables (originally global data)
     static int gnMonsterSpawnCurrentCount; D2_STATIC_GUARD_BSS(gnMonsterSpawnCurrentCount, "D2Game::UNIT::SUNITNPC::GAMBLE_GenerateGambleInventory::gnMonsterSpawnCurrentCount");
     static int gnMonsterSpawnMaxCount; D2_STATIC_GUARD_BSS(gnMonsterSpawnMaxCount, "D2Game::UNIT::SUNITNPC::GAMBLE_GenerateGambleInventory::gnMonsterSpawnMaxCount");
@@ -2155,6 +2156,15 @@ void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, D2UnitStrc *
     }
 
     D2InventoryStrc* pNewInventory;
+    if (pReuse) {
+      // VP-BEGIN [d2linux P3.8] re-roll the EXISTING screen: keep the same
+      // container the client's open window is holding, so the 0x9D removes and
+      // the new 0x9C puts line up. A fresh allocation leaves the window on the
+      // old inventory and the new stock is merely appended.
+      pGambleEntry = (uint32_t*)pReuse;
+      pNewInventory = pReuse->pInventory;
+      // VP-END
+    } else {
     pNewInventory = D2Common::INVENTORY::Inventory::STRUCT_CreatePlayerInventory(pGame->pMemoryPool, nullptr);
     *pGambleEntry = (uint32_t)(uintptr_t)pNewInventory;
     if (!pPlayerUnit) {
@@ -2166,6 +2176,7 @@ void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, D2UnitStrc *
     pGambleEntry[1] = pNpcSeed;
     pGambleEntry[2] = *(uint32_t*)(nNpcGameData + 8);
     *(uint32_t**)(nNpcGameData + 8) = (uint32_t*)pGambleEntry;
+    }
     int32_t nPlayerLevel;
     nPlayerLevel = D2Common::Stats::StatsEx::STATSEX_GetCurrentStat(pPlayerUnit, UNITSTAT_level, 0);
     D2SeedStrc* pSeed;
@@ -2296,6 +2307,14 @@ void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, D2UnitStrc *
 
 void __fastcall SUNITNPC_ValidateNpcInteraction(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pPlayerUnit, D2GameNpcStrc * nNpcGameData) {
     int nPlayerGUID = !pPlayerUnit ? -1 : pPlayerUnit->nUnitGUID;
+    // VP-BEGIN [d2linux P3.8] vanilla-plus gamble refresh: a refresh request
+    // noted by the 0x38 handler is taken here, where the NPC's game data is
+    // already in hand. Inert unless [features] gamble_refresh=1.
+    if (pPlayerUnit && d2vp::VPGAMBLE_TakeRefresh(pPlayerUnit)) {
+        d2vp::VPGAMBLE_Refresh(pGame, pUnit, pPlayerUnit, nNpcGameData);
+        return;
+    }
+    // VP-END [d2linux P3.8]
     D2NpcProxyInventoryStrc* pInteractNode = nNpcGameData->pProxyInventories;
     if (pInteractNode) {
       bool bAlreadyInteracted = false;

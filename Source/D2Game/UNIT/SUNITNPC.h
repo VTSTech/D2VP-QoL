@@ -39,6 +39,10 @@ struct __attribute__((packed)) D2UseMenuTmp {
 };
 
 #endif // D2_MODULE_D2Game
+// Global (sunitproxy.h) — declared HERE, outside the namespace: spelling it
+// inside would forward-declare a NEW D2Game::UNIT::SUNITNPC::D2NpcProxyInventoryStrc.
+struct D2NpcProxyInventoryStrc;
+
 namespace D2Game::UNIT::SUNITNPC {
 
 // Function declarations
@@ -115,7 +119,10 @@ void __fastcall SUNITNPC_HandleIdentify(::SGAMEDATA * pGame, struct D2UnitStrc *
 void __fastcall SUNITNPC_CheckCanIdentify(::SGAMEDATA * pGame, struct D2UnitStrc * pUnit, DWORD nItemGUID);
 // Server-side: builds the randomized gamble-screen inventory offered by a gambling NPC to a player. Allocates a gamble record (new player inventory + player GUID) onto the NPC game-data list. Using the NPC's RNG seed and difficulty GambleRare/Set/Unique/Uber/Ultra weights, rolls up to 14 items from the per-level gamble table, repairs/recharges item codes, picks a quality tier, creates each item (ITEM_CreateFromTemplate), marks it identified and on the inventory page, places it into the gamble inventory via SERVER_ItemToInventory, and frees the item if placement fails.
 // @sourcefile .\UNIT\SUNITNPC.CPP
-void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, struct D2UnitStrc * pUnit, struct D2UnitStrc * pPlayerUnit, int32_t nNpcGameData);
+// pReuse: when non-null, re-roll INTO that existing proxy inventory instead of
+// allocating a new one (vanilla-plus gamble refresh). The client's open window
+// keeps its container, so the removes and puts line up.
+void __fastcall GAMBLE_GenerateGambleInventory(::SGAMEDATA * pGame, struct D2UnitStrc * pUnit, struct D2UnitStrc * pPlayerUnit, int32_t nNpcGameData, ::D2NpcProxyInventoryStrc * pReuse = nullptr);
 void __fastcall SUNITNPC_ValidateNpcInteraction(::SGAMEDATA * pGame, struct D2UnitStrc * pUnit, struct D2UnitStrc * pPlayerUnit, struct D2GameNpcStrc * nNpcGameData);
 // Dispatches an NPC interaction for a player. nMode==0: repair/trade path — registers player interaction, repairs items, and initialises inventory for vendor NPCs (Charsi=0x96, Fara=0xC6, Larzuk=0x203, Halbu=0xFC) if not yet done. nMode!=0 with a personal inventory: registers gamble interaction and validates it via SUNITNPC_ValidateNpcInteraction.
 void __fastcall SUNITNPC_ProcessNpcAction(::SGAMEDATA * pGame, struct D2UnitStrc * pUnit, struct D2UnitStrc * pNpc, int32_t nMode);

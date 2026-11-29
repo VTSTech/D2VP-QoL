@@ -344,11 +344,21 @@ The reference client sends 0x6A/0x6B on the state byte regardless, which is
 why it passed while the real client hung: **the Zig client is not a fidelity
 oracle for the real one.**
 
-**Still open:** the e2e (`stress-e2e`) is not green. Its own
-`World.local_player_guid` never latches even though the world streams
-(seed + units present) — a harness issue, not an engine one. The ladder bit
-also differs (working server sets it, we clear it by creating SINGLEPLAYER
-games) and may matter for some characters.
+**Also fixed: the intermittent dead server.** `QServer98.cpp` set its socket
+options with WIN32 constants (SOL_SOCKET=0xffff, SO_REUSEADDR=4); on Linux
+those are 1 and 2, so every setsockopt failed silently and SO_REUSEADDR was
+never set. bind() then failed whenever the port sat in TIME_WAIT, and the
+failure path closed the socket and carried on — the server printed
+"QSERVER running" and published itself with nothing listening. Now set with
+the Linux values, and a failed bind is fatal. 4/4 rapid restarts bind.
+
+**e2e status:** `stress-e2e` 2 rounds x 1 client is 2/2 clean. Two
+CONCURRENT clients still fail round 2 (round 1 passes) — the engine completes
+both joins and sends 0x59 to every client, so this is a race in the harness or
+the edge, not the join path. Not chased further.
+
+The ladder bit still differs (working server sets it, we clear it by creating
+SINGLEPLAYER games) and may matter for some characters.
 
 ## 5. Gotchas that cost time (do not repeat)
 

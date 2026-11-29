@@ -170,6 +170,14 @@ BOOL __stdcall ALTTOGGLE_BuildIniPath(char* szIniPath) {
         return FALSE;
     }
     pSlash[1] = '\0';
+    // [d2linux P3.8] the shim's GetModuleFileNameA yields a Windows-shaped
+    // path (backslashes), but fopen is plain libc here — a backslash path does
+    // not resolve, so every d2vp.ini lookup silently fell back to its default
+    // (fopen=0 in the gamble gate). Normalise to '/', which Windows also
+    // accepts, so one path works on both.
+    for (char* q = szIniPath; *q; ++q) {
+        if (*q == '\\') *q = '/';
+    }
     lstrcatA(szIniPath, "d2vp.ini");
     return TRUE;
 }

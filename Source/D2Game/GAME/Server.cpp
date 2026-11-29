@@ -2321,14 +2321,17 @@ static void __stdcall FlushClientPackets(::SGAMEDATA * pGame, int32_t bSendStatu
         // the first one — it reads a compressed size byte as an opcode.
         nErrorLine = D2Net::Game::Server::NET_D2GS_SERVER_SendPacketToClient('\x02', pClient->nClientNo, pPacketList->pBytes, pPacketList->nSize);
 #ifndef _WIN32
-        if ((unsigned char)pPacketList->pBytes[0] == 0x59) {
-          static int s_n59 = 0;
-          if (s_n59 < 6) {
-            ++s_n59;
-            D2BOOT_MarkFmt("flush59: no=%u size=%d rc=%d guid=%08x",
-                           (unsigned)pClient->nClientNo, (int)pPacketList->nSize,
-                           (int)nErrorLine,
-                           (unsigned)*(uint32_t*)(pPacketList->pBytes + 1)); // [d2boot]
+        // [d2linux P3.8 TEMP] S2C opcode trace. The OFFLINE game runs this same
+        // send path in-process, so this names every packet the client is given
+        // without needing a capture — that is how the working gamble refresh
+        // can be diffed against ours.
+        {
+          static int s_nS2C = 0;
+          unsigned char op0 = (unsigned char)pPacketList->pBytes[0];
+          if (s_nS2C < 120 || op0 == 0x9d || op0 == 0x9c) {
+            ++s_nS2C;
+            D2BOOT_MarkFmt("s2c: op=0x%02x size=%d rc=%d",
+                           (unsigned)op0, (int)pPacketList->nSize, (int)nErrorLine); // [d2boot]
           }
         }
 #endif
