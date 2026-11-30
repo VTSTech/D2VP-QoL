@@ -3460,7 +3460,20 @@ int32_t __stdcall QSERVER_DispatchAndCleanup(uint32_t * pTokenCursor, int32_t bF
             dwTickCount = dwThisFrameTick;
           }
 
-          if (!pGame->nClientsCount) {
+
+          // [P3.9] count REAL clients, not nClientsCount: a realm game is
+          // created with a null client the engine still files a player record
+          // for, so nClientsCount reads 1 on an EMPTY game and the 300s/1500-
+          // frame reap below never fired — empty games lingered in the list
+          // forever. A real player is one with a character name.
+          int nRealClients = 0;
+          {
+            D2ClientStrc* pC = pGame->pClient;
+            for (; pC; pC = pC->pNext) {
+              if (pC->szCharName[0]) ++nRealClients;
+            }
+          }
+          if (!nRealClients) {
             if (!pGame->dwLastUpdateTick) {
               pGame->dwLastUpdateTick = dwTickCount;
             }

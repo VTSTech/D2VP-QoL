@@ -566,11 +566,14 @@ void OnCreateGame(uint32_t seq, const uint8_t* body, size_t bodyLen) {
         char szPasswordJunk[24] = {};
         ReadCStr(body, bodyLen, &off, szPasswordJunk, sizeof(szPasswordJunk));  // the realm already matched it
         ReadCStr(body, bodyLen, &off, c.desc, sizeof(c.desc));
-        // Realm games are NON-ladder (bit21 clear -> eGameType SINGLEPLAYER):
-        // CalculateGetFlags then admits any non-ladder char save without the
-        // filetime/ladder dance, which is what the open realm's chars carry.
-        // (A ladder realm would need every char save to carry the 0x40 status
-        // bit — realmd's ladder chars do, but the test fleet's don't.)
+        // [P3.9] the LADDER BIT IS REALMD'S, NOT THE ENGINE'S. realmd files
+        // the game as ladder from the create request (body[0]) and its join
+        // filter keeps the two populations apart — that part works. But the
+        // engine DERIVES eGameType from bit 21, and CalculateGetFlags then
+        // cannot win either way: a ladder char on an eGameType!=SINGLEPLAYER
+        // game falls through to 0x1a, and on SINGLEPLAYER the filetime branch
+        // returns 0x19. So the engine game stays SINGLEPLAYER (bit clear) and
+        // only realmd's record carries the ladder flag.
         c.flags = RealmGameFlags(body[2], body[1] != 0, body[3] != 0, false);
         c.done = false;
         c.result = kCreateFailed;

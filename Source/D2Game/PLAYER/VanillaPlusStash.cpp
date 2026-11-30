@@ -226,9 +226,10 @@ static void VPSHARED_ResolveKeyFromGame(::SGAMEDATA * pGame) {
         }
         if (!s_VpStash.szCharType[0]) {
             uint16_t wStatus = pClient->nCharacterStatus;
-            if (wStatus & 0x40) snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "ladder");
-            else if (wStatus & 0x04) snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "hardcore");
-            else snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "std");
+            bool bLadder = (wStatus & 0x40) != 0;
+            bool bHardcore = (wStatus & 0x04) != 0;
+            if (bHardcore) snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), bLadder ? "hclad" : "hc");
+            else snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), bLadder ? "stdlad" : "std");
         }
         return;  // first real character in the game is the one playing
     }
@@ -502,10 +503,13 @@ static void VPSHARED_CharTypeOf(D2UnitStrc * pUnit, char * szOut, size_t nSize) 
     D2ClientStrc * pClient = pUnit ? D2Game::UNIT::SUnit::SUNIT_GetClient(
         pUnit, ".\\PLAYER\\VanillaPlusStash.cpp", 0x1) : nullptr;
     if (!pClient) return;
+    // [P3.9] FOUR paths, expansion only: ladder and hardcore are independent
+    // axes, so std / std-ladder / hc / hc-ladder each get their own stash.
     uint16_t wStatus = pClient->nCharacterStatus;
-    if (wStatus & 0x40) snprintf(szOut, nSize, "ladder");
-    else if (wStatus & 0x04) snprintf(szOut, nSize, "hardcore");
-    else snprintf(szOut, nSize, "std");
+    bool bLadder = (wStatus & 0x40) != 0;
+    bool bHardcore = (wStatus & 0x04) != 0;
+    if (bHardcore) snprintf(szOut, nSize, bLadder ? "hclad" : "hc");
+    else snprintf(szOut, nSize, bLadder ? "stdlad" : "std");
 }
 // Lazy read of the shared file. One attempt per game: a degraded read keeps
 // its verdict for the session (the on-disk file is never touched by a
