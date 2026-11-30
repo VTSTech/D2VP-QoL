@@ -431,6 +431,34 @@ WITHOUT sending the roster's GAMEINFO_LEAVEs — charlocks were then held
 forever and every later create failed with "error creating game". Fixed: an
 unresolvable tracked game flushes its roster as LEAVEs.
 
+## 4.8 P3.9 closed — per-type stash + the stability fixes (2026-11-29)
+
+The shared stash is now **per character type**: `_d2vp_shared_<account>_<type>.sss`
+(type = ladder / hardcore / std, from the character-status bits). Four bugs
+stacked behind it, each found only by running the real client:
+
+1. **The key was resolved from a unit pointer**, but the save flush runs
+   before any unit is linked — the first write of a session went to the
+   untyped file and every type read the same stash. Now resolved from the
+   GAME's client list (name → realm join table → account, status bits → type).
+2. **mkdir**: `SafeCreateDirectoryTree` only splits on `\\` (a `/`-normalised
+   path creates nothing) and stops before the final component — every write
+   failed ENOENT and the stash never persisted past the session.
+3. **Allocator**: stash blocks came from the game's Fog pool, whose address
+   space is recycled when a second game is created; a free against a stale
+   pool pointer aborted the process. Now the null pool (tracked heap).
+4. **Crash-dump thread**: `d2_tid_of` trusted any `'THR '`-tagged pointer; a
+   freed-and-reused D2Thread* passed, and tgkill(SIGSTOP) on the garbage tid
+   raised SIGSEGV INSIDE the dump thread — a recoverable error became a hard
+   exit ("server down for unknown reasons"). Tids are now verified.
+
+Plus: failed bind/listen is fatal (was logged and ignored), and an empty-game
+reap flushes its roster as GAMEINFO_LEAVEs (charlocks were held forever).
+
+**How to debug this class of thing:** the real client + the marks. Every fix
+above was found by adding a mark, running the client, and reading the value —
+not by reading the decompiled source. Budget for that loop.
+
 ## 5. Gotchas that cost time (do not repeat)
 
 - **Elaborated-type in a namespace**: `struct sockaddr` inside `namespace _Wrappers`

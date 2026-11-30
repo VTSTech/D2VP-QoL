@@ -646,7 +646,13 @@ static DWORD d2_tid_of(HANDLE hThread) {
     // inside SuspendThread the first time the hangwatch dump ran against the
     // qserver threads.
     if (hThread && *(int*)hThread == 0x54485220 /* 'THR ' */) {
-        return ((D2Thread*)hThread)->dwTidOut;
+        // A D2Thread* whose thread has EXITED is freed and its memory reused —
+        // the tag then belongs to unrelated data and the tid read out of it is
+        // garbage, which crashed the crash-dump thread in tgkill(SIGSTOP).
+        // Verify the tid is a live thread before trusting it.
+        DWORD dwTid = ((D2Thread*)hThread)->dwTidOut;
+        if (dwTid > 0 && dwTid < 0x1000000 && kill((pid_t)dwTid, 0) == 0) return dwTid;
+        return 0;
     }
     uintptr_t n = (uintptr_t)hThread;
     if (n > 0 && n < 0x1000000 && kill((pid_t)n, 0) == 0) return (DWORD)n;
@@ -670,6 +676,9 @@ HANDLE OpenThread(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwThreadId) 
 DWORD SuspendThread(HANDLE hThread) {
     DWORD tid = d2_tid_of(hThread);
     if (!tid) return (DWORD)-1;
+    // tgkill on a dead tid raises SIGSEGV in the caller (the crash-dump
+    // thread), which is how a dump killed the server outright.
+    if (kill((pid_t)tid, 0) != 0) return (DWORD)-1;
     if (tgkill(getpid(), (pid_t)tid, SIGSTOP) != 0) return (DWORD)-1;
     return 0;  // previous suspend count
 }

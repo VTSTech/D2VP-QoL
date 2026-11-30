@@ -81,6 +81,13 @@
 #include "Source/D2Client/D2ClientStrc.h"
 #include "Source/D2Client/GAME/Game/SGAMEDATA.h"
 #include "Source/D2Client/GAME/SCmd.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h"
+#include "Source/Fog/Source/SFile.h"
+#include <sys/stat.h>   // mkdir
+
+// [P3.9] the realm server's char->account join table (defined in
+// platform/linux/d2_linux_realm.cpp) — the stash needs it to key its file.
+extern "C" const char* D2LINUX_JoinAccountLookup(const char* szChar); // SafeCreateDirectoryTree
 #include "Source/D2Client/UI/VanillaPlusCore.h" // ALTTOGGLE_BuildIniPath (shared ini path helper)
 #include "Source/D2Common/D2InventoryStrc.h"
 #include "Source/D2Common/D2StatListExStrc.h"
@@ -109,12 +116,18 @@
 
 // Pool allocators - same #ifndef fallback shape as PlayerTrade.cpp (the
 // macros live with their consumers, not in a common header).
+// [P3.9] the shared stash's blocks are allocated with the null pool, which
+// routes them through the process-wide TRACKED heap (the same allocator the
+// engine's overflow blocks use). The pool blocks live in the GAME's Fog pool,
+// whose address space is recycled when a second game is created — a free that
+// then lands on a stale pool pointer aborts the process. The tracked heap is
+// never recycled, so a stash block always frees correctly.
 #ifndef D2_ALLOC_POOL_AT
-#define D2_ALLOC_POOL_AT(pPool, size, szFile, nLine) Fog::Memory::AllocServerMemory((pPool), (size), (szFile), (nLine), 0)
+#define D2_ALLOC_POOL_AT(pPool, size, szFile, nLine) Fog::Memory::AllocServerMemory((nullptr), (size), (szFile), (nLine), 0)
 #endif
 
 #ifndef D2_FREE_POOL_AT
-#define D2_FREE_POOL_AT(pPool, p, szFile, nLine) Fog::Memory::FreeServerMemory((pPool), (p), (szFile), (nLine), 0)
+#define D2_FREE_POOL_AT(pPool, p, szFile, nLine) Fog::Memory::FreeServerMemory((nullptr), (p), (szFile), (nLine), 0)
 #endif
 
 // ---------------------------------------------------------------------------
@@ -151,6 +164,7 @@ constexpr int VPSTASH_PAGES = 10;
 struct VPStashState {
     ::SGAMEDATA * pOwnerGame;   // owning game (ownership pin / lazy reset)
     char szAccount[64];         // [P3.9] whose shared stash is loaded ("" = none)
+    char szCharType[8];         // [P3.9] "ladder"/"hardcore"/"std" — one stash per type
     int gbSharedActive;         // 1 while page 4 holds a shared page's set
     int gnActiveSharedPage;     // 0..VPSTASH_PAGES-1 - which shared page is materialized (while gbSharedActive)
     int gbSharedLoaded;         // 1 once the .sss was read this game (success or degrade)
@@ -198,6 +212,28 @@ static void VPSHARED_EnsureOwner(::SGAMEDATA * pGame) {
     s_VpStash.pOwnerGame = pGame;
 }
 
+// [P3.9] resolve the account + character type from the GAME's client list,
+// not from a unit pointer: the save flush and the first toggle can both run
+// before any unit is linked, and the per-type key must be right before the
+// first write. The realm join table maps char -> account.
+static void VPSHARED_ResolveKeyFromGame(::SGAMEDATA * pGame) {
+    if (!pGame) return;
+    for (D2ClientStrc * pClient = pGame->pClient; pClient; pClient = pClient->pNext) {
+        if (!pClient->szCharName[0]) continue;
+        if (!s_VpStash.szAccount[0]) {
+            const char * szAcct = D2LINUX_JoinAccountLookup(pClient->szCharName);
+            if (szAcct) snprintf(s_VpStash.szAccount, sizeof(s_VpStash.szAccount), "%s", szAcct);
+        }
+        if (!s_VpStash.szCharType[0]) {
+            uint16_t wStatus = pClient->nCharacterStatus;
+            if (wStatus & 0x40) snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "ladder");
+            else if (wStatus & 0x04) snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "hardcore");
+            else snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "std");
+        }
+        return;  // first real character in the game is the one playing
+    }
+}
+
 static BOOL VPSHARED_IsSinglePlayerGame(::SGAMEDATA * pGame) {
     // [P3.9] realm games are hosted by THIS server with BattleNetServerService
     // installed and report a BNet host type (nGameType 0), so the retail
@@ -217,6 +253,29 @@ static void VPSHARED_BuildFilePath(char * szOut, size_t nSize) {
     char szSaveDir[1024];
     szOut[0] = '\0';
     Fog::Source::SFile::GetAndCreateSavePath(szSaveDir, 0x400);
+    // [P3.9] two fixes, both found on the realm server:
+    // 1. The registry save path comes back Windows-shaped (backslashes), but
+    //    the .sss goes through CreateFileA -> libc open, which cannot resolve
+    //    them — the write failed with ENOENT every time and the stash never
+    //    persisted. Normalise to '/', which Windows also accepts.
+    // 2. Nothing on the realm server creates the directory (realm character
+    //    saves go through fpSaveDatabaseCharacter -> redis, never to disk), so
+    //    create it the way SFile does for its own path.
+    for (char * q = szSaveDir; *q; ++q) {
+        if (*q == '\\') *q = '/';
+    }
+    // mkdir -p over the '/'-separated path. SafeCreateDirectoryTree cannot do
+    // it: it only splits on '\\' (so a normalised path creates nothing) and
+    // stops before the final component (no trailing separator). The write was
+    // failing ENOENT for exactly this reason and the stash never persisted.
+    for (char * q = szSaveDir + 1; *q; ++q) {
+        if (*q != '/') continue;
+        char saved = *q;
+        *q = '\0';
+        mkdir(szSaveDir, 0755);   // EEXIST is fine
+        *q = saved;
+    }
+    mkdir(szSaveDir, 0755);
     // [P3.9] per-account on the realm: one file per account, so two accounts
     // hosting on this server never see each other's stash. SP keeps the
     // un-suffixed name (its account is the single local one and the old file
@@ -229,22 +288,13 @@ static void VPSHARED_BuildFilePath(char * szOut, size_t nSize) {
             *d++ = (*q == '\\' || *q == '/' || *q == ':' || *q == ' ') ? '_' : *q;
         }
         *d = '\0';
-        sprintf(szOut, "%s_d2vp_shared_%s.sss", szSaveDir, szSafe);
+        sprintf(szOut, "%s_d2vp_shared_%s_%s.sss", szSaveDir, szSafe,
+                s_VpStash.szCharType[0] ? s_VpStash.szCharType : "std");
         return;
     }
     sprintf(szOut, "%s_d2vp_shared.sss", szSaveDir);
 }
 
-// [P3.9] the account a player belongs to, via the client record. Empty when
-// the client cannot be resolved (SP-without-realm logs in with none).
-static void VPSHARED_AccountOf(D2UnitStrc * pUnit, char * szOut, size_t nSize) {
-    szOut[0] = '\0';
-    D2ClientStrc * pClient = pUnit ? D2Game::UNIT::SUnit::SUNIT_GetClient(
-        pUnit, ".\\PLAYER\\VanillaPlusStash.cpp", 0x1) : nullptr;
-    if (pClient) {
-        D2Game::GAME::Clients::GetAccountName(pClient, szOut);
-    }
-}
 
 // Additive byte-sum, the .d2s checksum convention.
 static uint32_t VPSHADOW_BlockChecksum(const uint8_t * pBytes, uint32_t nSize) {
@@ -423,6 +473,40 @@ static int VPSHARED_TryReadFile(const char * szPath) {
     return nOk;
 }
 
+// [P3.9] the account a player belongs to, via the client record. Empty when
+// the client cannot be resolved (SP-without-realm logs in with none).
+static void VPSHARED_AccountOf(D2UnitStrc * pUnit, char * szOut, size_t nSize) {
+    szOut[0] = '\0';
+    D2ClientStrc * pClient = pUnit ? D2Game::UNIT::SUnit::SUNIT_GetClient(
+        pUnit, ".\\PLAYER\\VanillaPlusStash.cpp", 0x1) : nullptr;
+    if (pClient) {
+        D2Game::GAME::Clients::GetAccountName(pClient, szOut);
+        if (szOut[0]) return;
+    }
+    // [P3.9] the realm path: the client's account field is often still empty
+    // when the stash is first keyed (the save flush runs before the toggle),
+    // so fall back to the realm server's own char->account join table.
+    if (pClient && pClient->szCharName[0]) {
+        const char* szAcct = D2LINUX_JoinAccountLookup(pClient->szCharName);
+        if (szAcct) {
+            snprintf(szOut, nSize, "%s", szAcct);
+        }
+    }
+}
+
+// [P3.9] the character-type tag the stash is keyed by: ladder, hardcore and
+// standard characters each get their OWN shared stash (a ladder char's stash
+// must not be visible to a non-ladder one, and hardcore is a separate world).
+static void VPSHARED_CharTypeOf(D2UnitStrc * pUnit, char * szOut, size_t nSize) {
+    szOut[0] = '\0';
+    D2ClientStrc * pClient = pUnit ? D2Game::UNIT::SUnit::SUNIT_GetClient(
+        pUnit, ".\\PLAYER\\VanillaPlusStash.cpp", 0x1) : nullptr;
+    if (!pClient) return;
+    uint16_t wStatus = pClient->nCharacterStatus;
+    if (wStatus & 0x40) snprintf(szOut, nSize, "ladder");
+    else if (wStatus & 0x04) snprintf(szOut, nSize, "hardcore");
+    else snprintf(szOut, nSize, "std");
+}
 // Lazy read of the shared file. One attempt per game: a degraded read keeps
 // its verdict for the session (the on-disk file is never touched by a
 // misread, so nothing is destroyed and the owner can inspect it).
@@ -431,6 +515,17 @@ static void VPSHARED_EnsureLoaded() {
         return;
     }
     s_VpStash.gbSharedLoaded = 1;
+    // [P3.9] the per-account file name needs the account BEFORE the path is
+    // built. The toggle path sets it from the unit's client, but a save-flush
+    // (which also loads) runs before any toggle — without this the stash read
+    // and wrote the un-suffixed file and the per-account one was never seen.
+    if (!s_VpStash.szAccount[0]) {
+        VPSHARED_AccountOf(nullptr, s_VpStash.szAccount, sizeof(s_VpStash.szAccount));
+    }
+    if (!s_VpStash.szCharType[0]) {
+        VPSHARED_CharTypeOf(nullptr, s_VpStash.szCharType, sizeof(s_VpStash.szCharType));
+    }
+    VPSHARED_ResolveKeyFromGame(s_VpStash.pOwnerGame);
 
     char szPath[1100];
     VPSHARED_BuildFilePath(szPath, sizeof(szPath));
@@ -488,7 +583,8 @@ static void VPSHARED_WriteFileLocked() {
     HANDLE hFile = CreateFileA(szTmp, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                                FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
-        D2BOOT_MarkFmt("shared stash: write failed (%d) - keeping memory copy", (int)GetLastError()); // [d2boot]
+        D2BOOT_MarkFmt("shared stash: write failed (%d) tmp=\"%s\" - keeping memory copy",
+                       (int)GetLastError(), szTmp); // [d2boot]
         D2_FREE_POOL_AT(s_VpStash.pOwnerGame->pMemoryPool, pOut, ".\\PLAYER\\VanillaPlusStash.cpp", 0x155);
         return;
     }
@@ -805,18 +901,31 @@ void __stdcall VPSHARED_OnClickButton(::SGAMEDATA * pGame, D2UnitStrc * pUnit, i
     // one. The next load reads the new account's file.
     char szAccount[64];
     VPSHARED_AccountOf(pUnit, szAccount, sizeof(szAccount));
+    char szType[8];
+    VPSHARED_CharTypeOf(pUnit, szType, sizeof(szType));
+    // Re-key when EITHER the account or the character type changed: ladder,
+    // non-ladder and hardcore each have their own stash, so a type change must
+    // park the old type's page and load the new type's file.
+    bool bReKey = false;
     if (szAccount[0] && s_VpStash.szAccount[0] &&
-        strcmp(szAccount, s_VpStash.szAccount) != 0) {
+        strcmp(szAccount, s_VpStash.szAccount) != 0) bReKey = true;
+    if (szType[0] && s_VpStash.szCharType[0] &&
+        strcmp(szType, s_VpStash.szCharType) != 0) bReKey = true;
+    if (bReKey) {
         if (s_VpStash.gbSharedActive) {
-            D2BOOT_MarkFmt("shared stash: re-key %s -> %s (parking active page)",
-                           s_VpStash.szAccount, szAccount); // [d2boot]
+            D2BOOT_MarkFmt("shared stash: re-key %s/%s -> %s/%s (parking active page)",
+                           s_VpStash.szAccount, s_VpStash.szCharType, szAccount, szType); // [d2boot]
             VPSHARED_ToggleToPersonal(pGame, pUnit);
         }
-        s_VpStash.gbSharedLoaded = 0;  // force the new account's file read
+        s_VpStash.gbSharedLoaded = 0;  // force the new key's file read
     }
     if (szAccount[0] && !s_VpStash.szAccount[0]) {
         snprintf(s_VpStash.szAccount, sizeof(s_VpStash.szAccount), "%s", szAccount);
         D2BOOT_MarkFmt("shared stash: account %s", szAccount); // [d2boot]
+    }
+    if (szType[0] && !s_VpStash.szCharType[0]) {
+        snprintf(s_VpStash.szCharType, sizeof(s_VpStash.szCharType), "%s", szType);
+        D2BOOT_MarkFmt("shared stash: char type %s", szType); // [d2boot]
     }
 
     // dwParam = the ABSOLUTE desired page: 0 personal, 1..10 shared pages
@@ -844,6 +953,15 @@ void __stdcall VPSHARED_FlushBeforeSave(::SGAMEDATA * pGame, D2UnitStrc * pUnit)
         return; // Cannot happen (toggle refuses non-SP); belt and suspenders.
     }
 
+    // [P3.9] the flush is the FIRST write of a session (the toggle may never
+    // have run), so the per-type key must be resolved here — otherwise the
+    // save lands in the untyped file and every type reads the same stash.
+    if (!s_VpStash.szCharType[0]) {
+        VPSHARED_CharTypeOf(pUnit, s_VpStash.szCharType, sizeof(s_VpStash.szCharType));
+    }
+    if (!s_VpStash.szAccount[0]) {
+        VPSHARED_AccountOf(pUnit, s_VpStash.szAccount, sizeof(s_VpStash.szAccount));
+    }
     D2BOOT_Mark("shared stash: flush before save"); // [d2boot]
     VPSHARED_ToggleToPersonal(pGame, pUnit);
 }

@@ -638,6 +638,13 @@ const char* JoinAccountLookup(const char* szChar) {
     return nullptr;
 }
 
+// [P3.9] exposed for the shared stash: the realm server's own char->account
+// table, so the stash can key its file without a client-side account string.
+extern "C" const char* D2LINUX_JoinAccountLookup(const char* szChar) {
+    return JoinAccountLookup(szChar);
+}
+
+
 struct PendingLink {
     pthread_mutex_t cs = PTHREAD_MUTEX_INITIALIZER;
     uint32_t realmToken = 0;  // the token the client's GAMELOGON will carry
@@ -810,26 +817,6 @@ void RealmSaveDatabaseCharacter(int nAccountId, void* pHeader, int nSize, int nT
         D2BOOT_Mark("realm: save refused (bad args)"); // [d2boot]
         return;
     }
-    // The engine's account name is EMPTY for realm clients (CreateClient is
-    // handed the account before it is filled), so resolve the seat by the
-    // CLIENT CONTAINER the save carries: it is the same handle the join saw
-    // when the character's save was delivered.
-    const char* szChar = nullptr;
-    const char* szSeatAccount = nullptr;
-    for (size_t i = 0; i < g_nSeatByContainer; ++i) {
-        if ((uintptr_t)g_seatByContainer[i].container == (uintptr_t)nToken) {
-            szChar = g_seatByContainer[i].szChar;
-            szSeatAccount = g_seatByContainer[i].szAccount;
-            break;
-        }
-    }
-    if (!szChar) {
-        D2BOOT_MarkFmt("realm: save refused (no seat for container %x acct=\"%s\")",
-                       (unsigned)nToken, szAccount); // [d2boot]
-        return;
-    }
-    szAccount = szSeatAccount;
-    // The .d2s starts after the 2-byte packet header; verify by its magic.
     // Locate the .d2s by its magic (aa 55 aa 55 LE) at offset 0 or 2. If it is
     // nowhere in the head, REFUSE rather than store: a corrupt save here locks
     // the character out of the game entirely (the load falls back to a fresh
@@ -848,6 +835,30 @@ void RealmSaveDatabaseCharacter(int nAccountId, void* pHeader, int nSize, int nT
         D2BOOT_MarkFmt("realm: save REFUSED (no d2s magic in %d bytes)", nSize); // [d2boot]
         return;
     }
+
+    // The character's identity comes from the .d2s ITSELF: the header carries
+    // the character name at offset 0x14 (16 bytes, NUL-padded). The container
+    // handle the engine passes collides across clients — it once wrote one
+    // character's save under another's key — and the account name string is
+    // sometimes empty, so neither is trustworthy here.
+    char szCharFromSave[17];
+    snprintf(szCharFromSave, sizeof(szCharFromSave), "%.16s", pSave + 0x14);
+    const char* szChar = szCharFromSave;
+    if (!szChar[0]) {
+        D2BOOT_Mark("realm: save REFUSED (save has no character name)"); // [d2boot]
+        return;
+    }
+    // The account: trust the engine's string when present, but prefer the seat
+    // the join recorded — a container collision makes the engine string the
+    // one that is wrong.
+    const char* szSeatAccount = nullptr;
+    for (size_t i = 0; i < g_nSeatByContainer; ++i) {
+        if ((uintptr_t)g_seatByContainer[i].container == (uintptr_t)nToken) {
+            szSeatAccount = g_seatByContainer[i].szAccount;
+            break;
+        }
+    }
+    if (szSeatAccount) szAccount = szSeatAccount;
     D2BOOT_MarkFmt("realm: save acct=%p char=%p hdr=%p size=%d",
                    (void*)szAccount, (void*)szChar, pHeader, nSize); // [d2boot]
     char szKey[160];
