@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D2VP Vanilla+ — Setup &amp; Play on d2vp.vts-tech.org</title>
+  <meta name="description" content="Onboarding for the D2VP Vanilla+ Quality-of-Life client. Install the Diablo II 1.14d client mod, point it at the private realm d2vp.vts-tech.org, and enable the QoL features." />
+  <link rel="preconnect" href="https://github.com" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%91%B1%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="D2VP Vanilla+ home">
+        <span class="brand-mark" aria-hidden="true">D2</span>
+        <span class="brand-text">D2VP <small>Vanilla+QoL</small></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#screens">Screens</a>
+        <a href="#install">Install</a>
+        <a href="#realm">Play online</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-cta" href="https://github.com/VTSTech/D2VP-QoL/releases/latest">Download</a>
+      </nav>
+      <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false" data-nav-toggle>
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> Realm is live · d2vp.vts-tech.org</p>
+          <h1>Diablo&nbsp;II, <span class="grad">the way it should have shipped.</span></h1>
+          <p class="lede">
+            D2VP Vanilla+ adds a crash-fix and Quality-of-Life layer on top of
+            <em>Diablo II: Lord of Destruction 1.14d</em> — widescreen that is truly
+            rendered wide, 60&nbsp;FPS, auto gold, item-level tooltips, shared stash and more.
+            No balance changes, no save-format changes, 100% compatible with retail 1.14d saves.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/VTSTech/D2VP-QoL/releases/latest">
+              Download latest <span class="ver">R241</span>
+            </a>
+            <a class="btn btn-ghost" href="#install">Setup guide</a>
+          </div>
+          <ul class="hero-badges" aria-label="Highlights">
+            <li>18 opt-in features</li>
+            <li>Retail-save compatible</li>
+            <li>Open source · MIT</li>
+          </ul>
+          <div class="hero-repos">
+            <a href="https://github.com/VTSTech/D2VP-QoL">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.07-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.99 7.99 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+              Client repo
+            </a>
+            <a href="https://github.com/VTSTech/d2-opensource-server">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.07-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.99 7.99 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+              Server repo
+            </a>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <img
+            src="https://github.com/user-attachments/assets/bd850c32-2a98-477f-bda9-a22e41d18bbd"
+            alt="" loading="eager" />
+          <div class="hero-art-glow"></div>
+        </div>
+      </div>
+      <div class="wrap">
+        <ol class="quickstart" aria-label="Three steps to play">
+          <li><span class="qs-num">1</span><div><strong>Install the client</strong><br />Extract <code>d2vp.exe</code> into your Diablo&nbsp;II 1.14d folder.</div></li>
+          <li><span class="qs-num">2</span><div><strong>Point at the realm</strong><br />Run the gateway script for <code>d2vp.vts-tech.org</code>.</div></li>
+          <li><span class="qs-num">3</span><div><strong>Toggle your QoL</strong><br />Esc → Options → <em>Vanilla+ Options</em>, then join the realm.</div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Quality of Life</p>
+          <h2>Everything is opt-in, nothing is forced</h2>
+          <p class="section-sub">
+            Every feature ships OFF by default (except FPS interpolation) and is toggled live from
+            the in-game <strong>Vanilla+ Options</strong> page or the <code>d2vp.ini</code> file.
+            Settings hot-reload about every two seconds.
+          </p>
+        </div>
+        <div class="feature-grid" data-feature-grid>
+          <!-- cards injected by script.js from the shared feature table -->
+        </div>
+        <p class="feature-foot">
+          Full technical detail in <a href="https://github.com/VTSTech/D2VP-QoL/blob/main/FEATURES.md">FEATURES.md</a>
+          · <a href="https://github.com/VTSTech/D2VP-QoL/blob/main/CHANGELOG.md">CHANGELOG.md</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- SCREENSHOTS -->
+    <section class="section section-alt" id="screens">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">In game</p>
+          <h2>See it running</h2>
+          <p class="section-sub">Real widescreen rendering, the Options page, and the QoL touches in action.</p>
+        </div>
+        <div class="screen-grid">
+          <figure class="shot shot-wide">
+            <img src="https://github.com/user-attachments/assets/027d7a75-5ff6-47b7-ad6b-02e02ad1b2a3" alt="D2VP Vanilla+ gameplay screenshot" loading="lazy" />
+          </figure>
+          <figure class="shot">
+            <img src="https://github.com/user-attachments/assets/c1302bd8-0544-4810-9b23-b53554312a32" alt="D2VP Vanilla+ in-game screenshot" loading="lazy" />
+          </figure>
+          <figure class="shot">
+            <img src="https://github.com/user-attachments/assets/999da238-d2f1-4c83-9a01-910daeea65a2" alt="D2VP Vanilla+ widescreen gameplay" loading="lazy" />
+          </figure>
+          <figure class="shot">
+            <img src="https://github.com/user-attachments/assets/3f776f89-2545-41bf-8927-5b7513241d81" alt="D2VP Vanilla+ gameplay screenshot" loading="lazy" />
+          </figure>
+          <figure class="shot">
+            <img src="https://github.com/user-attachments/assets/416c240a-8f74-48d0-8749-285b3af1a315" alt="D2VP Vanilla+ gameplay screenshot" loading="lazy" />
+          </figure>
+          <figure class="shot">
+            <img src="https://github.com/user-attachments/assets/ef801a70-22e2-4928-b748-54071d9b09d6" alt="D2VP Vanilla+ gameplay screenshot" loading="lazy" />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTALL -->
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Get set up</p>
+          <h2>Install the client</h2>
+          <p class="section-sub">You need your own Diablo&nbsp;II: Lord of Destruction 1.14d installation. D2VP ships no game data.</p>
+        </div>
+        <div class="install-grid">
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <h3>Download the release</h3>
+                <p>Grab the latest build from the
+                  <a href="https://github.com/VTSTech/D2VP-QoL/releases/latest">releases page</a>.
+                  The download is <code>d2vp.exe</code> (plus the gateway scripts in <code>tools/</code>).</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <h3>Extract into your Diablo II folder</h3>
+                <p>Drop <code>d2vp.exe</code> next to <code>Game.exe</code> in your 1.14d install.
+                  To upgrade, just extract over the previous copy — saves and <code>d2vp.ini</code> carry over.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <h3>Launch the Vanilla+ client</h3>
+                <p>Run <code>d2vp.exe -w</code> for windowed mode. Add <code>-nointro</code> to skip the intro videos.</p>
+              </div>
+            </li>
+          </ol>
+          <aside class="install-aside">
+            <div class="code-card">
+              <div class="code-card-head"><span class="dot"></span> quick launch</div>
+<pre><code>d2vp.exe -w
+d2vp.exe -w -nointro</code></pre>
+            </div>
+            <div class="note">
+              <strong>Renderer:</strong> D3D/Glide via the separate
+              <a href="https://github.com/VTSTech/Glide3xVK">Glide3xVK</a> project.
+            </div>
+            <div class="note">
+              <strong>No CD key in the box.</strong> You supply your own install and keys.
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAY ONLINE / REALM -->
+    <section class="section section-alt" id="realm">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Multiplayer</p>
+          <h2>Join the private realm</h2>
+          <p class="section-sub">
+            The realm is hosted at <code>d2vp.vts-tech.org</code>, running the open-source
+            <strong>d2linux</strong> game server with D2VP-QoL compiled in. Point the client
+            at it with the included PowerShell script.
+          </p>
+        </div>
+
+        <div class="realm-card">
+          <div class="realm-info">
+            <p class="realm-label">Server address</p>
+            <p class="realm-host">d2vp.vts-tech.org</p>
+            <ul class="realm-meta">
+              <li><span>Server</span> d2linux · native Linux, no Wine</li>
+              <li><span>Login</span> realmd (Battle.net login)</li>
+              <li><span>Host</span> Raspberry Pi (arm64, game server under emulation)</li>
+            </ul>
+            <p class="realm-repo">
+              <a href="https://github.com/VTSTech/d2-opensource-server">d2-opensource-server on GitHub ↗</a>
+            </p>
+          </div>
+          <div class="realm-action">
+            <p class="realm-label">Point your client at it</p>
+            <p class="realm-hint">Run this in PowerShell from the folder the release extracted to:</p>
+<pre class="cmd"><code>.\D2VP-SetPrivateGateway.ps1 -Server d2vp.vts-tech.org</code></pre>
+            <button class="btn btn-primary btn-copy" data-copy=".\D2VP-SetPrivateGateway.ps1 -Server d2vp.vts-tech.org">Copy command</button>
+            <p class="realm-hint small">Then restart D2VP — the realm button shows <em>D2VP Private Server</em>.</p>
+          </div>
+        </div>
+
+        <div class="realm-details">
+          <details>
+            <summary>What runs the realm</summary>
+            <p>The server is
+              <a href="https://github.com/VTSTech/d2-opensource-server">d2-opensource-server</a>:
+              the <strong>d2linux</strong> game server (native Linux C++, no Wine) with D2VP-QoL
+              compiled in, plus <strong>realmd</strong> for Battle.net login and character storage.
+              On the Pi it runs via <code>pi/up.sh</code>, with the i386 game server under
+              qemu-user emulation. Open source and self-hostable.</p>
+          </details>
+          <details>
+            <summary>What the script changes</summary>
+            <p>It writes two registry values and backs up the originals first: the
+              <em>Override Battle.net gateways</em> list and the <em>BNETIP</em> hard override.
+              Your retail gateway list is left untouched.</p>
+          </details>
+          <details>
+            <summary>Go back to real Battle.net</summary>
+            <p>Run <code>.\D2VP-RestoreGateway.ps1</code> (or the set script with <code>-Undo</code>)
+              to remove the overrides. Retail defaults rebuild automatically.</p>
+          </details>
+          <details>
+            <summary>Playing with shared stash on the realm</summary>
+            <p>Shared stash needs <code>shared_stash=1</code> in <code>d2vp.ini</code> on both
+              your client and the server. On this realm each account gets its own private pool
+              (ladder and non-ladder kept separate) — shared across your characters, never with
+              other players.</p>
+          </details>
+          <details>
+            <summary>Advanced / alternate gateway options</summary>
+            <p><code>-Name "My Server"</code> sets the display name, <code>-Zone 1</code> the GMT
+              offset, <code>-NoBnetIP</code> writes the gateway list only, and <code>-Show</code>
+              prints the current state.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONFIG TABLE -->
+    <section class="section" id="config">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Power user</p>
+          <h2><code>d2vp.ini</code> reference</h2>
+          <p class="section-sub">Prefer editing the file directly? Every feature maps to a key under <code>[features]</code>.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="config-table">
+            <thead>
+              <tr><th>Feature</th><th>Key</th><th>What it does</th></tr>
+            </thead>
+            <tbody data-config-body><!-- injected --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section-alt" id="faq">
+      <div class="wrap narrow">
+        <div class="section-head">
+          <p class="eyebrow">Good to know</p>
+          <h2>FAQ</h2>
+        </div>
+        <div class="faq">
+          <details><summary>Does this change game balance or my saves?</summary>
+            <p>No. There are no balance changes and the save format is untouched — your existing
+              1.14d retail <code>.d2s</code> files work as-is, and D2VP never rewrites them.</p></details>
+          <details><summary>Are features on by default?</summary>
+            <p>Almost all are OFF by default so the game feels retail until you opt in. The one
+              exception is FPS interpolation (<code>unlock_fps_interp</code>), which is on by default.</p></details>
+          <details><summary>How do I change settings in-game?</summary>
+            <p>Press <kbd>Esc</kbd> → <strong>Options</strong> → <strong>Vanilla+ Options</strong>.
+              Changes hot-reload roughly every two seconds — no restart needed.</p></details>
+          <details><summary>Why won't the realm appear / connect?</summary>
+            <p>Make sure you ran the gateway script for <code>d2vp.vts-tech.org</code> and restarted
+              the client, and that the server is reachable on the client's Battle.net port (6112 by
+              default). Use <code>.\D2VP-SetPrivateGateway.ps1 -Show</code> to confirm the current
+              gateway state.</p></details>
+          <details><summary>Can I play single-player?</summary>
+            <p>Yes — D2VP is fully single-player capable. The gateway script only matters when you
+              want to join the private realm; run <code>D2VP-RestoreGateway.ps1</code> to return to
+              retail Battle.net or play offline.</p></details>
+          <details><summary>Where do I get help or report a bug?</summary>
+            <p>Join the <a href="https://discord.gg/xQXpH5Nj5">Discord</a> or open an issue on the
+              <a href="https://github.com/VTSTech/D2VP-QoL/issues">GitHub repo</a>.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section cta-section">
+      <div class="wrap cta-inner">
+        <h2>Ready when you are.</h2>
+        <p>Download the client, point it at the realm, and toggle your QoL.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/VTSTech/D2VP-QoL/releases/latest">Download R241</a>
+          <a class="btn btn-ghost btn-ghost-light" href="https://discord.gg/xQXpH5Nj5">Join Discord</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true">D2</span>
+        <div>
+          <strong>D2VP Vanilla+QoL</strong>
+          <p>A fork of <a href="https://github.com/jaenster/redivivus">Redivivus</a> with Vanilla+ enhancements by VTSTech.</p>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://github.com/VTSTech/D2VP-QoL">Client source</a>
+        <a href="https://github.com/VTSTech/d2-opensource-server">Server source</a>
+        <a href="https://github.com/VTSTech/D2VP-QoL/releases">Releases</a>
+        <a href="https://github.com/VTSTech/D2VP-QoL/blob/main/LICENSE">MIT License</a>
+        <a href="https://discord.gg/xQXpH5Nj5">Discord</a>
+      </nav>
+    </div>
+    <div class="wrap footer-base">
+      <span>Realm: d2vp.vts-tech.org</span>
+      <span>Diablo II is a trademark of Blizzard Entertainment. D2VP is an unofficial fan project.</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
