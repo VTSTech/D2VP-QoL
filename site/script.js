@@ -39,7 +39,9 @@
     { icon: "🎨", name: "Palette 37 Tints", key: "palette_37",
       desc: "Full tint table: the eight tint rows retail never rendered now appear on champions and uniques." },
     { icon: "🎲", name: "Gamble Refresh", key: "gamble_refresh",
-      desc: "The gamble panel's blank 3rd slot becomes a Refresh button that re-rolls the vendor's whole inventory — Gheed, Elzix, Alkor, Jamella and Larzuk." }
+      desc: "The gamble panel's blank 3rd slot becomes a Refresh button that re-rolls the vendor's whole inventory — Gheed, Elzix, Alkor, Jamella and Larzuk." },
+    { icon: "🌈", name: "Shader Overlay", key: "Shift+V · -3dfx",
+      desc: "Run with -3dfx for the bundled Glide3xVK renderer, then press Shift+V to browse and switch libretro shaders live. Libretro shader install scripts are included." }
   ];
 
   function el(tag, cls, html) {
