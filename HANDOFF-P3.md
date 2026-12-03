@@ -459,6 +459,26 @@ reap flushes its roster as GAMEINFO_LEAVEs (charlocks were held forever).
 above was found by adding a mark, running the client, and reading the value —
 not by reading the decompiled source. Budget for that loop.
 
+## 4.9 Field-verified end state (2026-11-30)
+
+All four stash paths are separate and persist across games — std / stdlad /
+hc / hclad (ladder and hardcore are independent axes, expansion only) —
+confirmed with the real D2VP client. Empty games ARE reaped: the reap had
+counted nClientsCount, which includes the null client the engine files for a
+realm game, so an empty game read as 1 player and was never collected; it now
+counts clients with a character name.
+
+Ladder/non-ladder game visibility is separated (realmd's record carries the
+ladder flag from the create request; the ENGINE game stays SINGLEPLAYER with
+bit 21 clear — setting it makes CalculateGetFlags refuse the creator's own
+join via eGameType). Ladder games are created and entered. Non-ladder
+rejoining an existing game no longer hangs at 0%.
+
+REMAINING: d2linux still dies occasionally with NO trace (supervision
+restarts it, but the cause is unknown — grab `journalctl -u d2linux -n 60`
+right after a death). The service is installed but was started manually last;
+`sudo systemctl start d2linux` if it is not active.
+
 ## 5. Gotchas that cost time (do not repeat)
 
 - **Elaborated-type in a namespace**: `struct sockaddr` inside `namespace _Wrappers`
