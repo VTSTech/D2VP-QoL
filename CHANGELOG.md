@@ -2,9 +2,9 @@
 
 **For humans — one short entry per shipped release; keep it that way.** The
 engineering-level detail (root causes, gate counts, merge resolutions, verification
-digests) lives in [`handoff.md`](handoff.md) (current round journal) and
-[`HISTORY.md`](HISTORY.md) (verbatim archive) — the full pre-restructure entries are
-archived in [HISTORY.md](HISTORY.md) **H41**. Working rounds between releases carry
+digests) lives in [`handoff.md`](docs/handoff.md) (current round journal) and
+[`HISTORY.md`](docs/HISTORY.md) (verbatim archive) — the full pre-restructure entries are
+archived in [HISTORY.md](docs/HISTORY.md) **H41**. Working rounds between releases carry
 build self-IDs `Vanilla+0.0.x-Ryy`; the first `d2boot.log` line pins any shipped exe to
 its source round. Per-tag notes: the
 [releases page](https://github.com/VTSTech/D2VP-QoL/releases).
@@ -318,7 +318,7 @@ its source round. Per-tag notes: the
 
 ## [0.0.8] — 2026-11-06 ([`R128`](https://github.com/VTSTech/D2VP-QoL/releases/tag/R128))
 
-- **R161 — Audit closure** (every remaining safe fix; the ledger at [AUDIT-FIXES.md](AUDIT-FIXES.md)
+- **R161 — Audit closure** (every remaining safe fix; the ledger at [AUDIT-FIXES.md](docs/AUDIT-FIXES.md)
   resolves all 22 audit findings): crash/boot diagnostics no longer overrun their buffers on long
   report lines and near-260-char install paths (ROB-05/SEC-03); the fork's tripwires run at boot
   instead of dying mid-game (ROB-08); a failed settings write (read-only dir) now plays a distinct
@@ -333,7 +333,7 @@ its source round. Per-tag notes: the
   saves are refused until a read succeeds, so the real stash file can never be overwritten with empty
   state (ROB-01). A page whose items fail to decode (partial materialization) keeps its stored copy
   authoritative — toggling away no longer re-serializes the subset over it (ROB-02). No file-format
-  or healthy-path behavior change. Detail: [ROUND-SUMMARY.md](ROUND-SUMMARY.md).
+  or healthy-path behavior change. Detail: [ROUND-SUMMARY.md](docs/ROUND-SUMMARY.md).
 
 - **R158 — Extended Stats: the character screen's second view** (`[features] extended_stats`, the
   sixteenth Options row — owner ask 2026-11-16): an outlined **Extended** tab flips the character

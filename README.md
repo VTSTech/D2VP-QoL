@@ -76,7 +76,7 @@ Press **Esc → Options → "Vanilla+ Options"** to toggle features in-game. All
 - **Closed-realm account creation fixed.** "Create Account" on a PvPGN realm answered *"Account name contains illegal characters"* — the name never made it into the packet
 - **Crash fixes continue** from the R188–R203 line: the Battle.net connection death (recv 10053), the SHA-1 login crash, the Ctrl+Click deposit crash (#37) and the frozen-monster loot loss (#39)
 
-Details: [CHANGELOG.md](CHANGELOG.md) · [FEATURES.md](FEATURES.md)
+Details: [CHANGELOG.md](CHANGELOG.md) · [FEATURES.md](docs/FEATURES.md)
 
 ## Quick Start
 
@@ -99,7 +99,7 @@ See [docs/building.md](docs/building.md) for detailed build instructions.
 - [RELEASE-NOTES-R188-R203.md](RELEASE-NOTES-R188-R203.md) - Battle.net multiplayer release notes
 - [RELEASE-NOTES-R168-R188.md](RELEASE-NOTES-R168-R188.md) - Previous release notes (issue #39 era)
 - [CHANGELOG.md](CHANGELOG.md) - Full release history
-- [FEATURES.md](FEATURES.md) - Feature details
+- [FEATURES.md](docs/FEATURES.md) - Feature details
 - [CONTRIBUTING.md](CONTRIBUTING.md) - Development guide
 - [LICENSE](LICENSE) - MIT License
 

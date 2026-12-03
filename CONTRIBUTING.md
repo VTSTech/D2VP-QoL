@@ -17,7 +17,7 @@ This fork serves 2 goals, and almost any contribution lands under one of them:
 This is the repo for that. The layer sits directly in the recovered source: crash fixes,
 the six-stop resolution ladder (1344x700 / 1366x768 / 1920x1080 included), the Vanilla+
 Options page, and the opt-in feature set — shared stash, alt-toggle labels,
-shift-item-compare, auto gold pickup and the rest ([FEATURES.md](FEATURES.md) is the full
+shift-item-compare, auto gold pickup and the rest ([FEATURES.md](docs/FEATURES.md) is the full
 slate). The client ships as **`d2vp.exe`**; the Vulkan `glide3x.dll` lives in its own
 repo, [Glide3xVK](https://github.com/VTSTech/Glide3xVK).
 
@@ -76,13 +76,13 @@ first line of `d2boot.log` as well, so the build is pinned.
 
 ### Proposing a feature
 
-Check [FEATURES.md](FEATURES.md) first — the slate scopes what is plausible and what is
+Check [FEATURES.md](docs/FEATURES.md) first — the slate scopes what is plausible and what is
 already ruled out. Then open an issue describing the behavior you want, not the
 implementation. What lands with a feature:
 
 - an opt-in `[features]` key and an Options-page row (rule 1),
 - gate rows pinning its anchor/marker surface (rule 4),
-- [SMOKE-CHECKLIST.md](SMOKE-CHECKLIST.md) checks if it changes something a player sees,
+- [SMOKE-CHECKLIST.md](docs/SMOKE-CHECKLIST.md) checks if it changes something a player sees,
 - one short entry in [CHANGELOG.md](CHANGELOG.md).
 
 ### Building and testing
@@ -112,9 +112,9 @@ the suite CI enforces, and green is the bar.
 ### The docs lanes
 
 Human-facing docs stay short: [README.md](README.md), [CHANGELOG.md](CHANGELOG.md),
-[SMOKE-CHECKLIST.md](SMOKE-CHECKLIST.md). The engineering detail lives in the agent lane:
-[FEATURES.md](FEATURES.md) (the slate), [handoff.md](handoff.md) (the live work log),
-[HISTORY.md](HISTORY.md) (the verbatim archive) and [plans/](plans/). A behavior change
+[SMOKE-CHECKLIST.md](docs/SMOKE-CHECKLIST.md). The engineering detail lives in the agent lane:
+[FEATURES.md](docs/FEATURES.md) (the slate), [handoff.md](docs/handoff.md) (the live work log),
+[HISTORY.md](docs/HISTORY.md) (the verbatim archive) and [plans/](plans/). A behavior change
 puts one line in the human lane and the detail in the agent lane.
 
 ## If you want to help port the game to Linux

@@ -14,7 +14,7 @@ redirect regardless.)
 **Current release: `Vanilla+0.0.8-R140`** (tag `R140`, 2026-11-09) — one 7z with the
 client, the [Glide3xVK](https://github.com/VTSTech/Glide3xVK) wrapper pairing and
 launcher/debug scripts. The feature list lives in
-[README.md](README.md); per-release changes in [CHANGELOG.md](CHANGELOG.md); the live
+[README.md](../README.md); per-release changes in [CHANGELOG.md](../CHANGELOG.md); the live
 work log in [handoff.md](handoff.md). All releases: the
 [releases page](https://github.com/VTSTech/D2VP-QoL/releases).
 
@@ -62,7 +62,7 @@ process, never overwrites, silently skipped if the directory is unwritable).
 All features also toggle in-game — **Esc → Options → "Vanilla+ Options"** (the
 rows flip the same ini keys through one bridge; the panel shows a flip
 immediately, server-side gates pick it up on their next 2 s poll). The feature
-table: [README.md](README.md). The candidate slate + the feature contract:
+table: [README.md](../README.md). The candidate slate + the feature contract:
 [FEATURES.md](FEATURES.md).
 
 ## Crash triage protocol
@@ -129,7 +129,7 @@ Works with the [Glide3xVK](https://github.com/VTSTech/Glide3xVK) overlay: drop
 that overlay's `glide3x.dll` in the same folder (`-3dfx` for the wrapper
 route). On Windows: `tools/build-local-win11.ps1` (MSYS2 i686 toolchain,
 configure → build → gates → strip). More per platform:
-[docs/building.md](docs/building.md).
+[docs/building.md](building.md).
 
 ## Build notes
 

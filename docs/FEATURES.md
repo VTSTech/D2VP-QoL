@@ -79,7 +79,7 @@ deleted either way. No features, no keys. thirteen features shipped as of this r
 
 > **Agent lane.** This file is the feature slate for the agent (verbose by design:
 > per-row scoping, implementation notes, round records). Humans: the feature table and
-> status live in [README.md](README.md), per-release changes in [CHANGELOG.md](CHANGELOG.md).
+> status live in [README.md](../README.md), per-release changes in [CHANGELOG.md](../CHANGELOG.md).
 
 *v10, 2026-11-09. **Row 17 added on owner ask — IMPLEMENTED R142 (published, tag R142) + R143 sub-tick interpolation (plan Phase 2, `unlock_fps_interp` default 1; two-sample R143.1, delivery wiring R143.2 after the owner's jitter field reports; the owner field-accepted the R143.2 glide 2026-11-09: "Ok, I think it looks good now") + R144 Options-page rework — the page is two columns of six (box 0x1f1→0x151, fits 640x480 whole again) and `unlock_fps_interp` takes the twelfth row, **FPS Interpolation****; field pass GREEN on §S-61 (telemetry: presents ~60/s, client ticks ~25/s, /fps reads 60), the §S-64 mid-session menu flip (off→25, on→60, no restart) and the §S-65 glide look (owner: "looks good now"); items 62–64 + the R144 item 66 field pass pending**: the
 presentation-FPS unlock (`unlock_fps`, §17, option name **Unlock FPS**) — presents at
@@ -87,7 +87,7 @@ presentation-FPS unlock (`unlock_fps`, §17, option name **Unlock FPS**) — pre
 the cap is a single draw gate in `CLIENT_GameLoopFrame`, not a structural coupling, and
 flagged retail's own `GAMETYPE_SINGLEPLAYER_UNCAPPED` QA path as the wrong tool (it
 speeds the server). Owner scoped v1 same day: bool gate, fixed 60 Hz target, decoupled
-present only, vsync untouched. Plan: [plans/FPS-UNLOCK-PLAN.md](plans/FPS-UNLOCK-PLAN.md).
+present only, vsync untouched. Plan: [plans/FPS-UNLOCK-PLAN.md](../plans/FPS-UNLOCK-PLAN.md).
 Effort S–M as called; interpolation is the deliberate follow-on. Same day, earlier: v8.
 
 *v8, 2026-11-09. **Row 16 added on owner ask — PLANNED, not implemented**: inventory sort
@@ -95,9 +95,9 @@ Effort S–M as called; interpolation is the deliberate follow-on. Same day, ear
 row 0c packet pair (`0x19` pick + `0x18` place) through a paced, abortable queue; zero
 server-side code; the one hard part is legal-move sequencing on a packed grid
 (scratch-cell cycle-breaking). Plan:
-[plans/INVENTORY-SORT-PLAN.md](plans/INVENTORY-SORT-PLAN.md). **Row 0a drafted the same
+[plans/INVENTORY-SORT-PLAN.md](../plans/INVENTORY-SORT-PLAN.md). **Row 0a drafted the same
 day** on owner ask — the Z-key camera zoom plan
-([plans/CAMERA-ZOOM-PLAN.md](plans/CAMERA-ZOOM-PLAN.md)) — the Task C item finally on
+([plans/CAMERA-ZOOM-PLAN.md](../plans/CAMERA-ZOOM-PLAN.md)) — the Task C item finally on
 paper: renderer-side scale (the R117–R122 wide-reach arc is the zoom-out groundwork, the
 R112 stretch ladder the cursor-truth precedent), UI stays 1:1; effort firms M → M–L.
 Earlier same day: v7.*
@@ -114,7 +114,7 @@ builds every push/PR), so per-row "gate pending" tails are gone and the QA contr
 below names the Win11 build + the SMOKE-CHECKLIST field loop. The fix/merge rounds
 between slate work (R128–R135: the Gheed gamble fix, the ninth/tenth upstream syncs,
 the rollback + salvage) carry no slate rows — records in
-[CHANGELOG.md](CHANGELOG.md)/[HISTORY.md](HISTORY.md). **Shipped as of R140: ten
+[CHANGELOG.md](../CHANGELOG.md)/[HISTORY.md](HISTORY.md). **Shipped as of R140: ten
 features.**
 
 *v6, 2026-11-05. Rows 14–15 added on owner ask — **planned, not implemented**: resolution
@@ -182,7 +182,7 @@ Every slate row must satisfy all of these before it ships:
 
 | # | Feature | Area | D2R parity source | Effort | Risk | Gate key |
 |---|---|---|---|---|---|---|
-| 0 | Z-key camera zoom | Controls | D2R launch feature (Z / wheel) | M–L | Med | `camera_zoom` — **Implemented** (R155 D3D + R156 Glide port — option **Camera Zoom**, the fifteenth Options row; **Z** steps 1.0 → 1.25 → 1.5 → 1.0 anchored on the character, the UI stays pixel-1:1, the cursor is inverse-mapped; DDraw/Gdi clamp to 1.0 with a `d2boot.log` note; plan at [plans/CAMERA-ZOOM-PLAN.md](plans/CAMERA-ZOOM-PLAN.md); **FIELD-VERIFIED 2026-11-11** — "z to zoom works as intended in D3D" / "Z to Zoom working as intended in Glide R156" — see §0a) |
+| 0 | Z-key camera zoom | Controls | D2R launch feature (Z / wheel) | M–L | Med | `camera_zoom` — **Implemented** (R155 D3D + R156 Glide port — option **Camera Zoom**, the fifteenth Options row; **Z** steps 1.0 → 1.25 → 1.5 → 1.0 anchored on the character, the UI stays pixel-1:1, the cursor is inverse-mapped; DDraw/Gdi clamp to 1.0 with a `d2boot.log` note; plan at [plans/CAMERA-ZOOM-PLAN.md](../plans/CAMERA-ZOOM-PLAN.md); **FIELD-VERIFIED 2026-11-11** — "z to zoom works as intended in D3D" / "Z to Zoom working as intended in Glide R156" — see §0a) |
 | 1 | Shift equipment-compare | Controls | D2R hover-compare | M | Med | **Implemented** (R125 — hold-Shift second tooltip, D2R side-by-side parity; shop stock included per owner; R126 field catch — shields compared the primary weapon, fixed with the same-kind slot pick — see §0b; `shift_compare`; **FIELD-VERIFIED 2026-11-06** — "Great job, works") |
 | 2 | Ctrl+Click stash transfer | Controls | D2R PC Ctrl+Click move (container-open swap) | S–M | Med | **Implemented** (R140 — `ctrl_click_xfer`; one-click inventory ↔ stash move with the stash open, shared pages included, full target refuses, shop sell untouched — see §0c; R149 pair serialization + R150 round-trip window closed the deterministic deposit-leg crash; R152 #37 root fix — the surviving intermittent crash was the page-switch remove storm freeing client units without unlinking them from the inventory chain, fixed by unlink-before-free in the REMOVED echo; **FIELD-VERIFIED 2026-11-09**; R157 — the Horadric Cube joins: with the cube panel open, inventory/stash items go INTO the cube and cube items OUT to the inventory (same pair, buffer byte 3; field ask SMOKE §R item 61) — "R141 confirmed", owner-closed [#35](https://github.com/VTSTech/D2VP-QoL/issues/35)) |
 | 3 | Persistent globe text (was: hover values) | HUD | D2R globe hover shows current/max | S | Low | **Shipped 0.0.5** — repurposed 2026-10-30 pre-ship: the orb-face readout duplicated retail's own above-orb hover text, so `globe_persistent` just pins that text on (ledger row 40; options page row 4; see §1) |
@@ -199,7 +199,7 @@ Every slate row must satisfy all of these before it ships:
 | 14 | Stackable runes | Inventory | None — owner suggestion 2026-11-05; PD2 stacks runes in its currency tab | M | Med | `stack_runes` |
 | 15 | 1344x700 resolution (retail's dormant mode 3) + 1366x768 fifth stop | Video / renderers | Retail-dormant engine mode — the binaries carry the tables, no UI stop ever shipped; D2MultiRes-era community prior art; 1366x768 is the panel-standard the field box letterboxes onto | S–M | Low–Med | **Implemented** (R109 — Gap A `case 3` + Gap B slider stop 3 + Gap C mini-panel mapping; field: Glide GREEN, D3D switch crash fixed in-round via mode-list probe + host-mode letterbox ladder; field round 2 (R111): D3D borderless-window look fixed — probe-first presentation + host-sized window; field round 3 (R112): hosted stops STRETCH the frame over the host mode + **1366x768 joins as the slider's fifth stop (mode 5)**, gates 432/432 (the suite since retired); **field-proven** — the R109–R122 wide-view arc plus the R124 D3D fullscreen boot-crash fix (field-verified 2026-11-06, "d3d fullscreen works again"); the plan doc left the tree at the 2026-11-08 cleanup — git history keeps it) |
 | 16 | 1920x1080 resolution | Video / renderers | None — owner suggestion 2026-11-05; SGD2FreeRes/D2DX-class arbitrary-res prior art | M | Med | **Implemented** (R115 — video-options slider stop 6 / mode 6, not `[features]`-gated; slot bookkeeping after R112 — see §15) |
-| 17 | Inventory sort button | Inventory | No D2R parity — owner suggestion 2026-11-09; sort-button staple (D3's stash anvil) | M | Med | `inventory_sort` — **PLANNED**: [plans/INVENTORY-SORT-PLAN.md](plans/INVENTORY-SORT-PLAN.md) (retail `0x19`+`0x18` pair replay, zero server changes) |
+| 17 | Inventory sort button | Inventory | No D2R parity — owner suggestion 2026-11-09; sort-button staple (D3's stash anvil) | M | Med | `inventory_sort` — **PLANNED**: [plans/INVENTORY-SORT-PLAN.md](../plans/INVENTORY-SORT-PLAN.md) (retail `0x19`+`0x18` pair replay, zero server changes) |
 | 18 | Presentation FPS unlock (60 Hz present, 25 Hz sim) | Video / frame loop | Presentation-rate parity — D2R presents above the classic 25; the smoothing class is d2dx motion-sync | S–M (v1) | Med | `unlock_fps` — **Implemented** (R142 — option **Unlock FPS**; bool gate, fixed 60 Hz target; the draw moved onto a 60 Hz present pacer in `CLIENT_GameLoopFrame` (skip-never-queue), the pump idle sleep paces to the deadline, EndScene budget 5→1 ms under the gate; sim stays 25 Hz byte-exact with a presents/ticks pair in d2boot.log every 5 s as the proof; retail's UNCAPPED game type rejected — it speeds the server; vsync untouched; interpolation followed R143 — the world scroll + everything world-anchored glides between ticks at the present rate (render-time two-sample interpolation between the last two tick samples, R143.1 revision then the R143.2 delivery fix — snapshot before the draw, sprite-world offset unconditional, perspective cancel sign — after the owner's jitter field reports; R149 #38 re-derivation: the perspective cancel was the only mover on screen (the perspective pipeline anchors every layer on the warp origin and neutralizes the screen-unit delta) — the ORIGIN now glides instead (View.cpp `SetPerspectiveScale` + the precision-unit two-sample pair) and the screen-unit delta is top-down-only; R150 field pass: the local player's warp input rides the SAME precision pair (Wall2 body, Gfx shadow + state overlays) — input − origin ≡ 0, the character screen-fixed while the world glides; R151 residual pass: the origin delta is per-present cached (R150's four consumers could straddle a 1 ms boundary — camera vs body disagreeing by delta/40 within a frame) and the two remaining raw-projection sites join the ride (the hover selection shape `GFX_DrawUnitSelectionShape`, the Whirlwind rotated-angle sprite `SKILL_DrawUnitAtRotatedAngle` — both player-gated); write-nowhere; `unlock_fps_interp` sub-gate default 1, 0 = the R142 step-cadence look; R144: the sub-gate left ini-only for the twelfth Options row **FPS Interpolation**, and the page reflowed to two columns of six — box 0x1f1→0x151); field 2026-11-09: §S-61 green — presents 292/300/299 per ~5 s (~58→60/s) against client ticks 125/126/125 (~25/s), retail /fps reads 60 — the §S-64 menu flip green (off→25, on→60) and the §S-65 glide look owner-accepted ("Ok, I think it looks good now"); §S 62–64 + the R144 item 66 field pass pending) |
 | 19 | Automap clock (Session + System time) | HUD | None — owner suggestion 2026-11-10 ("Let's add an in game clock to the Automap. Session Time and System Time"); speedrun/PD2 overlay staple | S | Low | `automap_clock` — **Implemented** (R147 — option **Automap Clock**; R148 merged it to ONE line on the retail automap text-overlay stack directly under the build tag, right-aligned with the level name/difficulty family — **SESS:** = real time since game entry, `hh:mm:ss`, anchored by one `GetTickCount()` capture in `InitializeUI`'s per-game reset (pause menus and cutscenes count — a desk stopwatch, not a play-time meter), **SYS:** = the PC's local clock via `GetLocalTime`, 12-hour with a trailing AM/PM, re-read every frame; the same 2 s gate charter, a **Automap Clock** row took the thirteenth Options slot and the page went to two columns of SEVEN (box 0x151→0x171, back row 0x124→0x144, still whole at 640x480); R148 also appended the area's effective level to the level-name line (always-on, no row/toggle — `Blood Moor (3)`, plain in town); no server half, no packets, no files) |
 | 20 | Extended Stats page | HUD / character screen | None — owner ask 2026-11-16 ("a 'Extended Stats' page showing stats we cannot see like Magic Find, Gold Find"); D2R's advanced stats page is the look class | S | Low | `extended_stats` — **Implemented** (R158 — the character screen's **Extended** tab flips to a second view with the twelve retail-hidden stats read live off the statlist (`UNITS_CalcCombinedStatValue` since R158.2 — base + every child statlist, no display clamp; re-exposed via `D2VP/d2_hand.h`, R158.3); tab-flip inside the retail panel, opaque page overdraw, covered +stat buttons never arm, Done button untouched, 2 s draw-gap view reset; sixteenth Options row, zero layout move; see §20; three field rounds owner-verified 2026-11-16 (values live, tab above the panel edge over the border art, FRW = item_fastermovevelocity); formal ask SMOKE §W 92–96) |
@@ -661,7 +661,7 @@ boot lockstep) + docs_gate green (compile gate: the owner's Win11 build). Field 
   tab, the `<<`/`>>` pager (single-glyph `‹`/`›` through R144; R145 doubled the
   glyphs for a bigger click target), the `_d2vp_shared.sss` v2 header and the ten-page widening,
   plus the SMOKE confirmations — lives in slate row 9 above and in
-  [plans/SHARED-STASH-PLAN.md](plans/SHARED-STASH-PLAN.md). The design text below is the
+  [plans/SHARED-STASH-PLAN.md](../plans/SHARED-STASH-PLAN.md). The design text below is the
   pre-implementation draft: its hotkey idea was superseded by the in-panel tab, and
   the rule-5 contract note was owner-signed off by shipping (`.d2s` stays
   retail-pure; one server-side move path; deleting the side file deletes its items,
@@ -1153,7 +1153,7 @@ boot lockstep) + docs_gate green (compile gate: the owner's Win11 build). Field 
   (desync-adjacent races, bounded by the abort surface). **Exit**: determinism, the
   3-free-cells scratch-cell case, no residual cursor item after any abort, `0` = vanilla
   byte-for-byte, retail-load `.d2s` clean.
-- **Full plan: [plans/INVENTORY-SORT-PLAN.md](plans/INVENTORY-SORT-PLAN.md)** — pillars,
+- **Full plan: [plans/INVENTORY-SORT-PLAN.md](../plans/INVENTORY-SORT-PLAN.md)** — pillars,
   tree-verify anchors, the sequencer, the failure matrix, the three-round roadmap and the
   four owner calls (trigger; category order; size- vs name-first; stash affordance in v1).
 
@@ -1249,7 +1249,7 @@ boot lockstep) + docs_gate green (compile gate: the owner's Win11 build). Field 
   (`timeBeginPeriod(1)` from the already-imported winmm — verify). **Exit**: tick-rate
   identity proven by counting, `unlock_fps=0` byte-for-byte vanilla, 60 presents/s on a
   60 Hz vsync panel, pause/cutscene/loading untouched.
-- **Full plan: [plans/FPS-UNLOCK-PLAN.md](plans/FPS-UNLOCK-PLAN.md)** — pillars, the
+- **Full plan: [plans/FPS-UNLOCK-PLAN.md](../plans/FPS-UNLOCK-PLAN.md)** — pillars, the
   cap-site map with line anchors, the pacer design, the failure matrix, the three-round
   roadmap and the four owner calls, all resolved same day (bool v1 at a fixed 60;
   decoupled first; vsync untouched; option named **Unlock FPS**, ini key `unlock_fps`).
@@ -1368,7 +1368,7 @@ boot lockstep) + docs_gate green (compile gate: the owner's Win11 build). Field 
   (docs/resolution-widelayout-audit.md) + the mode-3 recon in plans/1344x700-PLAN.md §3
   (both docs left the tree at the 2026-11-08 cleanup — git history keeps them). 
 
-### 20. Extended Stats — `[features] extended_stats` (IMPLEMENTED R158 — owner ask 2026-11-16 "Implement extended stats plan"; plan at [plans/EXTENDED-STATS-PLAN.md](plans/EXTENDED-STATS-PLAN.md); the R158.2/.4/.5/.6 field rounds owner-verified 2026-11-16, formal SMOKE §W 92–96 pending)
+### 20. Extended Stats — `[features] extended_stats` (IMPLEMENTED R158 — owner ask 2026-11-16 "Implement extended stats plan"; plan at [plans/EXTENDED-STATS-PLAN.md](../plans/EXTENDED-STATS-PLAN.md); the R158.2/.4/.5/.6 field rounds owner-verified 2026-11-16, formal SMOKE §W 92–96 pending)
 
 **The ask** (owner, 2026-11-16, on the same-day plan draft): the character screen shows stats retail LoD hides — Magic Find, Gold Find and the rest of the community-standard twelve.
 
@@ -1380,7 +1380,7 @@ boot lockstep) + docs_gate green (compile gate: the owner's Win11 build). Field 
 
 **Files**: `ui.cpp` (two VP blocks: the click head, the draw tail), `VanillaPlusCore.{cpp,h}` (`VPEXTSTATS_Active` gate + view state + `VPEXTSTATS_HandleMouseDown` + `VPEXTSTATS_DrawOverlay` + template block), `VanillaPlusOptions.cpp` (row 16), `D2VP/d2_boot.h` (R158). Field ask: **SMOKE §W 92–96**.
 
-### 21. Palette 37 Tints — `[features] palette_37` (IMPLEMENTED R168 — owner ask 2026-11-18 "lets fix the 30 vs 37 retail bug, and make it a gated fix in the Options Panel"; plan at [plans/R168-30v37-Palette-Plan.md](plans/R168-30v37-Palette-Plan.md); formal ask SMOKE §Z 102–103)
+### 21. Palette 37 Tints — `[features] palette_37` (IMPLEMENTED R168 — owner ask 2026-11-18 "lets fix the 30 vs 37 retail bug, and make it a gated fix in the Options Panel"; plan at [plans/R168-30v37-Palette-Plan.md](../plans/R168-30v37-Palette-Plan.md); formal ask SMOKE §Z 102–103)
 
 **The bug.** Retail's palette-shift system disagrees with itself about how many random tints exist. The roll (`PALSHIFT_GenerateShiftDuration`, `nSeedLow % 0x1e + 9`) produces 30 values spanning **9..38**. The global table (`PalShift_RandTransform[7680]`, 30 rows × 256 B loaded from `Data\Global\Monsters\RandTransforms.dat`) serves indices **8..37** via `(idx - 8) * 0x100`, and `PALSHIFT_GetMonsterTransform`'s guard accepts exactly `idx - 8 <= 0x1d` — anything else halts (`ERROR_UnrecoverableInternalError_Halt` 0x160 + `exit(-1)`). The create-time clamp (`UNIT_CreateMonster`, `>= 0x1e`) discards **30..38**. Net: rows 30..37 are loaded but can never render (8 of 30 roll outcomes ~ 27% collapse into untinted), and roll value 38 points past the table — reachable from any write site that skips the clamp, i.e. a latent halt.
 
