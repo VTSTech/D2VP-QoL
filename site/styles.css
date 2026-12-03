@@ -96,9 +96,18 @@ code, kbd, pre { font-family: var(--mono); }
   display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center;
 }
 .eyebrow {
-  display: inline-flex; align-items: center; gap: 9px;
+  display: inline-flex; align-items: center; gap: 9px; flex-wrap: nowrap;
   text-transform: uppercase; letter-spacing: 2.4px; font-size: 12px; font-weight: 700;
   color: var(--ember); margin: 0 0 18px;
+}
+/* The counts ride along in the eyebrow but keep normal case/spacing and never
+   break — uppercase + 2.4px tracking would push them onto a second line. */
+.eyebrow [data-rs-header-counts] {
+  text-transform: none; letter-spacing: 0; white-space: nowrap;
+  color: var(--muted); font-weight: 600;
+}
+@media (max-width: 640px) {
+  .eyebrow { flex-wrap: wrap; white-space: normal; }
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.18); display: inline-block; }
 .hero h1 {
