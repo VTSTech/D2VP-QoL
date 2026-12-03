@@ -60,7 +60,7 @@
 #include "Source/Fog/Memory.h"
 #include "Source/Fog/Src/ErrorManager.h"
 #include "Source/Fog/Src/LogManager.h"
-#include "Redivivus/d2_boot.h" // [CF39] diagnostic marks -> d2boot.log
+#include "D2VP/d2_boot.h" // [CF39] diagnostic marks -> d2boot.log
 #include "Source/globals/globals.h"
 #include "Source/D2CMP/Draw.h"
 #include "Source/D2CMP/SRC/Codec.h"

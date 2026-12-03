@@ -126,7 +126,7 @@
 #include "Source/D2Game/GAME/Server.data.h"
 #include "Source/D2Game/Monster/AI/AI.h"
 #include "Source/D2Game/PLAYER/PlayerModes.h"
-#include "Redivivus/d2_boot.h" // [d2boot] loading-screen freeze diagnostics
+#include "D2VP/d2_boot.h" // [d2boot] loading-screen freeze diagnostics
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

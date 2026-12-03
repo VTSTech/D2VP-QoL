@@ -31,7 +31,7 @@
 #include "Source/D2Net/Game/Server.data.h"
 #include "Source/D2Net/in_addr.h"
 #include "Source/Fog/QServer.h"
-#include "Redivivus/d2_boot.h" // [d2boot]
+#include "D2VP/d2_boot.h" // [d2boot]
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

@@ -117,7 +117,7 @@
 #include "Source/D2Common/Units.inline.h"
 #include "Source/D2Common/Units/Missile.h"
 #include "Source/D2Game/SKILLS/SkillAss.h"
-#include "Redivivus/d2_boot.h" // [d2boot] quest gossip diagnostics [R54] (issue #13)
+#include "D2VP/d2_boot.h" // [d2boot] quest gossip diagnostics [R54] (issue #13)
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

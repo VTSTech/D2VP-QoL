@@ -21,8 +21,8 @@ echo "== 1. docs_gate (round checks) =="
 python3 tools/docs_gate.py || nFail=$((nFail+1))
 
 echo "== 2. VP marker census (whole repo) =="
-nBegin=$(grep -r "VP-BEGIN" --include="*.cpp" --include="*.h" Source Redivivus 2>/dev/null | wc -l)
-nEnd=$(grep -r "VP-END" --include="*.cpp" --include="*.h" Source Redivivus 2>/dev/null | wc -l)
+nBegin=$(grep -r "VP-BEGIN" --include="*.cpp" --include="*.h" Source D2VP 2>/dev/null | wc -l)
+nEnd=$(grep -r "VP-END" --include="*.cpp" --include="*.h" Source D2VP 2>/dev/null | wc -l)
 echo "VP-BEGIN: $nBegin  VP-END: $nEnd"
 if [ "$nBegin" -ne "$nEnd" ]; then
     echo "FAIL: marker census unbalanced"
@@ -30,7 +30,7 @@ if [ "$nBegin" -ne "$nEnd" ]; then
 fi
 
 echo "== 3. LF normalization =="
-crlfFiles=$(grep -rlP '\r' --include='*.cpp' --include='*.h' --include='*.md' Source Redivivus tools 2>/dev/null)
+crlfFiles=$(grep -rlP '\r' --include='*.cpp' --include='*.h' --include='*.md' Source D2VP tools 2>/dev/null)
 for f in CHANGELOG.md FEATURES.md README.md SMOKE-CHECKLIST.md ROUND-SUMMARY.md handoff.md; do
     [ -f "$f" ] && grep -qP '\r' "$f" && crlfFiles="$crlfFiles $f"
 done

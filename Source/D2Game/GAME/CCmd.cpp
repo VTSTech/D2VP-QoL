@@ -77,7 +77,7 @@
 #include "3rdparty/Storm/Storm.h"
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Game/GAME/Server.data.h"
-#include "Redivivus/d2_boot.h" // [d2boot] loading-screen freeze diagnostics
+#include "D2VP/d2_boot.h" // [d2boot] loading-screen freeze diagnostics
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

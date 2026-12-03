@@ -190,7 +190,7 @@
 #include "Source/D2Common/Units.inline.h"
 #include "Source/D2Game/Monster/AI/AI.h"
 #include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [issue #26 / R95] no-panel-shift automap pan
-#include "Redivivus/d2_boot.h" // VP: [build-tag R139] the automap version line reads D2VP_BUILD_TAG
+#include "D2VP/d2_boot.h" // VP: [build-tag R139] the automap version line reads D2VP_BUILD_TAG
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

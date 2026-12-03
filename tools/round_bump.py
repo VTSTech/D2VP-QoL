@@ -5,7 +5,7 @@ The prose (handoff header, CHANGELOG entry, ROUND-SUMMARY, section text) is
 written by the agent; this script handles the mechanical bump + the live-doc
 census so nothing is forgotten:
 
-  --set N            rewrite D2VP_ROUND in Redivivus/d2_boot.h to N (keeping
+  --set N            rewrite D2VP_ROUND in D2VP/d2_boot.h to N (keeping
                      any trailing // comment); refuses if already N
   --report N         census of the PREVIOUS round's live references (self-IDs,
                      D2VP-R tags, CHANGELOG top bullet, ROUND-SUMMARY title,
@@ -19,7 +19,7 @@ Exit 0 = ok, 1 = refusal or parse failure.
 import argparse, os, re, sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-# repo root = the directory containing Redivivus/ — resolves both the in-repo
+# repo root = the directory containing D2VP/ — resolves both the in-repo
 # layout (tools/..) and a sandbox workspace (scripts/ beside the clone);
 # --repo overrides.
 _REPO_CANDIDATES = [
@@ -27,9 +27,9 @@ _REPO_CANDIDATES = [
     os.path.join(os.path.dirname(_HERE), 'D2VP-QoL'),  # sandbox layout
 ]
 DEFAULT_REPO = next((p for p in _REPO_CANDIDATES
-                     if os.path.isdir(os.path.join(p, 'Redivivus'))),
+                     if os.path.isdir(os.path.join(p, 'D2VP'))),
                     _REPO_CANDIDATES[-1])
-BOOT_REL = 'Redivivus/d2_boot.h'
+BOOT_REL = 'D2VP/d2_boot.h'
 LIVE_DOCS = ['CHANGELOG.md', 'README.md', 'FEATURES.md', 'SMOKE-CHECKLIST.md',
              'ROUND-SUMMARY.md', 'handoff.md',
              '.github/ISSUE_TEMPLATE/smoke-test.md']

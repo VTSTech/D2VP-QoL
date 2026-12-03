@@ -86,7 +86,7 @@ confounded, R179 splits them):
   refcount question with data — the autopsy's "data-plane fails, ws2_32-internal probes
   succeed, SO_TYPE=10042" shape is also the documented count-hit-zero signature, and
   the count must be provably >0 through the whole auth window.
-- `Redivivus/d2_boot.{h,cpp}` — `D2VP_ROUND` → 179; peer-stash globals.
+- `D2VP/d2_boot.{h,cpp}` — `D2VP_ROUND` → 179; peer-stash globals.
 
 **How to read the R179 log (decision tree):**
 
@@ -165,7 +165,7 @@ same probes run against a live control socket in the same process, same instant.
   (soerr/type/hvalid/fion/sel) run against the replay socket before start (`battery
   ctl-live`) and after the verdict (`battery ctl-post`), so the A/B against the dead auth
   socket's autopsy line is one-to-one.
-- `Redivivus/d2_boot.h` — `D2VP_ROUND` → 178.
+- `D2VP/d2_boot.h` — `D2VP_ROUND` → 178.
 
 **How to read the R178 log (decision tree):**
 
@@ -261,7 +261,7 @@ that split the remaining classes cleanly (see below).
   flipping to `0` = an **in-process closesocket ran** (and the traps will show which one);
   all three stable for the whole budget = the handle is intact and the **provider layer**
   is refusing the data plane (WFP-callout class).
-- `Redivivus/d2_boot.h` — `D2VP_ROUND` → 177.
+- `D2VP/d2_boot.h` — `D2VP_ROUND` → 177.
 
 **How to read the R177 log (the decision tree):**
 
@@ -346,7 +346,7 @@ elimination at every layer we can inspect from this side, not a guess.
   retry (condition cleared)` before re-arming. Either the condition clears and login
   proceeds (workaround holds), or the next log writes the definitive "did not heal in
   200 ms" data point and tears down as before — both outcomes close a question.
-- `Redivivus/d2_boot.cpp` — every boot-log line now carries `[tid %lu]` (the R175 session
+- `D2VP/d2_boot.cpp` — every boot-log line now carries `[tid %lu]` (the R175 session
   burned real time on thread attribution; marks come from several threads, the prefix
   should say which). `D2VP_ROUND` → 176.
 
@@ -422,7 +422,7 @@ fine on the same box and with the pcap's healthy-wire evidence.
   stays balanced. Recursion is hard-capped at 1 by the budget: if the fresh connection
   dies the same way, its own failure path finds the budget spent and tears down
   normally.
-- `Redivivus/d2_boot.h` — `D2VP_ROUND` → `174` + round note.
+- `D2VP/d2_boot.h` — `D2VP_ROUND` → `174` + round note.
 
 **Field-verification checklist for the next run:** expect
 `recv aborted (WSA 10053) ... - retrying once` preceded by the
@@ -602,7 +602,7 @@ would have broken the protocol anyway) were removed after R190 landed.
   (static `s_bCheckRevisionBypass = TRUE`): ver=0x00010064, checksum=0x00000000, empty
   exe-info, **return 1** (both callers treat 0 as failure — the strategy doc's "return 0"
   snippet contradicts the callers and was not used). Retail chain kept below the toggle
-  for a future full-Storm install. Added `Redivivus/d2_boot.h` include for the marks.
+  for a future full-Storm install. Added `D2VP/d2_boot.h` include for the marks.
 - `net_sid.cpp` `NET_SID_CLIENT_Send_0x51_AuthCheck` — the `HasPatchFilename` wait had
   **no timeout** (BNFTP failure on a server that serves no version MPQ = auth thread
   stuck forever); bounded at 20 s with a logged proceed (bypass needs no MPQ).
@@ -968,7 +968,7 @@ every frame (harmless to the real Winsock refcount; the count is our instrumenta
 delta). Cleanup marks are now suppressed except a one-time first-negative-crossing
 line (the R179 imbalance tripwire stays armed); create/startup keep their marks.
 
-Sync for R201: `Source/Fog/Src/Safesock.cpp` + `Redivivus/d2_boot.h` only.
+Sync for R201: `Source/Fog/Src/Safesock.cpp` + `D2VP/d2_boot.h` only.
 
 ## R201 field + R202 — closed-realm LOGINREQ fixed: stack-adjacency luck (2026-11-22)
 

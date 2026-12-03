@@ -133,7 +133,7 @@
 #include "Source/D2Game/Monster/AI/AI.h"
 #include "Source/D2Launch/CharSel.h"
 #include "Source/D2Common/Collision.h" // [vanilla-plus auto-gold] GetDistanceBetweenUnits
-#include "Redivivus/d2_boot.h" // [vanilla-plus] self-check failures
+#include "D2VP/d2_boot.h" // [vanilla-plus] self-check failures
 #include <stdlib.h> // exit (self-check halt)
 #include <cstddef> // offsetof (flag-store tripwire)
 #include <mmsystem.h> // [unlock-fps R142] timeBeginPeriod - 16 ms pacing needs 1 ms Sleep granularity (winmm is linked)

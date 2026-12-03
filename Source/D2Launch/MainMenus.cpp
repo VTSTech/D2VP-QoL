@@ -115,7 +115,7 @@
 #include "Source/D2Win/D2WinImageEx.h"
 #include "Source/D2Win/D2WinScrollbar.h"
 #include "Source/D2Win/D2WinTimer.h"
-#include "Redivivus/d2_boot.h" // [vanilla-plus fix 26 diag B]
+#include "D2VP/d2_boot.h" // [vanilla-plus fix 26 diag B]
 #include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [nointro] boot cutscene gates
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
@@ -7261,7 +7261,7 @@ void __stdcall UIMENU_MainMenu() {
     FORMS_CreateAnyFormFromListExEx(0xf);
     ::D2WinTextBox* pCtlVersionText = (::D2WinTextBox*)FORMS_CreateAnyFormFromListExEx(0x115);
     // VP-BEGIN [build-tag R139]: the title screen shows the fork build tag instead
-    // of the retail "v 1.14d". D2VP_BUILD_TAG lives in Redivivus/d2_boot.h and the
+    // of the retail "v 1.14d". D2VP_BUILD_TAG lives in D2VP/d2_boot.h and the
     // in-game automap version line reads the same define, so a round bump is one
     // line there. The retail internal-build append (bBUILD -> " 71") is retired
     // with the old text - the tag is the build identity now.

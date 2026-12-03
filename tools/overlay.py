@@ -21,7 +21,7 @@ Exit 0 = ok, 1 = any failure.
 import argparse, hashlib, os, re, subprocess, sys, zipfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-# repo root = the directory containing Redivivus/ — resolves both the in-repo
+# repo root = the directory containing D2VP/ — resolves both the in-repo
 # layout (tools/..) and a sandbox workspace (scripts/ beside the clone);
 # --repo overrides.
 _REPO_CANDIDATES = [
@@ -29,7 +29,7 @@ _REPO_CANDIDATES = [
     os.path.join(os.path.dirname(_HERE), 'D2VP-QoL'),  # sandbox layout
 ]
 DEFAULT_REPO = next((p for p in _REPO_CANDIDATES
-                     if os.path.isdir(os.path.join(p, 'Redivivus'))),
+                     if os.path.isdir(os.path.join(p, 'D2VP'))),
                     _REPO_CANDIDATES[-1])
 # output dir defaults to <repo-parent>/download; --out overrides
 DEFAULT_OUT = os.path.join(os.path.dirname(DEFAULT_REPO), 'download')
@@ -92,7 +92,7 @@ def cmd_verify(a):
             continue
         if sha(z.read(rel)) != sha(open(p, 'rb').read()):
             fail.append(rel + ': bytes differ from tree')
-    boot_rel = 'Redivivus/d2_boot.h'
+    boot_rel = 'D2VP/d2_boot.h'
     if boot_rel in names:
         boot = z.read(boot_rel).decode('utf8', 'replace')
         defines = re.findall(r'#define D2VP_ROUND "(\d+)"', boot)

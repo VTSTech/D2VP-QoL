@@ -151,7 +151,7 @@
 #include "Source/D2Game/SKILLS/SkillAss.h"
 #include "Source/D2Game/Seed.inline.h"
 #include "Source/Fog/Src/Safesock.h"
-#include "Redivivus/d2_boot.h" // [d2boot] gamble diagnostics [R128] (issue #32)
+#include "D2VP/d2_boot.h" // [d2boot] gamble diagnostics [R128] (issue #32)
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

@@ -59,7 +59,7 @@
 #include "Source/D2Client/UI/Automap.h"
 #include "Source/D2Direct3D/Renderer/Direct3D.data.h"
 #include "Source/D2gfx/D2GFX.data.h"
-#include "Redivivus/d2_boot.h" // [d2boot] issue #26 D3D perspective-toggle promote guards [R97]
+#include "D2VP/d2_boot.h" // [d2boot] issue #26 D3D perspective-toggle promote guards [R97]
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

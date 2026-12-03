@@ -38,7 +38,7 @@
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Hell/D2Hell.data.h"
 #include "3rdparty/Storm/Source/SMem.inline.h"
-#include "Redivivus/d2_boot.h" // [d2boot]
+#include "D2VP/d2_boot.h" // [d2boot]
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

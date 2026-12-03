@@ -11,7 +11,7 @@
 # The tree is one library per module (project.json "modules", read through the
 # generated Source/modules.cmake): each Blizzard module under Source/<Module>/, Storm and
 # crashy under 3rdparty/, the shared headers in Source/D2Headers/, and the
-# project's own support code in Redivivus/. The executable links every library
+# project's own support code in D2VP/. The executable links every library
 # whole, in the 1.14d link order. A wrong-direction include between modules is
 # reported in build/module-gates.tsv; in a module marked strict it is an error.
 #
@@ -19,10 +19,10 @@
 # only supported compiler is a mingw-w64 i686 g++ (native or cross).
 
 cmake_minimum_required(VERSION 3.24)
-project(Redivivus LANGUAGES C CXX ASM)
+project(D2VP LANGUAGES C CXX ASM)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "Redivivus targets 32-bit Windows. Configure with "
+    message(FATAL_ERROR "D2VP targets 32-bit Windows. Configure with "
         "-DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake (or a native i686 mingw-w64 g++).")
 endif()
 
@@ -43,7 +43,7 @@ option(REDIVIVUS_PERMISSIVE
 option(REDIVIVUS_DEV
     "Development build: per-call tracing and the in-process control channel, which listens on an unauthenticated TCP port." OFF)
 option(REDIVIVUS_LOUD
-    "Loud build: 0xFE-filled locals, stack canaries, array index checks and guard zones between globals that report at the defect (Redivivus/d2_loud.cpp). Not for release." OFF)
+    "Loud build: 0xFE-filled locals, stack canaries, array index checks and guard zones between globals that report at the defect (D2VP/d2_loud.cpp). Not for release." OFF)
 option(REDIVIVUS_LOUD_STACK_PROTECTOR
     "With REDIVIVUS_LOUD: also -fstack-protector-strong (fatal on a smashed canary). OFF gives the playable loud build." ON)
 # [vanilla-plus] lean-build option (see the if(REDIVIVUS_LEAN) blocks below)
@@ -51,7 +51,7 @@ option(REDIVIVUS_LEAN
     "Lean build: drop -g. Code generation is identical (-O0 either way) and d2exe.map addresses do not move, but objects and the exe shrink to a fraction, and compiling and linking are much faster. What is lost: d2_crash symbolises stack traces from the running image's own DWARF, so a lean crash report prints module+0xOFFSET to resolve against d2exe.map - exactly what the stripped d2s artifact CI ships does. OFF = charter default fat exe." OFF)
 
 set(D2_ROOT "${CMAKE_SOURCE_DIR}")
-set(D2_SUPPORT "${D2_ROOT}/Redivivus")
+set(D2_SUPPORT "${D2_ROOT}/D2VP")
 set(D2_PLATFORM_HEADER "${D2_ROOT}/Source/D2Headers/d2_platform.h")
 include("${D2_ROOT}/Source/modules.cmake")
 # The module table is project.json "modules"; modules.cmake is generated from it.
@@ -66,15 +66,15 @@ file(GLOB_RECURSE D2_SOURCES CONFIGURE_DEPENDS
     LIST_DIRECTORIES false
     "${D2_ROOT}/Source/*.cpp"
     "${D2_ROOT}/3rdparty/*.cpp"
-    "${D2_ROOT}/Redivivus/*.cpp"
-    "${D2_ROOT}/Redivivus/*.s")
+    "${D2_ROOT}/D2VP/*.cpp"
+    "${D2_ROOT}/D2VP/*.s")
 file(GLOB D2_ROOT_SOURCES CONFIGURE_DEPENDS LIST_DIRECTORIES false "${D2_ROOT}/*.cpp")
 list(APPEND D2_SOURCES ${D2_ROOT_SOURCES})
 file(GLOB_RECURSE D2_HEADERS CONFIGURE_DEPENDS
     LIST_DIRECTORIES false
     "${D2_ROOT}/Source/*.h"
     "${D2_ROOT}/3rdparty/*.h"
-    "${D2_ROOT}/Redivivus/*.h")
+    "${D2_ROOT}/D2VP/*.h")
 # [vanilla-plus] included before the filter lines below so the literal-prefix
 # list helpers exist by the time they are called: upstream's list(FILTER ...
 # REGEX "^${D2_ROOT}/...") forms compile the raw path into a regex, which fails
@@ -113,7 +113,7 @@ list(REMOVE_DUPLICATES D2_INCLUDE_DIRS)
 # Compile flags - identical to link.sh, shared by every library.
 #   -w               warnings off, so real type holes surface as errors
 #   -fms-extensions  the decompilation's MSVC-isms
-#   -include ...     d2_platform.h carries the MSVC ABI model; Redivivus/d2_hand.h
+#   -include ...     d2_platform.h carries the MSVC ABI model; D2VP/d2_hand.h
 #                    the hand-written declarations. Few TUs include them, so
 #                    both are forced in ahead of every source.
 # SHELL: keeps each -include paired with its file; CMake de-duplicates plain
@@ -166,7 +166,7 @@ if(REDIVIVUS_LOUD)
     # source order, and an all-zero initializer stays in .data beside its guard.
     list(APPEND D2_LOUD_FLAGS -DREDIVIVUS_LOUD_GUARDS -fno-toplevel-reorder -fno-zero-initialized-in-bss)
     foreach(src IN LISTS D2_SOURCES)
-        if(src MATCHES "\\.cpp$" AND NOT src MATCHES "/Redivivus/d2_(loud|crash)\\.cpp$")
+        if(src MATCHES "\\.cpp$" AND NOT src MATCHES "/D2VP/d2_(loud|crash)\\.cpp$")
             set_property(SOURCE "${src}" APPEND PROPERTY COMPILE_OPTIONS ${D2_LOUD_FLAGS})
         endif()
     endforeach()
@@ -259,7 +259,7 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/module-gates.tsv" "${CMAKE_BINARY
 add_custom_target(module_gates ALL DEPENDS "${CMAKE_BINARY_DIR}/module-gates.tsv")
 
 # ---------------------------------------------------------------------------
-# Crash reports (Redivivus/d2_crash.cpp) symbolise the stack from this build's own
+# Crash reports (D2VP/d2_crash.cpp) symbolise the stack from this build's own
 # DWARF with libbacktrace, vendored as C. The report names the build, so the git
 # describe of the tree is baked in at configure time; only d2_crash.cpp sees it,
 # so a new commit recompiles that one file.

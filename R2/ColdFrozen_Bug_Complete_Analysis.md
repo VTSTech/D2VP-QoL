@@ -233,7 +233,7 @@ STATE_cold    // Chilled/slow state
 > `SUnit::SetUninterruptableState(pUnit, 0)` (retail `0x5544b0`) instead of early-returning
 > while `STATE_uninterruptable` is set, and both expiry callbacks drop a stale
 > `STATE_death_delay` on already dying/dead units. Build self-ID bumped to
-> `Vanilla+0.0.8-R170` (`Redivivus/d2_boot.h`).
+> `Vanilla+0.0.8-R170` (`D2VP/d2_boot.h`).
 >
 > **⚠ STILL REPRODUCING AFTER R170 → ROOT CAUSE FOUND (R182).** Fresh per-function r2
 > re-verification ([ColdFrozen_R182_IdleRoom_Race_Verified.md](ColdFrozen_R182_IdleRoom_Race_Verified.md))

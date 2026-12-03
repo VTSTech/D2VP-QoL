@@ -2,7 +2,7 @@
 """docs_gate.py — one-shot documentation consistency gate for the D2VP-QoL repo.
 
 Round-agnostic: the round under test is derived from `#define D2VP_ROUND` in
-Redivivus/d2_boot.h (or passed with --round). Checks:
+D2VP/d2_boot.h (or passed with --round). Checks:
 
   1. round identity    boot define <-> handoff rev header <-> handoff §1
                        self-ID <-> CHANGELOG top bullet <-> ROUND-SUMMARY title
@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import smoke_sync as ss  # section/item parser + sync contract
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-# repo root = the directory containing Redivivus/ — resolves both the in-repo
+# repo root = the directory containing D2VP/ — resolves both the in-repo
 # layout (tools/..) and a sandbox workspace (scripts/ beside the clone);
 # --repo overrides.
 _REPO_CANDIDATES = [
@@ -41,7 +41,7 @@ _REPO_CANDIDATES = [
     os.path.join(os.path.dirname(_HERE), 'D2VP-QoL'),  # sandbox layout
 ]
 DEFAULT_REPO = next((p for p in _REPO_CANDIDATES
-                     if os.path.isdir(os.path.join(p, 'Redivivus'))),
+                     if os.path.isdir(os.path.join(p, 'D2VP'))),
                     _REPO_CANDIDATES[-1])
 # output dir defaults to <repo-parent>/download; --download overrides
 DEFAULT_DOWNLOAD = os.path.join(os.path.dirname(DEFAULT_REPO), 'download')
@@ -90,7 +90,7 @@ def parse_int(txt, pat):
 
 
 def check_round_identity(repo, n):
-    boot = load(repo, 'Redivivus/d2_boot.h')
+    boot = load(repo, 'D2VP/d2_boot.h')
     chk('boot: exactly one D2VP_ROUND define',
         len(re.findall(r'#define D2VP_ROUND "\d+"', boot)) == 1)
     chk(f'boot: D2VP_ROUND "{n}"', f'#define D2VP_ROUND "{n}"' in boot)
@@ -189,7 +189,7 @@ def check_feature_counts(repo, n, row_count):
 
 
 def check_stale_rounds(repo, n, handoff):
-    boot = load(repo, 'Redivivus/d2_boot.h')
+    boot = load(repo, 'D2VP/d2_boot.h')
     chk('boot: no foreign round literal in a D2VP_ROUND define',
         not re.search(r'#define D2VP_ROUND "(?!%d")\d+"' % n, boot))
     s1 = handoff[handoff.find('## 1.'):handoff.find('## 2.')]
@@ -312,7 +312,7 @@ def main():
         print(f'FAIL: repo not found: {a.repo}')
         return 1
 
-    boot = load(a.repo, 'Redivivus/d2_boot.h')
+    boot = load(a.repo, 'D2VP/d2_boot.h')
     mb = re.search(r'#define D2VP_ROUND "(\d+)"', boot)
     n = a.round or (int(mb.group(1)) if mb else None)
     if not n:

@@ -131,7 +131,7 @@
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/GAME/Roster.data.h"
 #include "Source/D2Common/DUNGEON/Dungeon.h"
-#include "Redivivus/d2_boot.h" // [d2boot-fix rev35] roster-heal breadcrumb
+#include "D2VP/d2_boot.h" // [d2boot-fix rev35] roster-heal breadcrumb
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

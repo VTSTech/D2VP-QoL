@@ -133,7 +133,7 @@
 #include "Source/D2Client/UI/Automap.data.h"
 #include "Source/D2Client/UI/EscMenu.data.h"
 #include "Source/D2Client/UI/VanillaPlusCore.h" // VP: resolution-mode label primitives
-#include "Redivivus/d2_boot.h" // [d2boot] issue #19 esc-menu degrade marks [R61]
+#include "D2VP/d2_boot.h" // [d2boot] issue #19 esc-menu degrade marks [R61]
 #include "Source/D2Client/UI/VanillaPlusOptions.h" // VP: vanilla-plus (row 10): the options table now lives in this TU and calls D2Client::UI::VanillaPlus callbacks
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E

@@ -90,7 +90,7 @@
 #include "Source/D2Common/Text.h"
 #include "Source/D2Game/D2QuestGUIDStrc.h"
 #include "Source/D2Game/Quests/QUESTS/A1Q2.h"
-#include "Redivivus/d2_boot.h" // [d2boot] quest turn-in diagnostics [R53] (issue #13)
+#include "D2VP/d2_boot.h" // [d2boot] quest turn-in diagnostics [R53] (issue #13)
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

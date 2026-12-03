@@ -9,7 +9,7 @@
 #include "Source/Bnclient/SRP.h"
 #include "Source/Bnclient/net_sid.h"
 #include "Source/D2CMP/Draw.h"
-#include "Redivivus/d2_boot.h" // [d2boot]
+#include "D2VP/d2_boot.h" // [d2boot]
 #include "Source/D2CMP/SRC/Codec.h"
 #include "Source/D2CMP/SRC/LRUCache.h"
 #include "Source/D2Common/COMPOSIT/Composit.h"

@@ -250,7 +250,7 @@
 // VP-BEGIN [quest-gossip-mark]: boot-log mark support for the c2s 0x31 gossip
 // send trace (issue #13) - the id the client echoes back decides the server's
 // 0x4c turn-in gate.
-#include "Redivivus/d2_boot.h"
+#include "D2VP/d2_boot.h"
 // VP-END [quest-gossip-mark]
 #include "Source/D2Client/UI/VanillaPlusOptions.h" // VP: vanilla-plus (row 10): D2Client::UI::VanillaPlus page handlers
 

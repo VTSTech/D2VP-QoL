@@ -24,7 +24,7 @@ Exit 0 = done (or dry-run clean), 1 = anchor/parse/gate problem.
 import argparse, datetime, os, re, sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-# repo root = the directory containing Redivivus/ — resolves both the in-repo
+# repo root = the directory containing D2VP/ — resolves both the in-repo
 # layout (tools/..) and a sandbox workspace (scripts/ beside the clone);
 # --repo overrides.
 _REPO_CANDIDATES = [
@@ -32,7 +32,7 @@ _REPO_CANDIDATES = [
     os.path.join(os.path.dirname(_HERE), 'D2VP-QoL'),  # sandbox layout
 ]
 DEFAULT_REPO = next((p for p in _REPO_CANDIDATES
-                     if os.path.isdir(os.path.join(p, 'Redivivus'))),
+                     if os.path.isdir(os.path.join(p, 'D2VP'))),
                     _REPO_CANDIDATES[-1])
 GATE = 16384
 HDR_RE = re.compile(

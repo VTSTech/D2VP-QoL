@@ -782,21 +782,21 @@
       "strict": false,
       "description": "Headers every module may include, the place of the original `\\d2\\source\\d2headers\\` (named by `Linklist.h` in 117 D2Game asserts, 1.06b-1.10f): the platform model and the enums the modules share."
     },
-    "Redivivus": {
+    "D2VP": {
       "kind": "ours",
       "namespaces": [],
-      "dir": "Redivivus",
+      "dir": "D2VP",
       "linkOrder": 23,
       "dependencies": [
         {
           "module": "libbacktrace",
           "via": "import",
-          "evidence": "Redivivus/d2_crash.cpp symbolises the stack with libbacktrace"
+          "evidence": "D2VP/d2_crash.cpp symbolises the stack with libbacktrace"
         }
       ],
       "exceptions": [],
       "strict": false,
-      "description": "The hand-written support code of Redivivus: crash reports, the CRT shims, tracing and the dev control channel."
+      "description": "The hand-written support code of D2VP: crash reports, the CRT shims, tracing and the dev control channel."
     },
     "libbacktrace": {
       "kind": "3rdparty",

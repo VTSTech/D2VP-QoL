@@ -41,7 +41,7 @@
 #include "Source/D2Win/D2WinScrollbar.h"
 #include "Source/D2Win/Src/D2WinPalette.data.h"
 #include "Source/D2Win/Src/D2WinTextBox.h"
-#include "Redivivus/d2_boot.h"
+#include "D2VP/d2_boot.h"
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

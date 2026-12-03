@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Redivivus from a clean clone, the way a stranger would, and say whether it
+# Build D2VP from a clean clone, the way a stranger would, and say whether it
 # produced the executable.
 #
 #   tools/check-build.sh [repo-url-or-path] [ref]

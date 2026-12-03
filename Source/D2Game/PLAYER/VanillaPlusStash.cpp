@@ -118,7 +118,7 @@
 #include "Source/Fog/Memory.h"
 #include "Source/Fog/Source/SFile.h"
 #include "Source/globals/globals.h"
-#include "Redivivus/d2_boot.h" // [d2boot]
+#include "D2VP/d2_boot.h" // [d2boot]
 
 #include <windows.h>
 #include <string.h>

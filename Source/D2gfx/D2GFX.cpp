@@ -66,7 +66,7 @@
 #include "Source/D2Win/Src/D2WinFont.h"
 #include "Source/D2gfx/D2GFX.data.h"
 #include "Source/D2gfx/D2GfxHelperStrc.data.h"
-#include "Redivivus/d2_boot.h" // [d2boot]
+#include "D2VP/d2_boot.h" // [d2boot]
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

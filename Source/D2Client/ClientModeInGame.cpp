@@ -143,7 +143,7 @@
 #include "Source/Fog/Src/LogManager.data.h"
 #include "3rdparty/Storm/H/CCritSect.h"
 #include "3rdparty/Storm/H/stpl.h"
-#include "Redivivus/d2_boot.h" // [vanilla-plus] enter-world stage marks
+#include "D2VP/d2_boot.h" // [vanilla-plus] enter-world stage marks
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

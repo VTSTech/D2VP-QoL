@@ -85,7 +85,7 @@
 #include "3rdparty/Storm/Source/SMem.h"
 #include "3rdparty/Storm/Storm.h"
 #include "Source/D2Headers/d2_platform.h"
-#include "Redivivus/d2_boot.h" // [d2boot] quest turn-in diagnostics [R85] (issue #22)
+#include "D2VP/d2_boot.h" // [d2boot] quest turn-in diagnostics [R85] (issue #22)
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

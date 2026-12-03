@@ -164,7 +164,7 @@ Selecting 1920x1080 while running windowed (`-w`) crashed the game on the first 
 
 ## Q. On-screen build tag (R139 — owner ask, no issue)
 
-The retail version line ("v 1.14d") is replaced by the fork build tag on both surfaces that showed it. One define (`Redivivus/d2_boot.h` `D2VP_BUILD_TAG`) feeds the title screen text box, the automap overlay line and the `d2boot.log` self-ID — a round bump is one line there. The crash-report milestone string ("D2 1.14d") is report metadata and stays retail.
+The retail version line ("v 1.14d") is replaced by the fork build tag on both surfaces that showed it. One define (`D2VP/d2_boot.h` `D2VP_BUILD_TAG`) feeds the title screen text box, the automap overlay line and the `d2boot.log` self-ID — a round bump is one line there. The crash-report milestone string ("D2 1.14d") is report metadata and stays retail.
 
 - [ ] **55. Title screen:** at the main menu the version text reads **`D2VP-R139`** (fill in the running round's tag) — not "v 1.14d" (same spot as before).
 - [ ] **56. Automap:** in game with the automap open, the version line on the top-right overlay stack reads **`D2VP-R139`** (fill in the running round's tag) — not "v 1.14d". Ride-along: the other overlay lines (level name, difficulty, password, server IP) still draw in their usual order and positions, and the tag stays fully on-screen at 640x480.

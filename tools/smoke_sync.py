@@ -15,7 +15,7 @@ Commands:
                          it at the position of the next template section if new
   copy --item 67         copy one checkbox item line (canonical -> template)
   check [--round N]      apply the sync contract for round N (default: the
-                         D2VP_ROUND of Redivivus/d2_boot.h):
+                         D2VP_ROUND of D2VP/d2_boot.h):
                            * sections whose header OR setup line mentions R<N>
                              must be byte-identical in both files
                            * every item line mentioning R<N> must be identical
@@ -28,7 +28,7 @@ Exit 0 = contract holds (or copy done), 1 = mismatch/anchor problem.
 import argparse, re, sys, os
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-# repo root = the directory containing Redivivus/ — resolves both the in-repo
+# repo root = the directory containing D2VP/ — resolves both the in-repo
 # layout (tools/..) and a sandbox workspace (scripts/ beside the clone);
 # --repo overrides.
 _REPO_CANDIDATES = [
@@ -36,11 +36,11 @@ _REPO_CANDIDATES = [
     os.path.join(os.path.dirname(_HERE), 'D2VP-QoL'),  # sandbox layout
 ]
 DEFAULT_REPO = next((p for p in _REPO_CANDIDATES
-                     if os.path.isdir(os.path.join(p, 'Redivivus'))),
+                     if os.path.isdir(os.path.join(p, 'D2VP'))),
                     _REPO_CANDIDATES[-1])
 CK_REL = 'SMOKE-CHECKLIST.md'
 TPL_REL = '.github/ISSUE_TEMPLATE/smoke-test.md'
-BOOT_REL = 'Redivivus/d2_boot.h'
+BOOT_REL = 'D2VP/d2_boot.h'
 SEP = '\n---\n'  # section separator line used by both files
 
 

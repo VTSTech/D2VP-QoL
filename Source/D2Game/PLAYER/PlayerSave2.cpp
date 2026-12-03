@@ -128,7 +128,7 @@
 #include "Source/D2Game/GAME/Server.data.h"
 #include "Source/D2Game/Monster/AI/AI.h"
 #include "Source/D2Game/SKILLS/SkillAss.h"
-#include "Redivivus/d2_boot.h" // [d2boot] issue #19 save-path diagnostics [R60]
+#include "D2VP/d2_boot.h" // [d2boot] issue #19 save-path diagnostics [R60]
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

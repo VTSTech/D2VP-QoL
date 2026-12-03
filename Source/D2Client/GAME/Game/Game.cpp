@@ -206,7 +206,7 @@
 #include "Source/D2Launch/CharSel.h"
 #include "Source/D2Launch/MainMenus.h"
 #include "Source/D2Multi/OOGUtilities.h"
-#include "Redivivus/d2_boot.h" // [vanilla-plus] enter-world stage marks
+#include "D2VP/d2_boot.h" // [vanilla-plus] enter-world stage marks
 #include "Source/D2Client/UI/VanillaPlusCore.h" // VP: vanilla-plus ALTTOGGLE_Active/Latched call sites
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E

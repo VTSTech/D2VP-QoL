@@ -188,7 +188,7 @@
 #include "Source/D2Launch/MainMenus.h"
 #include "Source/Fog/Engine/Application.data.h"
 #include "Source/D2Client/UI/VanillaPlusCore.h"
-#include "Redivivus/d2_boot.h" // [d2boot] quest gossip diagnostics [R54] (issue #13)
+#include "D2VP/d2_boot.h" // [d2boot] quest gossip diagnostics [R54] (issue #13)
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

@@ -177,7 +177,7 @@
 #include "Source/D2Game/Quests/QUESTS/Quest39.h"
 #include "Source/D2Game/Quests/QUESTS/Quest40.h"
 #include "Source/Fog/Src/Safesock.h"
-#include "Redivivus/d2_boot.h" // [d2boot] quest gossip diagnostics [R53] (issue #13)
+#include "D2VP/d2_boot.h" // [d2boot] quest gossip diagnostics [R53] (issue #13)
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

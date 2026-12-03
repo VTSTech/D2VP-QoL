@@ -126,7 +126,7 @@ aborts the remaining queue, logs the guid + tick to d2boot.log, leaves the grid 
 - **Round 2 — implement**: gate + snapshot + planner + sequencer + paced replay + abort
   surface + trigger + the Options page's eleventh row ("Inventory Sort"; Previous Menu
   moves down one pitch, the R125/R140 pattern) + ini template; self-ID roll per the R139
-  one-line define (`D2VP_ROUND` in `Redivivus/d2_boot.h`).
+  one-line define (`D2VP_ROUND` in `D2VP/d2_boot.h`).
 - **Round 3 — field QA**: the exit loop (§8) on the owner's Win11 build; new SMOKE
   section rows land with this round (the row 0c pattern — §R was born with R140).
 

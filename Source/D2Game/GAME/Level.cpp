@@ -98,7 +98,7 @@
 #include "Source/D2Game/Objects/ObjectsMode.h"
 #include "Source/D2Game/PLAYER/PlayerModes.h"
 #include "Source/D2Game/UNIT/Item.h"
-#include "Redivivus/d2_boot.h" // [d2boot] loading-screen freeze diagnostics
+#include "D2VP/d2_boot.h" // [d2boot] loading-screen freeze diagnostics
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 

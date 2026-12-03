@@ -18,7 +18,7 @@
 #include "3rdparty/Storm/Source/SMem.h"
 #include "3rdparty/Storm/Source/SReg.h"
 #include "3rdparty/Storm/Source/SSTR.h"
-#include "Redivivus/d2_trace.h"
+#include "D2VP/d2_trace.h"
 #include "Source/globals/globals.h"
 #include "Source/D2Hell/D2Hell.h"
 #include "Source/Fog/D2MemoryManagerStrc.h"

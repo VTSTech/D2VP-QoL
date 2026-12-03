@@ -119,7 +119,7 @@
 #include "Source/Fog/Source/SFile.h"
 #include "Source/Fog/Source/SSComp.h"
 #include "Source/Fog/Src/LogManager.h"
-#include "Redivivus/d2_boot.h" // [CF39] diagnostic marks -> d2boot.log
+#include "D2VP/d2_boot.h" // [CF39] diagnostic marks -> d2boot.log
 #include "3rdparty/Storm/3rdparty/zlib/deflate.h"
 #include "3rdparty/Storm/H/stpl.h"
 #include "3rdparty/Storm/Source/SCMD.h"
