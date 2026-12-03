@@ -167,7 +167,7 @@
               <span class="step-num">3</span>
               <div>
                 <h3>Launch the Vanilla+ client</h3>
-                <p>Run <code>d2vp.exe -w</code> for windowed mode. Add <code>-nointro</code> to skip the intro videos.</p>
+                <p>Run <code>d2vp.exe -w</code> for windowed mode. Add <code>-nointro</code> to skip the intro videos, and <code>-3dfx</code> to render through the bundled <strong>Glide3xVK</strong> renderer (Vulkan).</p>
               </div>
             </li>
           </ol>
@@ -175,11 +175,14 @@
             <div class="code-card">
               <div class="code-card-head"><span class="dot"></span> quick launch</div>
 <pre><code>d2vp.exe -w
-d2vp.exe -w -nointro</code></pre>
+d2vp.exe -w -nointro
+d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
             </div>
             <div class="note">
-              <strong>Renderer:</strong> D3D/Glide via the separate
-              <a href="https://github.com/VTSTech/Glide3xVK">Glide3xVK</a> project.
+              <strong>Renderer:</strong> <code>Glide3x.dll</code> is included in the release — run with <code>-3dfx</code> to use the <a href="https://github.com/VTSTech/Glide3xVK">Glide3xVK</a> Vulkan renderer. Libretro shader install scripts are included.
+            </div>
+            <div class="note">
+              <strong>Shaders:</strong> press <kbd>Shift</kbd>+<kbd>V</kbd> in-game to open the overlay menu, then browse and switch libretro shaders live.
             </div>
             <div class="note">
               <strong>No CD key in the box.</strong> You supply your own install and keys.
