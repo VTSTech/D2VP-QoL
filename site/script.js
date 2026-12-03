@@ -78,6 +78,49 @@
     });
   }
 
+  // Realm status strip — realm-status.json is published on the Pi by
+  // scripts/realm-status.sh (realmd's admin API is LAN-only, so it is parsed
+  // there and served as a static file by Caddy).
+  var statusEl = document.querySelector("[data-realm-status]");
+  if (statusEl) {
+    var dot = statusEl.querySelector("[data-rs-dot]");
+    var text = statusEl.querySelector("[data-rs-text]");
+    var counts = statusEl.querySelector("[data-rs-counts]");
+
+    var render = function (d) {
+      var state, label;
+      if (d.rebuilding) {
+        state = "rebuilding";
+        label = "Realm is rebuilding — back shortly";
+      } else if (!d.ok || !d.gameservers) {
+        state = "down";
+        label = "Realm is offline";
+      } else {
+        state = "up";
+        label = "Realm is live";
+      }
+      statusEl.setAttribute("data-state", state);
+      if (dot) dot.setAttribute("data-state", state);
+      if (text) text.textContent = label;
+      if (counts) {
+        counts.textContent = d.ok
+          ? d.accounts + " accounts · " + d.players + " players · " +
+            d.games + " game" + (d.games === 1 ? "" : "s")
+          : "";
+      }
+      statusEl.hidden = false;
+    };
+
+    var load = function () {
+      fetch("realm-status.json", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(render)
+        .catch(function () { /* publisher not running yet */ });
+    };
+    load();
+    setInterval(load, 30000);
+  }
+
   // Mobile nav toggle
   var toggle = document.querySelector("[data-nav-toggle]");
   var nav = document.querySelector(".nav");
