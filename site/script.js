@@ -121,6 +121,31 @@
     setInterval(load, 30000);
   }
 
+  // Header eyebrow mirrors the same status: "Realm is live · d2vp.vts-tech.org
+  // · 2 accounts · 0 players · 1 game".
+  var headText = document.querySelector("[data-rs-header-text]");
+  var headCounts = document.querySelector("[data-rs-header-counts]");
+  if (headText || headCounts) {
+    var renderHead = function () {
+      fetch("realm-status.json", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (d) {
+          var label = d.rebuilding ? "Realm is rebuilding"
+            : (!d.ok || !d.gameservers) ? "Realm is offline" : "Realm is live";
+          if (headText) headText.textContent = label;
+          if (headCounts) {
+            headCounts.textContent = d.ok
+              ? " · " + d.accounts + " accounts · " + d.players + " players · " +
+                d.games + " game" + (d.games === 1 ? "" : "s")
+              : "";
+          }
+        })
+        .catch(function () { /* publisher not running yet */ });
+    };
+    renderHead();
+    setInterval(renderHead, 30000);
+  }
+
   // Mobile nav toggle
   var toggle = document.querySelector("[data-nav-toggle]");
   var nav = document.querySelector(".nav");
