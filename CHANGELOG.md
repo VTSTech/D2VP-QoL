@@ -9,6 +9,27 @@ build self-IDs `Vanilla+0.0.x-Ryy`; the first `d2boot.log` line pins any shipped
 its source round. Per-tag notes: the
 [releases page](https://github.com/VTSTech/D2VP-QoL/releases).
 
+- **R242 — non-dev realm setup + two defaults flipped on** (a private realm was only
+  reachable by running a PowerShell script — execution policy and "run a .ps1" friction
+  stop non-developers cold: a **GUI launcher** (`tools/D2VP-Launcher.exe`, source
+  `D2VP-Launcher.c`, pure C Win32, zero-dependency, ~8.5 MB) shows the
+  current realm, points the client at `d2vp.vts-tech.org` or restores the retail
+  gateways, and starts the game with `-w`/`-nointro`/`-3dfx`/`-skiptobnet`/`-act1`…`-act5`;
+  it also carries a **Resolution** dropdown (640x480 … 1920x1080) and a **Perspective**
+  toggle (both HKCU DWORDs), plus a **Vanilla+QoL Options** panel that edits all 19
+  `d2vp.ini` keys. `tools\D2VP-JoinRealm.cmd` and `tools\D2VP-UseRetailBnet.cmd`
+  are double-clickable, self-elevating only when the shell is not elevated, HKCU-only, and
+  write/remove the same two values the launcher writes itself — the
+  *Override Battle.net gateways* `REG_MULTI_SZ` blob (`1009`/`01`/`<dns>`/`0`/`<name>`) and
+  `BNETIP` — with `D2VP-JoinRealm.reg` / `D2VP-UseRetailBnet.reg` as the no-script fallback.
+  The old `D2VP-SetPrivateGateway.ps1` / `D2VP-RestoreGateway.ps1` pair is **removed** — the
+  launcher and the `.cmd`/`.reg` helpers supersede it (no PowerShell execution-policy hoops).
+  Defaults: `[features] portable_save` and `no_panel_shift` now read a **missing** key as 1
+  (the auto-created `d2vp.ini` writes 1; an explicit `0` stays off) — the `unlock_fps_interp`
+  precedent, so extract-over upgrades pick the new defaults up too; the Options rows read
+  default 1 to match. Existing saves are not migrated: portable mode uses `<game folder>\save`
+  and the retail save folder is left untouched.)
+
 - **0.0.9-R203 — Battle.net works: closed realms (PvPGN/D2GS) and Open Battle.net fully
   playable.** Character list, character creation/login, game creation and game join all
   field-verified against VTSTech/D2VP-D2GS; the whole fix chain is R169–R203. The

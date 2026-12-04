@@ -47,7 +47,7 @@
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="https://github.com/VTSTech/D2VP-QoL/releases/latest">
-              Download latest <span class="ver">R241</span>
+              Download latest <span class="ver">R242</span>
             </a>
             <a class="btn btn-ghost" href="#install">Setup guide</a>
           </div>
@@ -77,8 +77,8 @@
       <div class="wrap">
         <ol class="quickstart" aria-label="Three steps to play">
           <li><span class="qs-num">1</span><div><strong>Install the client</strong><br />Extract <code>d2vp.exe</code> into your Diablo&nbsp;II 1.14d folder.</div></li>
-          <li><span class="qs-num">2</span><div><strong>Point at the realm</strong><br />Run the gateway script for <code>d2vp.vts-tech.org</code>.</div></li>
-          <li><span class="qs-num">3</span><div><strong>Toggle your QoL</strong><br />Esc → Options → <em>Vanilla+ Options</em>, then join the realm.</div></li>
+          <li><span class="qs-num">2</span><div><strong>Launch</strong><br />Run <code>D2VP-Launcher.exe</code> — pick your options and hit Play.</div></li>
+          <li><span class="qs-num">3</span><div><strong>Join the realm</strong><br />In the launcher click <em>Use d2vp.vts-tech.org</em>, then Play.</div></li>
         </ol>
       </div>
     </section>
@@ -90,7 +90,8 @@
           <p class="eyebrow">Quality of Life</p>
           <h2>Everything is opt-in, nothing is forced</h2>
           <p class="section-sub">
-            Every feature ships OFF by default (except FPS interpolation) and is toggled live from
+            Every feature ships OFF by default (except Portable Saves, No Panel World Shift,
+            FPS Interpolation and Unlock FPS) and is toggled live from
             the in-game <strong>Vanilla+ Options</strong> page or the <code>d2vp.ini</code> file.
             Settings hot-reload about every two seconds.
           </p>
@@ -152,7 +153,7 @@
                 <h3>Download the release</h3>
                 <p>Grab the latest build from the
                   <a href="https://github.com/VTSTech/D2VP-QoL/releases/latest">releases page</a>.
-                  The download is <code>d2vp.exe</code> (plus the gateway scripts in <code>tools/</code>).</p>
+                  The download is <code>d2vp.exe</code> plus <code>D2VP-Launcher.exe</code>.</p>
               </div>
             </li>
             <li>
@@ -166,8 +167,8 @@
             <li>
               <span class="step-num">3</span>
               <div>
-                <h3>Launch the Vanilla+ client</h3>
-                <p>Run <code>d2vp.exe -w</code> for windowed mode. Add <code>-nointro</code> to skip the intro videos, and <code>-3dfx</code> to render through the bundled <strong>Glide3xVK</strong> renderer (Vulkan).</p>
+                <h3>Launch through the launcher</h3>
+                <p>Run <code>D2VP-Launcher.exe</code> (next to <code>d2vp.exe</code>) — a small standalone GUI (no Python, no installer, no admin rights). Tick your options and press <strong>Play D2VP</strong>.</p>
               </div>
             </li>
           </ol>
@@ -201,7 +202,7 @@ d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
           <p class="section-sub">
             The realm is hosted at <code>d2vp.vts-tech.org</code>, running the open-source
             <strong>d2linux</strong> game server with D2VP-QoL compiled in. Point the client
-            at it with the included PowerShell script.
+            at it with the included GUI launcher — no PowerShell, no scripts.
           </p>
         </div>
 
@@ -225,10 +226,10 @@ d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
           </div>
           <div class="realm-action">
             <p class="realm-label">Point your client at it</p>
-            <p class="realm-hint">Run this in PowerShell from the folder the release extracted to:</p>
-<pre class="cmd"><code>.\D2VP-SetPrivateGateway.ps1 -Server d2vp.vts-tech.org</code></pre>
-            <button class="btn btn-primary btn-copy" data-copy=".\D2VP-SetPrivateGateway.ps1 -Server d2vp.vts-tech.org">Copy command</button>
-            <p class="realm-hint small">Then restart D2VP — the realm button shows <em>D2VP Private Server</em>.</p>
+            <p class="realm-hint">Run the GUI launcher and click <em>Use d2vp.vts-tech.org</em> — it shows the current realm, then starts the game with your options:</p>
+<pre class="cmd"><code>D2VP-Launcher.exe</code></pre>
+            <button class="btn btn-primary btn-copy" data-copy="D2VP-Launcher.exe">Copy file name</button>
+            <p class="realm-hint small">Prefer a double-click? <code>D2VP-JoinRealm.cmd</code> / <code>D2VP-JoinRealm.reg</code> do the same registry writes. Then restart D2VP — the realm button shows <em>D2VP Private Server</em>.</p>
           </div>
         </div>
 
@@ -243,15 +244,20 @@ d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
               qemu-user emulation. Open source and self-hostable.</p>
           </details>
           <details>
-            <summary>What the script changes</summary>
-            <p>It writes two registry values and backs up the originals first: the
-              <em>Override Battle.net gateways</em> list and the <em>BNETIP</em> hard override.
-              Your retail gateway list is left untouched.</p>
+            <summary>What the launcher changes</summary>
+            <p>The GUI launcher (<code>D2VP-Launcher.exe</code>) and the <code>.cmd</code>/<code>.reg</code>
+              helpers write two registry values (HKCU only) and leave your retail gateway list
+              untouched: the <em>Override Battle.net gateways</em> list and the <em>BNETIP</em>
+              hard override. The launcher also writes <em>Resolution</em> and <em>Perspective</em>,
+              starts the game with your chosen options (<code>-w</code>, <code>-nointro</code>,
+              <code>-3dfx</code>, <code>-skiptobnet</code>, <code>-act1</code>…<code>-act5</code>),
+              and its <em>Vanilla+QoL Options</em> panel edits every <code>d2vp.ini</code> key.</p>
           </details>
           <details>
-            <summary>Go back to real Battle.net</summary>
-            <p>Run <code>.\D2VP-RestoreGateway.ps1</code> (or the set script with <code>-Undo</code>)
-              to remove the overrides. Retail defaults rebuild automatically.</p>
+          <details><summary>Go back to real Battle.net</summary>
+            <p>In the GUI launcher click <em>Restore Battle.net</em>. Retail defaults rebuild
+              automatically. (The <code>.cmd</code>/<code>.reg</code> helpers in the repo's
+              <code>tools/</code> folder do the same thing without the GUI.)</p>
           </details>
           <details>
             <summary>Playing with shared stash on the realm</summary>
@@ -262,9 +268,9 @@ d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
           </details>
           <details>
             <summary>Advanced / alternate gateway options</summary>
-            <p><code>-Name "My Server"</code> sets the display name, <code>-Zone 1</code> the GMT
-              offset, <code>-NoBnetIP</code> writes the gateway list only, and <code>-Show</code>
-              prints the current state.</p>
+            <p>The PowerShell script still supports <code>-Name "My Server"</code> (display name),
+              <code>-Zone 1</code> (GMT offset), <code>-NoBnetIP</code> (gateway list only), and
+              <code>-Show</code> (print the current state).</p>
           </details>
         </div>
       </div>
@@ -301,20 +307,30 @@ d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
             <p>No. There are no balance changes and the save format is untouched — your existing
               1.14d retail <code>.d2s</code> files work as-is, and D2VP never rewrites them.</p></details>
           <details><summary>Are features on by default?</summary>
-            <p>Almost all are OFF by default so the game feels retail until you opt in. The one
-              exception is FPS interpolation (<code>unlock_fps_interp</code>), which is on by default.</p></details>
+            <p>Almost all are OFF by default so the game feels retail until you opt in. The
+              exceptions: Portable Saves, No Panel World Shift, FPS Interpolation and Unlock FPS
+              are on by default (set any of them to <code>0</code> in <code>d2vp.ini</code> to opt
+              back out).</p></details>
           <details><summary>How do I change settings in-game?</summary>
             <p>Press <kbd>Esc</kbd> → <strong>Options</strong> → <strong>Vanilla+ Options</strong>.
-              Changes hot-reload roughly every two seconds — no restart needed.</p></details>
+              Changes hot-reload roughly every two seconds — no restart needed. The launcher's
+              <em>Vanilla+QoL Options</em> panel edits the same <code>d2vp.ini</code> keys without
+              starting the game.</p></details>
+          <details><summary>What does the launcher need?</summary>
+            <p>Nothing — <code>D2VP-Launcher.exe</code> is a standalone GUI (no Python, no installer,
+              no admin rights, no DLLs beyond Windows itself). It sets the realm, resolution,
+              perspective and launch options, and writes <code>d2vp.ini</code> for you.</p></details>
           <details><summary>Why won't the realm appear / connect?</summary>
-            <p>Make sure you ran the gateway script for <code>d2vp.vts-tech.org</code> and restarted
-              the client, and that the server is reachable on the client's Battle.net port (6112 by
-              default). Use <code>.\D2VP-SetPrivateGateway.ps1 -Show</code> to confirm the current
-              gateway state.</p></details>
+            <p>Make sure you used the GUI launcher (<code>D2VP-Launcher.exe</code>) or
+              double-clicked <code>D2VP-JoinRealm.cmd</code> (or merged
+              <code>D2VP-JoinRealm.reg</code>) and restarted the client, and that the server is
+              reachable on the client's Battle.net port (6112 by default). The PowerShell script's
+              <code>-Show</code> option prints the current gateway state.</p></details>
           <details><summary>Can I play single-player?</summary>
-            <p>Yes — D2VP is fully single-player capable. The gateway script only matters when you
-              want to join the private realm; run <code>D2VP-RestoreGateway.ps1</code> to return to
-              retail Battle.net or play offline.</p></details>
+            <p>Yes — D2VP is fully single-player capable. The realm helper only matters when you
+              want to join the private realm; click <em>Restore Battle.net</em> in the launcher
+              (or run <code>D2VP-UseRetailBnet.cmd</code>) to return to retail Battle.net or play
+              offline.</p></details>
           <details><summary>Where do I get help or report a bug?</summary>
             <p>Join the <a href="https://discord.gg/xQXpH5Nj5">Discord</a> or open an issue on the
               <a href="https://github.com/VTSTech/D2VP-QoL/issues">GitHub repo</a>.</p></details>
@@ -328,7 +344,7 @@ d2vp.exe -w -3dfx      :: Glide renderer</code></pre>
         <h2>Ready when you are.</h2>
         <p>Download the client, point it at the realm, and toggle your QoL.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/VTSTech/D2VP-QoL/releases/latest">Download R241</a>
+          <a class="btn btn-primary" href="https://github.com/VTSTech/D2VP-QoL/releases/latest">Download R242</a>
           <a class="btn btn-ghost btn-ghost-light" href="https://discord.gg/xQXpH5Nj5">Join Discord</a>
         </div>
       </div>

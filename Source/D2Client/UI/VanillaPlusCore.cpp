@@ -206,9 +206,11 @@ static void ALTTOGGLE_WriteIniTemplate(const char* pszPath) {
         ";       else the system Saved Games location\r\n"
         ";   1 = keep saves in the game folder, .\\save next to this file\r\n"
         ";       (the folder is created on demand, the registry is not\r\n"
-        ";       touched, and existing saves are not migrated - copy your\r\n"
-        ";       .d2s/.d2x/.key/.map files over to keep them)\r\n"
-        "portable_save=0\r\n"
+        ";       touched, and existing saves are NOT migrated - copy your\r\n"
+        ";       .d2s/.d2x/.key/.map files from the retail save folder over\r\n"
+        ";       to keep them; set 0 to go back to the retail location)\r\n"
+        "; [R242] default ON (was 0 through R241).\r\n"
+        "portable_save=1\r\n"
         "\r\n"
         "; Auto gold pickup (single-player focused):\r\n"
         ";   0 = off                                 (vanilla behavior)\r\n"
@@ -258,7 +260,8 @@ static void ALTTOGGLE_WriteIniTemplate(const char* pszPath) {
         ";       over it. Applies at the wide stops (1280x720 / 1344x700 /\r\n"
         ";       1366x768 / 1920x1080) only - at 640x480 / 800x600 the vanilla slide\r\n"
         ";       is kept.\r\n"
-        "no_panel_shift=0\r\n"
+        "; [R242] default ON (was 0 through R241).\r\n"
+        "no_panel_shift=1\r\n"
         "\r\n"
         "; Mana Burn fix (D2R 2.4 parity):\r\n"
         ";   0 = retail behavior: Mana Burn unique monsters drain 256x the\r\n"
@@ -1106,8 +1109,10 @@ BOOL __stdcall PANELSHIFT_NoShiftWorld() {
         dwNoPanelShiftLastCheck = dwNow;
         if (ALTTOGGLE_BuildIniPath(szIniPath)) {
             ALTTOGGLE_EnsureIni();
-            // Missing file/section/key or a non-numeric value = 0 = vanilla.
-            gbNoPanelShiftMode = GetPrivateProfileIntA("features", "no_panel_shift", 0, szIniPath) ? 1 : 0;
+            // [R242] missing file/section/key or a non-numeric value = 1 =
+            // shift-free world (the R242 default-on; an explicit 0 keeps the
+            // retail slide). Was 0 through R241.
+            gbNoPanelShiftMode = GetPrivateProfileIntA("features", "no_panel_shift", 1, szIniPath) ? 1 : 0;
         } else {
             gbNoPanelShiftMode = 0;
         }

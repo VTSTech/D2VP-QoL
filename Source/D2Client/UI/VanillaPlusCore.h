@@ -88,9 +88,9 @@ int __stdcall VPRES_GetWideUiOffsetY();
 // quarter offsets). no_panel_shift=1 renders the world exactly like the
 // field-proven both-panels-open case (no slide, full unpanned view rect)
 // on the wide stops and lets the panel float over it; retail 640x480 /
-// 800x600 always keeps the vanilla slide. Default/missing/garbage = 0 =
-// vanilla slide (charter rule 1). Hot-reads at most every 2 s like every
-// gate.
+// 800x600 always keeps the vanilla slide. [R242] default/missing/garbage
+// = 1 = shift-free world (was 0 = vanilla slide through R241); an explicit
+// 0 keeps the retail slide. Hot-reads at most every 2 s like every gate.
 BOOL __stdcall PANELSHIFT_NoShiftWorld();
 // Split-side neutralizer for the world-draw call sites: returns 0 (= border
 // none: full-width walk rect, zero world pan, zero renderer offset - the

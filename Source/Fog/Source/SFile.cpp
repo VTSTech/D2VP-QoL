@@ -434,9 +434,10 @@ static int PORTABLESAVE_Active() {
       if (nDirLen && szExeDir[nDirLen - 1] == '\\') {
         Storm::Source::SSTR::SStrCopy(szIniPath, szExeDir, 272);
         Storm::Source::SSTR::SStrPack(szIniPath, "d2vp.ini", 272);
-        // Missing file/section/key or a non-numeric value returns the 0
-        // default = retail save resolution.
-        gbPortableSaveMode = GetPrivateProfileIntA("features", "portable_save", 0, szIniPath) ? 1 : 0;
+        // [R242] missing file/section/key or a non-numeric value returns the
+        // 1 default = portable saves (the R242 default-on; an explicit 0
+        // keeps retail save resolution). Was 0 through R241.
+        gbPortableSaveMode = GetPrivateProfileIntA("features", "portable_save", 1, szIniPath) ? 1 : 0;
       } else {
         gbPortableSaveMode = 0;
       }

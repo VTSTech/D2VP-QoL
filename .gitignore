@@ -16,3 +16,4 @@ tools/D2VP-Gateway-Backup.reg
 /build
 /tools/__pycache__
 *.map
+/tools/frames

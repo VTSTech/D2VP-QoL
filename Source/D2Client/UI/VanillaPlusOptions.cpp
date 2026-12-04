@@ -159,12 +159,16 @@ static const int VPPAGE_TEXT_BASELINE_INSET = 4;   // baseline above row bottom
 struct VPPFeatureRow {
     const char* szKey;        // d2vp.ini [features] key
     const wchar_t* wszLabel;  // row label
-    int nReadDefault;         // R144: read default while the key is missing - must match what the key's own gate assumes (0 everywhere; unlock_fps_interp's gate reads missing as 1)
+    int nReadDefault;         // R144: read default while the key is missing - must match what the key's own gate assumes (0 except unlock_fps_interp and, since R242, portable_save / no_panel_shift, whose gates read missing as 1)
 };
 static const VPPFeatureRow gaVanillaPlusRows[18] = {
     { "alt_toggle", L"Show Items Toggle", 0 },
     { "auto_gold", L"Auto Gold Pickup", 0 },
-    { "portable_save", L"Portable Saves", 0 },
+    // [R242] default-on: nReadDefault 1 so the row displays On (and the
+    // first click writes 0) when the key is missing - must match what the
+    // key's own gate assumes (PORTABLESAVE_Active reads missing as 1 since
+    // R242; was 0 through R241).
+    { "portable_save", L"Portable Saves", 1 },
     { "globe_persistent", L"Persistent Globe Text", 0 },
     { "item_ilvl", L"Item Level Tooltips", 0 },
     { "shared_stash", L"Shared Stash", 0 },  // VP: [shared-stash] track N round 1 (R67: in-game Options row - the tab is no longer ini-only)
@@ -172,7 +176,11 @@ static const VPPFeatureRow gaVanillaPlusRows[18] = {
     // The row rides the same D2VP_* bridge as the other six; the write bridge
     // already busts dwNoPanelShiftLastCheck (D2VP_ConfigReloaded), so flipping
     // it here re-reads the key on the very next PANELSHIFT_NoShiftWorld poll.
-    { "no_panel_shift", L"No Panel World Shift", 0 },
+    // [R242] default-on: nReadDefault 1 so the row displays On (and the
+    // first click writes 0) when the key is missing - must match what the
+    // key's own gate assumes (PANELSHIFT_NoShiftWorld reads missing as 1
+    // since R242; was 0 through R241).
+    { "no_panel_shift", L"No Panel World Shift", 1 },
     // VP: [manaburn-fix / R108] mana_burn_fix - the toggle is no longer
     // ini-only. The row rides the same D2VP_* bridge as the other seven
     // (the ini template block shipped with R106, so a fresh d2vp.ini already
