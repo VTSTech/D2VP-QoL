@@ -21,6 +21,12 @@ shift-item-compare, auto gold pickup and the rest ([FEATURES.md](docs/FEATURES.m
 slate). The client ships as **`d2vp.exe`**; the Vulkan `glide3x.dll` lives in its own
 repo, [Glide3xVK](https://github.com/VTSTech/Glide3xVK).
 
+Releases also bundle **`D2VP-Launcher.exe`** beside `d2vp.exe` — a standalone C Win32 GUI
+([`tools/D2VP-Launcher.c`](tools/D2VP-Launcher.c), built by
+[`tools/build-launcher.sh`](tools/build-launcher.sh)) that sets the realm, resolution,
+perspective and launch flags, and edits `d2vp.ini` without starting the game. It is
+dependency-free by policy: static mingw runtime, stock Windows DLLs only, no Python.
+
 ### The house rules
 
 These invariants keep the fork's edits pinned and reviewable. The original
@@ -28,7 +34,7 @@ These invariants keep the fork's edits pinned and reviewable. The original
 merge line (rev 152; the script lives in git history), so today the mechanical
 enforcement is:
 
-- [`tools/docs_gate.py`](tools/docs_gate.py) — 10 checks: round identity, Options-page
+- [`tools/docs_gate.py`](tools/docs_gate.py) — round identity, Options-page
   row-table invariants, FEATURES row-count parity, VP-BEGIN/VP-END **pairing on
   git-changed files** (§8) and brace/paren balance (§9), overlay-zip verification
 - [`tools/check-build.sh`](tools/check-build.sh) — the clean-clone mingw-w64 i686
@@ -38,8 +44,10 @@ enforcement is:
 The remaining rules are enforced by review and the conventions below, not by script:
 
 1. **Vanilla by default.** With no `d2vp.ini` (or a missing key) the game behaves like
-   retail 1.14d. Every feature ships **OFF**, reads a `[features]` key, hot-re-reads it
-   every ~2 s, and has a row on the Vanilla+ Options page.
+   retail 1.14d. Every feature is **opt-in** via a `[features]` key, hot-re-read every
+   ~2 s, with a row on the Vanilla+ Options page. Four ship **ON** by default — Portable
+   Saves, No Panel World Shift, Unlock FPS and FPS Interpolation — and read a *missing*
+   key as 1; an explicit `0` turns any of them off.
 2. **No balance changes, no save-format changes.** `.d2s`/`.d2x` layouts stay untouched;
    the shared stash keeps its own `_d2vp_shared.sss` and character files stay
    retail-compatible.
@@ -51,11 +59,14 @@ The remaining rules are enforced by review and the conventions below, not by scr
    the gate rows that pin it, and the suite stays green.
 5. **LF everywhere.** Merged `main` is LF-normalized; detect and preserve each file's
    ending, never mix.
-6. **The build identifies itself.** The self-ID string in `Game/Main.cpp` bumps every
-   code round; `d2boot.log` line 1 pins any exe to its round.
-7. **Single-player only.** Not designed, tested or supported for Battle.net. The repo
-   holds **no game data** — no assets, no MPQs, no copyrighted content from the original;
-   you build and run against your own 1.14d installation.
+6. **The build identifies itself.** The self-ID derives from `D2VP_ROUND` in
+   [`D2VP/d2_boot.h`](D2VP/d2_boot.h), which composes the boot line, the title/automap tag
+   and the launcher's tag — bump it once per code round; `d2boot.log` line 1 pins any exe
+   to its round.
+7. **Realm-capable.** Single-player and the private realm at `d2vp.vts-tech.org` are both
+   supported; realm-side features need their key in the D2GS's own `d2vp.ini` as well. The
+   repo holds **no game data** — no assets, no MPQs, no copyrighted content from the
+   original; you build and run against your own 1.14d installation.
 
 ### Fixing a crash
 
@@ -97,17 +108,17 @@ cmake --build build
 On Windows, `tools/build-local-win11.ps1` sets up MSYS2's i686 toolchain and runs the same
 gates CI runs. GitHub CI builds every release tag and ships the stripped
 `d2s-<sha>.exe` plus the linker map (load-bearing for crash symbolisation). Run
-[`tools/check-vanilla-plus.sh`](tools/check-vanilla-plus.sh) before opening a PR — it is
-the suite CI enforces, and green is the bar.
+[`tools/docs_gate.py`](tools/docs_gate.py) and
+[`tools/check-build.sh`](tools/check-build.sh) before opening a PR — green is the bar.
 
 ### PR checklist
 
-- [ ] gate suite green (`tools/check-vanilla-plus.sh`)
+- [ ] `tools/docs_gate.py` green and `tools/check-build.sh` builds clean
 - [ ] fork edits marked (`VP-BEGIN`/`VP-END`) or confined to fork-only TUs
 - [ ] new feature = ini key + Options row + gate rows (+ SMOKE checks if visible)
 - [ ] CHANGELOG carries one short entry
-- [ ] LF endings preserved; self-ID bumped if the PR is a code round
-- [ ] SP-only scope respected; no game data added
+- [ ] LF endings preserved; `D2VP_ROUND` bumped if the PR is a code round
+- [ ] realm-side keys documented for the D2GS; no game data added
 
 ### The docs lanes
 
@@ -119,7 +130,7 @@ puts one line in the human lane and the detail in the agent lane.
 
 ## If you want to help port the game to Linux
 
-Goal 3 lives on the **[`linux` branch](https://github.com/VTSTech/D2VP-QoL/tree/linux)**:
+Goal 2 lives on the **[`linux` branch](https://github.com/VTSTech/D2VP-QoL/tree/linux)**:
 **`d2linux`**, a native Linux ELF that *is* the game host — no Windows, no Wine, no PE.
 It shares `main`'s recovered game source but swaps the Windows host layer for an SDL3
 one ([`platform/linux/`](https://github.com/VTSTech/D2VP-QoL/tree/linux/platform/linux)
@@ -133,5 +144,5 @@ branch off `linux` and start from its docs, not from `main`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE); code under `thirdparty/` keeps its own license. By
+MIT — see [LICENSE](LICENSE); code under `3rdparty/` keeps its own license. By
 contributing you agree your work is released under it.
