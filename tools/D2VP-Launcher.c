@@ -17,6 +17,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shellapi.h>   /* ShellExecuteA - links, comes with shell32.dll */
+#include <urlmon.h>     /* URLDownloadToFileA - the shader pack download */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -346,6 +347,32 @@ static const VPFeature g_aFeatures[] = {
 #define ID_OPT_CLOSE  301
 #define ID_RES_COMBO  302
 #define ID_PERSPECTIVE 303
+#define ID_INSTALL_SHADERS 304
+#define ID_CONFIG_SHADERS  305
+#define ID_SHADER_ACTIVE   306
+#define ID_SHADERS_CLOSE   308
+#define ID_SHADER_SLOT_BASE 310   /* 310..317 = preset_1..8 */
+
+/* d2slangvk.conf (Glide3xVK) - the preset list is discovered by scanning
+ * <game>\shaders for every .slangp, so any installed pack works and the
+ * list always matches what is actually on disk. "None" is the empty active
+ * preset (no shader). */
+/* The slang-shaders pack carries ~2700 .slangp files, so the preset cap is
+ * generous; the directory walk only needs a small stack. Both buffers are
+ * static (not stack) to keep the default 1 MB stack untouched. */
+#define SHADER_MAX 4096
+#define SHADER_SLOTS 8      /* d2slangvk.conf supports exactly 8 presets */
+#define SHADER_DIR_MAX 256
+static char g_aShaderPresets[SHADER_MAX][MAX_PATH];
+static int  g_nShaderCount = 0;
+
+#define SHADER_ZIP_URL \
+    "https://github.com/libretro/slang-shaders/archive/refs/heads/master.zip"
+
+/* Not in every mingw winuser.h. */
+#ifndef CB_SETMINVISIBLE
+#define CB_SETMINVISIBLE 0x0142
+#endif
 
 
 static char g_szIniPath[MAX_PATH];
@@ -462,6 +489,195 @@ static void ini_set_int(const char *section, const char *key, int nValue) {
     free(out); free(buf);
 }
 
+/* ---------------- Configure Shaders panel ------------------------------- */
+
+/* Defined with the shader helpers below; used by the panel. */
+static int  scan_shaders(void);
+static void read_shader_conf(int *pnActive, int *pnSlots);
+static BOOL write_shader_conf(int nActive, const int *pnSlots);
+
+static HWND g_hShaders;
+
+static LRESULT CALLBACK ShadersProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+    case WM_CREATE: {
+        g_hShaders = hWnd;
+        int y = 12;
+        mk_label(hWnd, "Configure Shaders", 10, y, 300, 24, g_hBold); y += 28;
+
+        int nFound = scan_shaders();
+
+        if (nFound <= 0) {
+            mk_label(hWnd, "No shaders found in shaders\\ - click Install libretro Shaders first.",
+                     10, y, 450, 18, g_hFont);
+            y += 30;
+            mk_button(hWnd, "Close", 160, y, 130, 28, ID_SHADERS_CLOSE);
+            return 0;
+        }
+
+        /* Seed from the existing d2slangvk.conf so the panel shows what is
+         * actually set, not the scan order. */
+        int nCurActive = -1;
+        int aCurSlots[SHADER_SLOTS];
+        read_shader_conf(&nCurActive, aCurSlots);
+
+        char szCount[96];
+        _snprintf(szCount, sizeof(szCount),
+                  "%d shaders found - writes d2slangvk.conf next to d2vp.exe", nFound);
+        mk_label(hWnd, szCount, 10, y, 450, 18, g_hFont);
+        y += 26;
+
+        /* Fill one combo: "None" + every shader found. Returns the index of
+         * nWant (the current value) so each row can be seeded. */
+        /* Active preset (preset=) - full width across both columns. */
+        mk_label(hWnd, "Active preset", 10, y, 120, 20, g_hFont);
+        HWND hActive = CreateWindowExA(0, "COMBOBOX", NULL,
+                                       WS_CHILD | WS_VISIBLE | WS_TABSTOP |
+                                       CBS_DROPDOWNLIST | WS_VSCROLL,
+                                       140, y, 300, 320, hWnd,
+                                       (HMENU)(INT_PTR)ID_SHADER_ACTIVE, NULL, NULL);
+        SendMessageA(hActive, WM_SETFONT, (WPARAM)g_hFont, TRUE);
+        SendMessageA(hActive, CB_ADDSTRING, 0, (LPARAM)"None (no shader)");
+        for (int i = 0; i < nFound; i++) {
+            /* Last backslash only: show "smaa+linear.slangp", not the path.
+             * (strchr would leave "anti-aliasing\smaa+linear.slangp".) */
+            const char *p = strrchr(g_aShaderPresets[i], '\\');
+            SendMessageA(hActive, CB_ADDSTRING, 0,
+                         (LPARAM)(p ? p + 1 : g_aShaderPresets[i]));
+        }
+        /* 0 = "None"; a stored shader is at index+1. */
+        SendMessageA(hActive, CB_SETCURSEL,
+                     (WPARAM)(nCurActive >= 0 ? nCurActive + 1 : 0), 0);
+        SendMessageA(hActive, CB_SETMINVISIBLE, (WPARAM)12, 0);
+        y += 32;
+
+        /* Eight preset_N rows, two columns of four. */
+        for (int i = 0; i < SHADER_SLOTS; i++) {
+            int col = i / 4;          /* 0 = left (slots 1-4), 1 = right (5-8) */
+            int row = i % 4;
+            int xLabel = 10 + col * 245;
+            int xCombo = xLabel + 60;
+            int yRow = y + row * 32;
+
+            char szLabel[16];
+            _snprintf(szLabel, sizeof(szLabel), "Preset %d", i + 1);
+            mk_label(hWnd, szLabel, xLabel, yRow, 56, 20, g_hFont);
+
+            HWND hCombo = CreateWindowExA(0, "COMBOBOX", NULL,
+                                          WS_CHILD | WS_VISIBLE | WS_TABSTOP |
+                                          CBS_DROPDOWNLIST | WS_VSCROLL,
+                                          xCombo, yRow, 165, 320, hWnd,
+                                          (HMENU)(INT_PTR)(ID_SHADER_SLOT_BASE + i),
+                                          NULL, NULL);
+            SendMessageA(hCombo, WM_SETFONT, (WPARAM)g_hFont, TRUE);
+            SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)"None");
+            for (int j = 0; j < nFound; j++) {
+                const char *p = strrchr(g_aShaderPresets[j], '\\');
+                SendMessageA(hCombo, CB_ADDSTRING, 0,
+                             (LPARAM)(p ? p + 1 : g_aShaderPresets[j]));
+            }
+            /* Seed from the file: 0 = "None", else index+1. */
+            SendMessageA(hCombo, CB_SETCURSEL,
+                         (WPARAM)(aCurSlots[i] >= 0 ? aCurSlots[i] + 1 : 0), 0);
+            SendMessageA(hCombo, CB_SETMINVISIBLE, (WPARAM)12, 0);
+        }
+        y += 4 * 32 + 8;
+
+        y += 4;
+        mk_label(hWnd, "In game (Glide3xVK renderer, -3dfx):", 10, y, 480, 18, g_hBold);
+        y += 22;
+        mk_label(hWnd, "Shift+V opens the Glide3xVK overlay menu - browse and select the",
+                 10, y, 480, 18, g_hFont);
+        y += 20;
+        mk_label(hWnd, "active shader there without restarting.",
+                 10, y, 480, 18, g_hFont);
+        y += 20;
+        mk_label(hWnd, "Ctrl+Left / Ctrl+Right Arrow cycles the presets.",
+                 10, y, 480, 18, g_hFont);
+        y += 28;
+
+        mk_button(hWnd, "Save", 160, y, 130, 28, ID_SHADERS_CLOSE);
+        return 0;
+    }
+    case WM_COMMAND: {
+        int id = LOWORD(wParam);
+        if (id == ID_SHADERS_CLOSE) {
+            /* Active preset -> preset= (-1 = None). The list is rescanned so
+             * indices stay valid, then each of the 8 rows is read. */
+            int nSel = (int)SendMessageA(GetDlgItem(hWnd, ID_SHADER_ACTIVE),
+                                         CB_GETCURSEL, 0, 0);
+            scan_shaders();
+            int aSlots[SHADER_SLOTS];
+            for (int i = 0; i < SHADER_SLOTS; i++) {
+                int nRow = (int)SendMessageA(
+                    GetDlgItem(hWnd, ID_SHADER_SLOT_BASE + i), CB_GETCURSEL, 0, 0);
+                aSlots[i] = nRow - 1;      /* 0 = "None" -> -1 */
+            }
+            if (!write_shader_conf(nSel - 1, aSlots)) {
+                MessageBoxA(hWnd, "Could not write d2slangvk.conf.",
+                            "D2VP Launcher", MB_OK | MB_ICONERROR);
+                return 0;
+            }
+            DestroyWindow(hWnd);
+            g_hShaders = NULL;
+            return 0;
+        }
+        return 0;
+    }
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
+        SetTextColor((HDC)wParam, CLR_FG);
+        SetBkColor((HDC)wParam, CLR_BG);
+        return (LRESULT)g_hBrushBg;
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+        SetTextColor((HDC)wParam, CLR_FG);
+        SetBkColor((HDC)wParam, CLR_BG);
+        return (LRESULT)g_hBrushBg;
+    case WM_DRAWITEM: {
+        DRAWITEMSTRUCT *p = (DRAWITEMSTRUCT *)lParam;
+        HDC hdc = p->hDC;
+        RECT rc = p->rcItem;
+        HBRUSH hBg = CreateSolidBrush(CLR_BG);
+        FillRect(hdc, &rc, hBg);
+        DeleteObject(hBg);
+        HPEN hPen = CreatePen(PS_SOLID, 1, CLR_FG);
+        HGDIOBJ hOldPen = SelectObject(hdc, hPen);
+        HGDIOBJ hOldBr = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+        Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
+        SelectObject(hdc, hOldPen);
+        SelectObject(hdc, hOldBr);
+        DeleteObject(hPen);
+        char text[128];
+        GetWindowTextA(p->hwndItem, text, sizeof(text));
+        HFONT hOldFont = (HFONT)SelectObject(hdc, g_hFont);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, CLR_FG);
+        DrawTextA(hdc, text, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        SelectObject(hdc, hOldFont);
+        return TRUE;
+    }
+    case WM_CLOSE:
+        DestroyWindow(hWnd);
+        g_hShaders = NULL;
+        return 0;
+    }
+    return DefWindowProcA(hWnd, msg, wParam, lParam);
+}
+
+static void open_shaders(void) {
+    if (g_hShaders) {
+        SetForegroundWindow(g_hShaders);
+        return;
+    }
+    /* Content ends at y~356; 400 leaves ~361 of client (caption + borders
+     * take ~39) - a small margin below Save, no dead space. */
+    HWND hWnd = CreateWindowExA(0, "D2VPShaders", "Configure Shaders",
+        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+        CW_USEDEFAULT, CW_USEDEFAULT, 500, 400, g_hWnd, NULL, NULL, NULL);
+    if (hWnd) ShowWindow(hWnd, SW_SHOW);
+}
+
 /* ---------------- Vanilla+QoL options panel ----------------------------- */
 
 static HWND g_hOptions;
@@ -568,6 +784,255 @@ static void open_options(void) {
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
         CW_USEDEFAULT, CW_USEDEFAULT, 470, 400, g_hWnd, NULL, NULL, NULL);
     if (hWnd) ShowWindow(hWnd, SW_SHOW);
+}
+
+/* ---------------- libretro shaders --------------------------------------- */
+
+/* Run a command line, wait for it, return the exit code (or 1 on failure). */
+static DWORD run_wait(const char *cmd, DWORD dwTimeoutMs) {
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof(si)); si.cb = sizeof(si);
+    ZeroMemory(&pi, sizeof(pi));
+    if (!CreateProcessA(NULL, (LPSTR)cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW,
+                        NULL, NULL, &si, &pi)) {
+        return 1;
+    }
+    WaitForSingleObject(pi.hProcess, dwTimeoutMs);
+    DWORD dwExit = 1;
+    GetExitCodeProcess(pi.hProcess, &dwExit);
+    CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    return dwExit;
+}
+
+/* Download the libretro slang-shaders pack and unpack shaders\ into the game
+ * folder. Uses URLDownloadToFile (urlmon) + the stock tar.exe (Win10 1803+),
+ * both part of Windows - no extra dependencies.
+ * Returns TRUE on success; on failure szErr receives a short reason. */
+static BOOL install_shaders(char *szErr, DWORD nErrSize) {
+    char szDir[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, szDir, MAX_PATH);
+    if (!n || n >= MAX_PATH) { _snprintf(szErr, nErrSize, "no game folder"); return FALSE; }
+    char *slash = strrchr(szDir, '\\');
+    if (slash) slash[1] = '\0';
+
+    char szTemp[MAX_PATH], szZip[MAX_PATH], szLog[MAX_PATH];
+    GetTempPathA(MAX_PATH, szTemp);
+    _snprintf(szZip, sizeof(szZip), "%sd2vp-slang-shaders.zip", szTemp);
+    _snprintf(szLog, sizeof(szLog), "%sd2vp-shader-unpack.log", szTemp);
+
+    /* --- download --- */
+    _snprintf(szErr, nErrSize, "download failed");
+    if (FAILED(URLDownloadToFileA(NULL, SHADER_ZIP_URL, szZip, 0, NULL))) {
+        _snprintf(szErr, nErrSize, "download failed (no internet?)");
+        return FALSE;
+    }
+
+    /* A 404/HTML error page downloads "successfully" - check the zip magic
+     * so the message says so instead of blaming the unpack. */
+    {
+        HANDLE h = CreateFileA(szZip, GENERIC_READ, FILE_SHARE_READ, NULL,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h == INVALID_HANDLE_VALUE) {
+            _snprintf(szErr, nErrSize, "download produced no file");
+            return FALSE;
+        }
+        BYTE head[2] = { 0, 0 };
+        DWORD rd = 0;
+        ReadFile(h, head, 2, &rd, NULL);
+        CloseHandle(h);
+        if (rd != 2 || head[0] != 'P' || head[1] != 'K') {
+            DeleteFileA(szZip);
+            _snprintf(szErr, nErrSize,
+                      "download was not a zip (GitHub may have moved the pack)");
+            return FALSE;
+        }
+    }
+
+    /* --- unpack ---
+     * The repo root holds the shader categories directly (anti-aliasing/,
+     * crt/, edge-smoothing/ ... 49 of them) under a single top-level
+     * "slang-shaders-master/" folder. --strip-components=1 removes that
+     * wrapper, so extracting INTO "<game>\shaders" yields the layout the
+     * presets expect: shaders\anti-aliasing\smaa+linear.slangp etc.
+     * (Extracting into the game root instead scatters 49 folders there.)
+     * Options first, then the archive: bsdtar (tar.exe) is strict about a
+     * bare "-xf" followed by more switches in some builds. stderr goes to a
+     * log so a failure can report the real reason.
+     * NOTE: szDir ends with a backslash, and a trailing backslash inside a
+     * quoted cmd.exe argument escapes the closing quote ("...Diablo II\"),
+     * which breaks the command. Copy it and drop the trailing separator. */
+    char szDirNoSlash[MAX_PATH];
+    _snprintf(szDirNoSlash, sizeof(szDirNoSlash), "%s", szDir);
+    size_t nDirLen = strlen(szDirNoSlash);
+    if (nDirLen && (szDirNoSlash[nDirLen - 1] == '\\' || szDirNoSlash[nDirLen - 1] == '/'))
+        szDirNoSlash[nDirLen - 1] = '\0';
+
+    char szShaderDir[MAX_PATH];
+    _snprintf(szShaderDir, sizeof(szShaderDir), "%s\\shaders", szDirNoSlash);
+    CreateDirectoryA(szShaderDir, NULL);   /* tar needs the target to exist */
+
+    char cmd[2 * MAX_PATH + 256];
+    _snprintf(cmd, sizeof(cmd),
+              "cmd.exe /c tar.exe --strip-components=1 -xf \"%s\" -C \"%s\" > \"%s\" 2>&1",
+              szZip, szShaderDir, szLog);
+    DWORD dwExit = run_wait(cmd, 600000);   /* the pack is large; allow 10 min */
+    DeleteFileA(szZip);
+
+    if (dwExit != 0) {
+        /* Surface the first line of tar's own output. */
+        char szDetail[192] = "";
+        FILE *lf = fopen(szLog, "r");
+        if (lf) {
+            if (fgets(szDetail, sizeof(szDetail), lf)) {
+                char *nl = strpbrk(szDetail, "\r\n");
+                if (nl) *nl = '\0';
+            }
+            fclose(lf);
+        }
+        if (szDetail[0])
+            _snprintf(szErr, nErrSize, "unpack failed: %s", szDetail);
+        else
+            _snprintf(szErr, nErrSize,
+                      "unpack failed (tar.exe missing or timed out)");
+        DeleteFileA(szLog);
+        return FALSE;
+    }
+    DeleteFileA(szLog);
+
+    _snprintf(szErr, nErrSize, "ok");
+    return TRUE;
+}
+
+/* The game folder (with a trailing backslash) - resolved once per call. */
+static BOOL game_dir(char *szDir, DWORD nSize) {
+    DWORD n = GetModuleFileNameA(NULL, szDir, nSize);
+    if (!n || n >= nSize) return FALSE;
+    char *slash = strrchr(szDir, '\\');
+    if (slash) slash[1] = '\0';
+    return TRUE;
+}
+
+/* Recursively collect every .slangp under <game>\shaders into
+ * g_aShaderPresets, stored as "shaders\sub\file.slangp" (relative, with
+ * backslashes - the form d2slangvk.conf uses). Returns the count. */
+static int scan_shaders(void) {
+    g_nShaderCount = 0;
+    char szRoot[MAX_PATH];
+    if (!game_dir(szRoot, sizeof(szRoot))) return 0;
+    char szStart[MAX_PATH];
+    _snprintf(szStart, sizeof(szStart), "%sshaders", szRoot);
+
+    /* Walk with an explicit stack of relative subpaths (static: SHADER_DIR_MAX
+     * is small, but keeping it off the stack is cheap insurance). */
+    static char stack[SHADER_DIR_MAX][MAX_PATH];
+    int nStack = 0;
+    _snprintf(stack[nStack++], sizeof(stack[0]), "shaders");
+
+    while (nStack > 0 && g_nShaderCount < SHADER_MAX) {
+        char szRel[MAX_PATH];
+        _snprintf(szRel, sizeof(szRel), "%s", stack[--nStack]);
+        char szFind[MAX_PATH];
+        _snprintf(szFind, sizeof(szFind), "%s\\%s\\*", szRoot, szRel);
+
+        WIN32_FIND_DATAA fd;
+        HANDLE h = FindFirstFileA(szFind, &fd);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0)
+                continue;
+            char szChild[MAX_PATH];
+            _snprintf(szChild, sizeof(szChild), "%s\\%s", szRel, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                if (nStack < SHADER_DIR_MAX)
+                    _snprintf(stack[nStack++], sizeof(stack[0]), "%s", szChild);
+            } else {
+                size_t nLen = strlen(fd.cFileName);
+                if (nLen > 7 && _stricmp(fd.cFileName + nLen - 7, ".slangp") == 0) {
+                    if (g_nShaderCount < SHADER_MAX)
+                        _snprintf(g_aShaderPresets[g_nShaderCount++],
+                                  MAX_PATH, "%s", szChild);
+                }
+            }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    return g_nShaderCount;
+}
+
+/* Index of a stored preset path in the scanned list, or -1. */
+static int shader_index_of(const char *szPath) {
+    if (!szPath || !szPath[0]) return -1;
+    for (int i = 0; i < g_nShaderCount; i++) {
+        if (_stricmp(g_aShaderPresets[i], szPath) == 0) return i;
+    }
+    return -1;
+}
+
+/* Read an existing d2slangvk.conf so the panel can show what is actually set.
+ * pnActive receives the preset= index (-1 = none/not found);
+ * pnSlots receives 8 preset_N indices (-1 = empty/not found).
+ * A missing file leaves everything at -1. */
+static void read_shader_conf(int *pnActive, int *pnSlots) {
+    *pnActive = -1;
+    for (int i = 0; i < SHADER_SLOTS; i++) pnSlots[i] = -1;
+
+    char szDir[MAX_PATH];
+    if (!game_dir(szDir, sizeof(szDir))) return;
+    char szPath[MAX_PATH];
+    _snprintf(szPath, sizeof(szPath), "%sd2slangvk.conf", szDir);
+
+    FILE *f = fopen(szPath, "rb");
+    if (!f) return;
+    char line[1024];
+    while (fgets(line, sizeof(line), f)) {
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\r' || line[n - 1] == '\n')) line[--n] = '\0';
+        if (strncmp(line, "preset=", 7) == 0) {
+            *pnActive = shader_index_of(line + 7);
+        } else if (strncmp(line, "preset_", 7) == 0) {
+            int nSlot = 0;
+            if (sscanf(line + 7, "%d=", &nSlot) == 1 &&
+                nSlot >= 1 && nSlot <= SHADER_SLOTS) {
+                char *pVal = strchr(line, '=');
+                pnSlots[nSlot - 1] = shader_index_of(pVal ? pVal + 1 : "");
+            }
+        }
+    }
+    fclose(f);
+}
+
+/* Write d2slangvk.conf (Glide3xVK). The wrapper supports exactly 8 list
+ * entries, so preset_1..8 are written - never the whole scan.
+ *   nActive = index into g_aShaderPresets for preset= (-1 = none)
+ *   pnSlots = 8 indices, one per preset_N (-1 = leave that slot empty)
+ * Opened BINARY: in text mode "w" Windows turns each "\r\n" into
+ * "\r\r\n", which is what produced the wrong line endings. */
+static BOOL write_shader_conf(int nActive, const int *pnSlots) {
+    char szDir[MAX_PATH];
+    if (!game_dir(szDir, sizeof(szDir))) return FALSE;
+    char szPath[MAX_PATH];
+    _snprintf(szPath, sizeof(szPath), "%sd2slangvk.conf", szDir);
+
+    FILE *f = fopen(szPath, "wb");
+    if (!f) return FALSE;
+    fprintf(f, "[slangvk]\r\n");
+    fprintf(f, "preset=%s\r\n",
+            (nActive >= 0 && nActive < g_nShaderCount) ? g_aShaderPresets[nActive] : "");
+    for (int i = 0; i < SHADER_SLOTS; i++) {
+        int nIdx = pnSlots[i];
+        if (nIdx >= 0 && nIdx < g_nShaderCount)
+            fprintf(f, "preset_%d=%s\r\n", i + 1, g_aShaderPresets[nIdx]);
+        else
+            fprintf(f, "preset_%d=\r\n", i + 1);
+    }
+    fprintf(f, "vsync=1\r\n");
+    fprintf(f, "base_res=1x\r\n");
+    fprintf(f, "controller=0\r\n");
+    fprintf(f, "scale=stretch\r\n");
+    fprintf(f, "aspect=16:9\r\n");
+    fclose(f);
+    return TRUE;
 }
 
 /* ---------------- game discovery + launch ------------------------------- */
@@ -692,7 +1157,11 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
         /* Buttons centered: total width 170+10+140 = 320, form 450 -> x = 65. */
         mk_button(hWnd, "Use d2vp.vts-tech.org", 65, y, 170, 26, ID_SETREALM);
         mk_button(hWnd, "Restore Battle.net",    245, y, 140, 26, ID_RESTORE); y += 34;
-        mk_button(hWnd, "Vanilla+QoL Options",   65, y, 320, 28, ID_OPTIONS); y += 36;
+        mk_button(hWnd, "Vanilla+QoL Options",   65, y, 320, 28, ID_OPTIONS); y += 34;
+        /* Shader buttons side by side: 155 + 10 + 155 = 320, x = 65. */
+        mk_button(hWnd, "Install libretro Shaders", 65, y, 155, 28, ID_INSTALL_SHADERS);
+        mk_button(hWnd, "Configure Shaders",       230, y, 155, 28, ID_CONFIG_SHADERS);
+        y += 36;
         mk_button(hWnd, "Play D2VP",             65, y, 320, 30, ID_LAUNCH);
         /* Attribution, centered under the buttons; the two URLs are links. */
         y += 30 + 12;
@@ -791,6 +1260,23 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             do_launch();
         } else if (id == ID_OPTIONS) {
             open_options();
+        } else if (id == ID_CONFIG_SHADERS) {
+            open_shaders();
+        } else if (id == ID_INSTALL_SHADERS) {
+            char szErr[128];
+            install_shaders(szErr, sizeof(szErr));
+            if (strcmp(szErr, "ok") == 0) {
+                MessageBoxA(hWnd,
+                    "libretro shaders installed.\n"
+                    "Open Configure Shaders to pick one, then restart D2VP.",
+                    "D2VP Launcher", MB_OK | MB_ICONINFORMATION);
+            } else {
+                char szMsg[256];
+                _snprintf(szMsg, sizeof(szMsg),
+                    "Could not install the shaders:\n%s\n"
+                    "Check your internet connection and try again.", szErr);
+                MessageBoxA(hWnd, szMsg, "D2VP Launcher", MB_OK | MB_ICONERROR);
+            }
         } else if (HIWORD(wParam) == STN_CLICKED) {
             /* Static link controls report clicks here (SS_NOTIFY). */
             open_link(id);
@@ -842,13 +1328,22 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     oc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     if (!RegisterClassA(&oc)) return 1;
 
+    WNDCLASSA sc;
+    ZeroMemory(&sc, sizeof(sc));
+    sc.lpfnWndProc   = ShadersProc;
+    sc.hInstance     = hInst;
+    sc.lpszClassName = "D2VPShaders";
+    sc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    sc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+    if (!RegisterClassA(&sc)) return 1;
+
     /* Tall enough for banner (240) + spaced form (~290) + margins. */
     char szTitle[128];
     _snprintf(szTitle, sizeof(szTitle), "D2VP Launcher  -  %s", D2VP_BUILD_TAG);
     HWND hWnd = CreateWindowExA(0, "D2VPLauncher", szTitle,
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        /* 780 leaves ~741 of client height (caption + borders take ~39). */
-        CW_USEDEFAULT, CW_USEDEFAULT, 470, 780, NULL, NULL, hInst, NULL);
+        /* 820 leaves ~781 of client height (caption + borders take ~39). */
+        CW_USEDEFAULT, CW_USEDEFAULT, 470, 820, NULL, NULL, hInst, NULL);
     if (hWnd) {
         HICON hIcon = LoadIconA(hInst, MAKEINTRESOURCEA(1));
         if (hIcon) {

@@ -63,5 +63,5 @@ ROUND="$(sed -n 's/^#define D2VP_ROUND "\([0-9]*\)".*/\1/p' "$BOOT_H")"
 i686-w64-mingw32-g++ -O2 -mwindows -static -static-libgcc -static-libstdc++ \
     -DD2VP_BUILD_TAG="\"D2VP-R${ROUND}\"" \
     "$HERE/D2VP-Launcher.c" "$HERE/launcher.res" \
-    -o "$OUT" -lshell32
+    -o "$OUT" -lurlmon
 echo "built $OUT ($(du -h "$OUT" | cut -f1)) - zero dependency - D2VP-R${ROUND}"
