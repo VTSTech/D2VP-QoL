@@ -9,15 +9,29 @@ build self-IDs `Vanilla+0.0.x-Ryy`; the first `d2boot.log` line pins any shipped
 its source round. Per-tag notes: the
 [releases page](https://github.com/VTSTech/D2VP-QoL/releases).
 
+- **R243 — shaders from the launcher** (installing the libretro pack and pointing
+  Glide3xVK at a preset used to need a separate `install_shaders.cmd` and a hand-edited
+  config: the launcher now does both. **Install libretro Shaders** downloads
+  [libretro/slang-shaders](https://github.com/libretro/slang-shaders) via `URLDownloadToFile`
+  and unpacks `shaders\` with the stock `tar.exe` (`--strip-components=1`, extracted *into*
+  `shaders\` — the repo root holds the 49 categories directly, so extracting into the game
+  root scattered them). **Configure Shaders** writes `d2slangvk.conf`: an *active preset*
+  dropdown plus **one dropdown per `preset_N` slot** (8, the wrapper's limit — never the
+  whole 2668-file scan), each listing every `.slangp` by filename. The panel seeds from the
+  existing file, and the writer opens binary so the CRLF endings are correct (text mode was
+  emitting `\r\r\n`). In game with `-3dfx`, **Shift+V** opens the Glide3xVK overlay and
+  **Ctrl+←/→** cycles presets. Launcher stays zero-dependency — `urlmon.dll` is stock
+  Windows, static mingw runtime.)
+
 - **R242 — non-dev realm setup + two defaults flipped on** (a private realm was only
   reachable by running a PowerShell script — execution policy and "run a .ps1" friction
-  stop non-developers cold: a **GUI launcher** (`tools/D2VP-Launcher.exe`, source
+  stop non-developers cold: a **GUI launcher** (`D2VP-Launcher.exe`, bundled at the release root next to `d2vp.exe`; source
   `D2VP-Launcher.c`, pure C Win32, zero-dependency, ~8.5 MB) shows the
   current realm, points the client at `d2vp.vts-tech.org` or restores the retail
   gateways, and starts the game with `-w`/`-nointro`/`-3dfx`/`-skiptobnet`/`-act1`…`-act5`;
   it also carries a **Resolution** dropdown (640x480 … 1920x1080) and a **Perspective**
   toggle (both HKCU DWORDs), plus a **Vanilla+QoL Options** panel that edits all 19
-  `d2vp.ini` keys. `tools\D2VP-JoinRealm.cmd` and `tools\D2VP-UseRetailBnet.cmd`
+  `d2vp.ini` keys. The repo's `tools\D2VP-JoinRealm.cmd` and `tools\D2VP-UseRetailBnet.cmd`
   are double-clickable, self-elevating only when the shell is not elevated, HKCU-only, and
   write/remove the same two values the launcher writes itself — the
   *Override Battle.net gateways* `REG_MULTI_SZ` blob (`1009`/`01`/`<dns>`/`0`/`<name>`) and

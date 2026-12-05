@@ -41,7 +41,7 @@
     { icon: "🎲", name: "Gamble Refresh", key: "gamble_refresh",
       desc: "The gamble panel's blank 3rd slot becomes a Refresh button that re-rolls the vendor's whole inventory — Gheed, Elzix, Alkor, Jamella and Larzuk." },
     { icon: "🌈", name: "Shader Overlay", key: "Shift+V · -3dfx",
-      desc: "Run with -3dfx for the bundled Glide3xVK renderer, then press Shift+V to browse and switch libretro shaders live. Libretro shader install scripts are included." }
+      desc: "The launcher installs the libretro shader pack and writes d2slangvk.conf for you. Run with -3dfx, then press Shift+V to browse and switch shaders live; Ctrl+Left/Right cycles presets." }
   ];
 
   function el(tag, cls, html) {

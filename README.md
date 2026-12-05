@@ -13,7 +13,7 @@
        width="88" height="31" alt="Made Openly: Mostly AI">
 </a>
 
-[![Release](https://img.shields.io/badge/release-0.0.9--R242-8f2b2b)](https://github.com/VTSTech/D2VP-QoL/releases/latest)
+[![Release](https://img.shields.io/badge/release-0.0.9--R243-8f2b2b)](https://github.com/VTSTech/D2VP-QoL/releases/latest)
 [![Build](https://github.com/VTSTech/D2VP-QoL/actions/workflows/build.yml/badge.svg)](https://github.com/VTSTech/D2VP-QoL/actions/workflows/build.yml)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/xQXpH5Nj5)
 
@@ -37,6 +37,7 @@ Diablo II: Lord of Destruction 1.14d with a crash-fix and Quality-of-Life layer 
 - **Resolution** — 640x480, 800x600, 1280x720, 1344x700, 1366x768, 1920x1080
 - **Battle.net realm** — shows the current gateway, one click to point at **d2vp.vts-tech.org**, one click to restore retail Battle.net
 - **Vanilla+QoL Options** — every `d2vp.ini` key as a toggle, written straight to the file (the game hot-reloads within ~2 s)
+- **Shaders** — **Install libretro Shaders** downloads the [slang-shaders](https://github.com/libretro/slang-shaders) pack into `shaders\`; **Configure Shaders** writes `d2slangvk.conf` (active preset + all eight `preset_N` slots, seeded from the existing file). In game with `-3dfx`: **Shift+V** opens the Glide3xVK overlay to switch shaders live, **Ctrl+←/→** cycles presets
 
 It ships in the release archive beside `d2vp.exe` — nothing to install, nothing to run first.
 
