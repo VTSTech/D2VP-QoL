@@ -2131,20 +2131,30 @@ void __fastcall CleanUpClient(::SGAMEDATA * pGame, uint32_t nClientId, int32_t b
           strcpy(szCharName, pFoundClient->szCharName);
           QServerClientBucketById[nClientId & 0xff] = pFoundClient->pServerNext;
         } else {
-          nNextClientNo = pFoundClient->pServerNext->nClientNo;
-          while (nNextClientNo != nClientId) {
+          /* VP-BEGIN [issue #42]: the by-ID walk must not run off the end.
+           * The old loop dereferenced pServerNext with no NULL guard and only
+           * checked afterwards (Halt 0x4ef) - a client already unlinked from
+           * the chain walked past the tail, and the check then declared an
+           * unrecoverable error and exit(-1). CleanUpClient is idempotent
+           * teardown (it runs on every disconnect, and a second or partial
+           * pass legitimately finds the entry gone), so a miss means
+           * "already removed": keep the name for the rest of the cleanup and
+           * skip the unlink. Same reasoning as the by-name fix above. */
+          BOOL bFoundById = FALSE;
+          while (pFoundClient->pServerNext) {
+            if (pFoundClient->pServerNext->nClientNo == nClientId) {
+              strcpy(szCharName, pFoundClient->pServerNext->szCharName);
+              pFoundClient->pServerNext = pFoundClient->pServerNext->pServerNext;
+              bFoundById = TRUE;
+              break;
+            }
             pFoundClient = pFoundClient->pServerNext;
-            nNextClientNo = pFoundClient->pServerNext->nClientNo;
           }
-
-          if (!pFoundClient->pServerNext) {
-            Fog::Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x4ef);
-            exit(-1);
+          if (!bFoundById) {
+            D2BOOT_MarkFmt("CleanUpClient: client %u not in by-id bucket - already removed",
+                           (unsigned)nClientId); // [d2boot]
           }
-
-          szSrcName = pFoundClient->pServerNext->szCharName;
-          strcpy(szCharName, szSrcName);
-          pFoundClient->pServerNext = pFoundClient->pServerNext->pServerNext;
+          /* VP-END [issue #42] */
         }
       }
 
