@@ -1448,6 +1448,21 @@ char * __fastcall NET_SID_CLIENT_IncomingPacketHandlerLoop(char * pBytes, size_t
     char* pEnd = pBytes + nSize;
     do {
       uint32_t wPacketSize;
+      // VP-BEGIN [issue #42]: pScanPtr must NEVER pass pEnd.
+      // pScanPtr += wPacketSize below is driven by a length field read off the
+      // wire, so a corrupt/attacker-supplied wPacketSize (a garbled 0x9C item
+      // packet is enough) walks the cursor past the end. Every "bytes left"
+      // expression here then underflows: (size_t)(pEnd - pScanPtr) becomes a
+      // ~4 GB memmove length, and the returned pBytes + (negative) lands BEFORE
+      // pBytes, so BnetReadFunction computes a negative nBufPos and the next
+      // recv runs as recv(sock, chRecvBuf + negative, 0x2000 + |negative|) -
+      // the AV WRITE in WSASocket2_Read (crash report 20261204-220213,
+      // frame #0 WSASocket2_Read+0xAE, frame #1 IncomingPacketHandlerLoop+0x39B).
+      // Clamping to pEnd keeps the remainder at 0 and the contract intact:
+      // return one past the last fully consumed byte, never outside the buffer.
+      if (pScanPtr > pEnd) {
+        pScanPtr = pEnd;
+      }
       if (*pScanPtr != -1) {
         do {
           if (pEnd - pScanPtr <= 0) {
@@ -1456,6 +1471,10 @@ char * __fastcall NET_SID_CLIENT_IncomingPacketHandlerLoop(char * pBytes, size_t
           pScanPtr++;
         } while (*pScanPtr != -1);
       }
+      if (pScanPtr > pEnd) {
+        pScanPtr = pEnd;
+      }
+      // VP-END [issue #42]
       if ((int)(pEnd - pScanPtr) < 0x4 || (wPacketSize = (uint32_t)*(uint16_t*)(pScanPtr + 2) , (int)(pEnd - pScanPtr) < (int)wPacketSize)) {
         memmove(pBytes, pScanPtr, (size_t)(pEnd - pScanPtr));
         return pBytes + (pEnd - pScanPtr);
@@ -1667,6 +1686,18 @@ void __stdcall BnetReadFunction(uint32_t dwThreadParam) {
           D2BOOT_MarkFmt("BNet: recv head[%u]: %s", uHexLen, szHexHead); // [d2boot]
         }
         nBufPos = (int)NET_SID_CLIENT_IncomingPacketHandlerLoop(chRecvBuf, (size_t)(nBufPos + nBytesRead)) - (int)chRecvBuf;
+        // VP-BEGIN [issue #42]: belt-and-braces for the recv below. The handler
+        // contract is "one past the last consumed byte, inside chRecvBuf", but a
+        // corrupt length field on the wire can still produce an out-of-range
+        // offset; 0x2000 - nBufPos would then underflow to a huge size_t and
+        // recv would write past the 8196-byte buffer (the AV WRITE in
+        // WSASocket2_Read). Clamp instead - worst case the leftover bytes are
+        // dropped and the next recv re-syncs on a fresh frame.
+        if (nBufPos < 0 || nBufPos > 0x2000) {
+          D2BOOT_MarkFmt("BNet: handler returned out-of-range offset %d - clamping to 0", nBufPos); // [d2boot]
+          nBufPos = 0;
+        }
+        // VP-END [issue #42]
         // VP-END [bn-read-offset R169]
       }
       dwCurrentTick = GetTickCount();

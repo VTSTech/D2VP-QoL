@@ -890,6 +890,34 @@ BOOL __stdcall VPCTRLXFER_EchoSuppressHand(int nItemGuid) {
     return 1;
 }
 
+// [issue #42] Abandon any parked Ctrl+Click place WITHOUT sending it.
+//
+// The ctrl-click pair is deliberately spread across frames: 0x19 goes out
+// immediately, the 0x18 is parked and released one frame later by the open
+// panel's draw tick. A stash TAB click in that window sends the 0x4F, which
+// makes the server dematerialize page 4 (freeing those units) and
+// materialize the new shared block; the parked 0x18 then lands against
+// whatever page-4 set is current. The server's 0x18 handler has no stash
+// awareness at all (PlayerMsg.cpp SCMD_0x18_ItemToInventory validates only
+// "is it the hand item" and "is the room in town"), so the place silently
+// writes into the wrong pool - and a page-4 unit that was queued to an NPC
+// proxy and then swept by the swap leaves a stale raw pointer in the proxy
+// queue (sunitproxy.cpp stores pUnit, dereferences with no liveness check),
+// which is the use-after-free behind the corrupted item (issue #42: an
+// "indestructible" hand axe, a garbage quarter-screen sprite, an unclickable
+// grid region).
+//
+// Dropping the stage here is the same recovery the 500 ms cap performs, just
+// eager and tied to the event that actually creates the hazard. The item is
+// still node-linked in its source cell (the 0x19 echo suppressed the hand
+// set) and unlocked by that echo, so nothing is stranded: the next click
+// simply re-attempts the transfer.
+void __stdcall VPCTRLXFER_AbortPending() {
+    gnVpXferPlacePending = 0;
+    dwVpXferPlaceParkTick = 0;
+}
+
+
 void __stdcall VPCTRLXFER_TickPendingPlace() {
     if (gnVpXferPlacePending == 1) {
         gnVpXferPlacePending = 2;   // hold one full frame after the park
@@ -2312,6 +2340,10 @@ BOOL __stdcall VPSHAREDUI_HandleStashClick(int nMouseX, int nMouseY) {
     if (nNewPage < 0 || nNewPage > VPSHAREDUI_PAGE_COUNT || nNewPage == gnVpSharedPage) {
         return FALSE; // Miss (or a no-op arrow) - let retail handle the click.
     }
+
+    // [issue #42] The 0x4F below makes the server swap page 4. Abandon any
+    // parked ctrl-click place FIRST so it cannot land against the new set.
+    VPCTRLXFER_AbortPending();
 
     gnVpSharedPage = nNewPage;
     // C->S 0x4F Click Button carrying the ABSOLUTE desired page (0 personal /

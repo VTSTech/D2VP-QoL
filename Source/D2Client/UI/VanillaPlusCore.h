@@ -231,6 +231,10 @@ void __stdcall VPCTRLXFER_ParkPlace(int nGuid, int nX, int nY, int nPageByte); /
 void __stdcall VPCTRLXFER_TickPendingPlace(); // R141: release the parked 0x18 one frame later (Inv.cpp panel draw sites - stash since R141, cube since R157)
 BOOL __stdcall VPCTRLXFER_PairInFlight(); // R149 #37, R150 round-trip window: TRUE from the park stamp until 500 ms - the click branch consumes the click while a pair's pick+place+echoes settle
 BOOL __stdcall VPCTRLXFER_EchoSuppressHand(int nItemGuid); // R150 #37: TRUE while nItemGuid is the pair's picked item inside the round-trip window - Item.cpp's 0x19 echo skips the client-hand set (the item stays in its source cell; the hand never fills; see PairInFlight)
+// [issue #42] Abandon a parked 0x18 place without sending it. Called when a
+// stash tab/page change makes the page-4 swap race the parked place (the
+// server's 0x18 handler has no stash awareness - see VanillaPlusCore.cpp).
+void __stdcall VPCTRLXFER_AbortPending();
 void __stdcall SHIFTCOMPARE_CompareForHover(); // per-frame trigger, Inv.cpp after the LoadItemDesc publish
 BOOL __stdcall VPEXTSTATS_Active();        // config: extended_stats on? (R158)
 BOOL __stdcall PALSHIFT37_Active();        // config: palette_37 on? - the retail 30-vs-37 palette-window alignment (R168)
