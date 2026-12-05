@@ -2190,11 +2190,18 @@ void __fastcall CleanUpClient(::SGAMEDATA * pGame, uint32_t nClientId, int32_t b
           QServerClientBucketByName[nNameHashBucket] = QServerClientBucketByName[nNameHashBucket]->pNextInListByName;
         } else {
           pFoundClient = QServerClientBucketByName[nNameHashBucket];
+          // VP-BEGIN [issue #42]: a missing by-name entry is NOT unrecoverable.
+          // CleanUpClient is idempotent teardown - it runs on every disconnect,
+          // and a second pass (or a partial first pass) legitimately finds the
+          // name already unlinked. Halting here turned a clean drop into
+          // exit(-1) (crash 20261205-005040: halt line=2194, then the read
+          // thread AVs writing into the socket struct being torn down). Skip
+          // the by-name unlink and let the rest of the cleanup run.
           if (!pFoundClient->pNextInListByName) {
-            Fog::Src::ErrorManager::ERROR_UnrecoverableInternalError_Halt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x526);
-            exit(-1);
-          }
-
+            D2BOOT_MarkFmt("CleanUpClient: char %s not in by-name bucket - already removed",
+                           szCharName); // [d2boot]
+          } else {
+            // VP-END [issue #42]
           nStrCmp = Storm::Source::SSTR::SStrCmpI(pFoundClient->pNextInListByName->szCharName, szCharName, 0x10);
           while (true) {
             if (!nStrCmp) {
@@ -2211,6 +2218,7 @@ void __fastcall CleanUpClient(::SGAMEDATA * pGame, uint32_t nClientId, int32_t b
 
           if (pFoundClient->pNextInListByName) {
             pFoundClient->pNextInListByName = pFoundClient->pNextInListByName->pNextInListByName;
+          }
           }
         }
       }

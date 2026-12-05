@@ -2155,9 +2155,16 @@ void __stdcall PANEL_DrawBottomPanel() {
         pItem = D2Common::INVENTORY::Inventory::INVENTORY_GetItemInBeltSlot(pInventory, nSlotIndex);
         if (pItem) {
           eUnitType = pItem->eUnitType;
-          if (eUnitType == UNIT_OBJECT || (int)eUnitType > 3 && (int)eUnitType <= 5) {
+          // VP-BEGIN [issue #42]: pStaticPath may be NULL. Items/objects/warps
+          // normally carry a static path, but an item that lives in a container
+          // has an all-zero pPath (no position) - reading pStaticPath->nPosX
+          // then dereferences NULL+0xC (crash 20261205-003652: EAX=0, read of
+          // 0xC on this line, shared stash open). A path-less item has no
+          // position, so fall through to the 0 default the else branch uses.
+          if ((eUnitType == UNIT_OBJECT || (int)eUnitType > 3 && (int)eUnitType <= 5) && pItem->pPath.pStaticPath) {
             nBeltState = pItem->pPath.pStaticPath->nPosX;
           } else if (pItem->pPath.pDynamicPath) {
+            // VP-END [issue #42]
             nBeltState = D2Common::PATH::DynamicPath::GetXPos(pItem->pPath.pDynamicPath);
           } else {
             nBeltState = 0;
