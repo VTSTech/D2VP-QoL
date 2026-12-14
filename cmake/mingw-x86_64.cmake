@@ -9,7 +9,7 @@
 # The 64-bit executable is an experiment beside the 32-bit target, not a release:
 # the decompiled code assumes the x86 ABI and still needs -fpermissive here. The
 # three licensed 32-bit DLLs (Bink, Smacker, IJL) have no 64-bit originals; the
-# build replaces them with the shims in Redivivus/x64/ (see docs/building.md).
+# build replaces them with the shims in D2VP/x64/ (see docs/building.md).
 
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)

@@ -1,5 +1,5 @@
 # The game server as a library: redivivus_server, with the C API of
-# Redivivus/Server/include/redivivus/server.h and nothing else exported.
+# D2VP/Server/include/redivivus/server.h and nothing else exported.
 #
 # Included by the server build of each platform (CMakeLists.txt for Windows, cmake/linux-server.cmake)
 # after it defined:
@@ -14,13 +14,13 @@
 #   redivivus_server          the shared library (.so, .dll + import library)
 #   redivivus_server_static   libredivivus_server.a: the units as one object, then every module
 #                             archive's members, in one archive
-#   redivivus_server_test     the C test with a fake realm (Redivivus/Server/test)
-#   redivivus_drlg_test       map generation checks that need the tables (Redivivus/Server/test)
+#   redivivus_server_test     the C test with a fake realm (D2VP/Server/test)
+#   redivivus_drlg_test       map generation checks that need the tables (D2VP/Server/test)
 #   d2host                    the default host, linked against the static library
 #
 #   ninja redivivus_server redivivus_server_static d2host redivivus_server_test
 
-set(D2_SERVER_LIB_DIR "${CMAKE_SOURCE_DIR}/Redivivus/Server")
+set(D2_SERVER_LIB_DIR "${CMAKE_SOURCE_DIR}/D2VP/Server")
 set(D2_SERVER_LIB_SYMBOLS "${D2_SERVER_LIB_DIR}/redivivus_server.syms")
 
 file(GLOB _srvlib_sources CONFIGURE_DEPENDS LIST_DIRECTORIES false "${D2_SERVER_LIB_DIR}/*.cpp")

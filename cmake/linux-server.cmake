@@ -9,7 +9,7 @@
 # stand-in 3rdparty/modernstubs/crashy_posix.cpp) are compiled again here, every unit with
 # D2_TARGET_SERVER=1 in place of D2_TARGET_CLIENT, one static library per module, and linked as
 # one rescanned group: only what the server reaches is pulled in, as on Windows. The server
-# itself is a library with a C API (Redivivus/Server/include/redivivus/server.h, built by
+# itself is a library with a C API (D2VP/Server/include/redivivus/server.h, built by
 # cmake/server-library.cmake); d2host is the default host on it. The Win32 surface is the
 # Win32Posix layer without its SDL3 units (headless, below), compiled again as position-
 # independent code for the shared library and linked as an archive, so only what the server

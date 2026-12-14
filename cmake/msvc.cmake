@@ -72,7 +72,7 @@ if(D2_CLANG_CL)
         "$<${CXX_ONLY}:/clang:-fwrapv;/clang:-fmacro-prefix-map=${D2_ROOT}/=>")
 endif()
 
-# Bink, Smacker and IJL (x86 only; x64 uses Redivivus/x64/). The checked-in .def files
+# Bink, Smacker and IJL (x86 only; x64 uses D2VP/x64/). The checked-in .def files
 # are dlltool's: `Name@N == ImportName` gives the archive symbol from the left and the
 # name the loader asks the DLL for on the right. lib.exe spells that `EXPORTAS`
 # (Visual Studio 2022 17.8 and later); its `=` form would import the left-hand name.

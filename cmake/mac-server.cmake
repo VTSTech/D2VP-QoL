@@ -1,5 +1,5 @@
 # The native dedicated server on macOS: the server library (redivivus_server, the C API of
-# Redivivus/Server/include/redivivus/server.h) and d2host, the same server the Linux build makes
+# D2VP/Server/include/redivivus/server.h) and d2host, the same server the Linux build makes
 # (cmake/linux-server.cmake), on the Win32Posix layer. Included from cmake/mac-modern.cmake when
 # REDIVIVUS_SERVER is on:
 #

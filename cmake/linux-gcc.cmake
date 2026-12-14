@@ -4,7 +4,7 @@
 #   cmake -S . -B build-gcc -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/linux-gcc.cmake -DREDIVIVUS_SERVER=ON
 #   ninja -C build-gcc d2_tests
 #
-# Redivivus/tools/linux-gcc/run.sh builds and runs the tests this way in a container. Not a
+# D2VP/tools/linux-gcc/run.sh builds and runs the tests this way in a container. Not a
 # release build: the clang-only flags (-fpascal-strings, -Wshorten-64-to-32) are left out, and
 # char stays signed as with clang (-fsigned-char in cmake/linux-modern.cmake), as VC8 had it.
 #

@@ -58,7 +58,7 @@ list(APPEND D2_MODERN_SOURCES "${CMAKE_SOURCE_DIR}/Source/globals/globals.cpp")
 foreach(_crashy_unit inspectorreport win/BlizzardError BlizzardError win/DebugHelp win/Logging win/Exception Utils win/Utils win/Context win/Module win/StackTrace)
     list(APPEND D2_MODERN_SOURCES "${CMAKE_SOURCE_DIR}/3rdparty/crashy/src/${_crashy_unit}.cpp")
 endforeach()
-list(APPEND D2_MODERN_SOURCES "${CMAKE_SOURCE_DIR}/Redivivus/d2_static_init.cpp")
+list(APPEND D2_MODERN_SOURCES "${CMAKE_SOURCE_DIR}/D2VP/d2_static_init.cpp")
 list(FILTER D2_MODERN_SOURCES EXCLUDE REGEX "/Source/(D2gfx|D2Hell)/Mac/")
 # The Windows LNG resource loader and the Warden client, left out as in the macOS builds.
 list(FILTER D2_MODERN_SOURCES EXCLUDE REGEX "/Source/D2Client/Core/Lng\\.cpp$")
@@ -158,11 +158,11 @@ endif()
 add_library(d2_modern_link_deps OBJECT EXCLUDE_FROM_ALL
     ${_media_stubs}
     "${CMAKE_SOURCE_DIR}/3rdparty/modernstubs/crashy_posix.cpp"
-    "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_ijl.cpp")
+    "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_ijl.cpp")
 d2_win32posix_setup(d2_modern_link_deps)
 target_include_directories(d2_modern_link_deps PRIVATE ${D2_MODERN_INCLUDE_DIRS})
 target_include_directories(d2_modern_link_deps SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/3rdparty/stb")
-set_source_files_properties("${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_ijl.cpp" PROPERTIES COMPILE_OPTIONS -Wno-unused-function)
+set_source_files_properties("${CMAKE_SOURCE_DIR}/D2VP/x64/d2_ijl.cpp" PROPERTIES COMPILE_OPTIONS -Wno-unused-function)
 
 find_package(SDL3 CONFIG QUIET)
 set(OpenGL_GL_PREFERENCE LEGACY)
@@ -183,11 +183,11 @@ if(SDL3_FOUND AND TARGET OpenGL::GL AND TARGET OpenGL::GLU)
     endif()
     if(_d2_ffmpeg)
         add_library(d2_modern_media OBJECT EXCLUDE_FROM_ALL
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_bink.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_smack.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_media.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_ffmpeg.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_pcmout.cpp")
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_bink.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_smack.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_media.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_ffmpeg.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_pcmout.cpp")
         d2_win32posix_setup(d2_modern_media)
         target_include_directories(d2_modern_media SYSTEM PRIVATE "${REDIVIVUS_FFMPEG_INCLUDE}")
         target_link_libraries(d2_modern_media PRIVATE SDL3::SDL3)

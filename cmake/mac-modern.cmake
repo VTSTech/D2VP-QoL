@@ -65,7 +65,7 @@ foreach(_crashy_unit inspectorreport win/BlizzardError BlizzardError win/DebugHe
 endforeach()
 # The game's C++ static initialisers in the binary's table order (the log queue and its locks,
 # Storm's lists ...), run from a constructor before main, as in the Windows build.
-list(APPEND D2_MODERN_SOURCES "${CMAKE_SOURCE_DIR}/Redivivus/d2_static_init.cpp")
+list(APPEND D2_MODERN_SOURCES "${CMAKE_SOURCE_DIR}/D2VP/d2_static_init.cpp")
 list(FILTER D2_MODERN_SOURCES EXCLUDE REGEX "/Source/(D2gfx|D2Hell)/Mac/")
 # As in the 1.14d Mac build: the Windows LNG resource loader and the Warden client are not
 # Mac code (cmake/mac.cmake); WardenMac.cpp carries the Mac's stubs.
@@ -149,9 +149,9 @@ list(FILTER _uni_sources EXCLUDE REGEX "/Source/D2Uni/Src/(dspCore|qdCore)\\.cpp
 # d2_modern_link_deps   what the objects reference and neither the tree nor the layer defines:
 #                       the third-party libraries (crashy's report file in 3rdparty/modernstubs,
 #                       and Bink and Smacker as below) and the Intel JPEG Library on
-#                       stb_image_write (Redivivus/x64/d2_ijl.cpp, as the 64-bit Windows build).
+#                       stb_image_write (D2VP/x64/d2_ijl.cpp, as the 64-bit Windows build).
 #                       Each unit reads its own headers: no forced include.
-# d2_modern_media       Bink and Smacker as the 64-bit Windows build has them (Redivivus/x64:
+# d2_modern_media       Bink and Smacker as the 64-bit Windows build has them (D2VP/x64:
 #                       d2_bink, d2_smack, d2_media, d2_ffmpeg, d2_pcmout), decoding through
 #                       FFmpeg's dylibs, opened with dlopen at run time (never linked), and
 #                       playing the audio through SDL3. Built when FFmpeg's headers are found
@@ -231,12 +231,12 @@ endif()
 add_library(d2_modern_link_deps OBJECT EXCLUDE_FROM_ALL
     ${_media_stubs}
     "${CMAKE_SOURCE_DIR}/3rdparty/modernstubs/crashy_posix.cpp"
-    "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_ijl.cpp")
+    "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_ijl.cpp")
 d2_win32posix_setup(d2_modern_link_deps)
 target_include_directories(d2_modern_link_deps PRIVATE ${D2_MODERN_INCLUDE_DIRS})
 target_include_directories(d2_modern_link_deps SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/3rdparty/stb")
 # stb_image_write.h is static and only part of it is called.
-set_source_files_properties("${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_ijl.cpp" PROPERTIES COMPILE_OPTIONS -Wno-unused-function)
+set_source_files_properties("${CMAKE_SOURCE_DIR}/D2VP/x64/d2_ijl.cpp" PROPERTIES COMPILE_OPTIONS -Wno-unused-function)
 
 find_package(SDL3 CONFIG QUIET PATHS /opt/homebrew /usr/local)
 if(SDL3_FOUND)
@@ -255,11 +255,11 @@ if(SDL3_FOUND)
     endif()
     if(_d2_ffmpeg)
         add_library(d2_modern_media OBJECT EXCLUDE_FROM_ALL
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_bink.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_smack.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_media.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_ffmpeg.cpp"
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/d2_pcmout.cpp")
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_bink.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_smack.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_media.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_ffmpeg.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/d2_pcmout.cpp")
         d2_win32posix_setup(d2_modern_media)
         target_include_directories(d2_modern_media SYSTEM PRIVATE "${REDIVIVUS_FFMPEG_INCLUDE}")
         target_link_libraries(d2_modern_media PRIVATE SDL3::SDL3)
@@ -309,18 +309,18 @@ if(SDL3_FOUND)
         COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/Source/D2Headers/d2_platform.h")
 
     # d2_bink_test  the Bink shim closing a movie early with its audio queued and opening the
-    #               next (Redivivus/x64/test/bink_reopen_test.cpp), with and without the game's
+    #               next (D2VP/x64/test/bink_reopen_test.cpp), with and without the game's
     #               DirectSound device up. Needs the FFmpeg headers; the movies come from the
     #               player's d2video.mpq through REDIVIVUS_TEST_BIK_DIR, and it skips without them.
     if(_d2_ffmpeg)
         add_executable(d2_bink_test EXCLUDE_FROM_ALL
-            "${CMAKE_SOURCE_DIR}/Redivivus/x64/test/bink_reopen_test.cpp"
+            "${CMAKE_SOURCE_DIR}/D2VP/x64/test/bink_reopen_test.cpp"
             "${CMAKE_SOURCE_DIR}/Source/StormMac/Win32Posix/DirectSound.cpp"
             $<TARGET_OBJECTS:d2_modern_media> $<TARGET_OBJECTS:d2_win32posix_kernel>)
         d2_win32posix_setup(d2_bink_test)
         target_include_directories(d2_bink_test SYSTEM PRIVATE "${REDIVIVUS_FFMPEG_INCLUDE}")
         target_link_libraries(d2_bink_test PRIVATE SDL3::SDL3)
-        set_source_files_properties("${CMAKE_SOURCE_DIR}/Redivivus/x64/test/bink_reopen_test.cpp" PROPERTIES
+        set_source_files_properties("${CMAKE_SOURCE_DIR}/D2VP/x64/test/bink_reopen_test.cpp" PROPERTIES
             COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/Source/D2Headers/d2_platform.h")
     endif()
 
