@@ -1,0 +1,31 @@
+Windows Registry Editor Version 5.00
+
+; D2VP - point Diablo II at the private realm (d2vp.vts-tech.org).
+;
+; Double-click this file and confirm the prompt to merge it. It writes two
+; values under HKEY_CURRENT_USER only - no admin rights, no PowerShell:
+;
+;   HKCU\Software\Battle.net\Configuration
+;     "Override Battle.net gateways"  = the realm's gateway list. When this
+;                                       value exists the client uses it
+;                                       INSTEAD of the retail gateway list.
+;   HKCU\Software\Blizzard Entertainment\Diablo II
+;     "BNETIP"                        = hard connect-address override; the
+;                                       client prefers it over the list DNS.
+;
+; The retail list value ("Diablo II Battle.net gateways") is left untouched.
+; To go back to real Battle.net, double-click D2VP-UseRetailBnet.reg.
+;
+; Line endings in this file are CRLF on purpose - regedit needs them.
+
+[HKEY_CURRENT_USER\Software\Battle.net\Configuration]
+"Override Battle.net gateways"=hex(7):\
+31,30,30,39,00,\
+30,31,00,\
+64,32,76,70,2e,76,74,73,2d,74,65,63,68,2e,6f,72,67,00,\
+30,00,\
+44,32,56,50,20,50,72,69,76,61,74,65,20,53,65,72,76,65,72,00,\
+00,00
+
+[HKEY_CURRENT_USER\Software\Blizzard Entertainment\Diablo II]
+"BNETIP"="d2vp.vts-tech.org"

@@ -844,7 +844,7 @@ static void __stdcall sBuildStatListDesc(D2UnitStrc * pUnit, D2StatListExStrc * 
     UNITSTAT_energy
 }; D2_STATIC_GUARD(gnSkillDescLayoutA, "D2Client::UI::SkillDesc::sBuildStatListDesc::gnSkillDescLayoutA");
 
-    int nStatValue;
+    int iVar1;
     int i;
     eD2UnitStat* pLayoutEntry;
     memset(pnStatValues, 0, 0x2a * sizeof(int));
@@ -857,76 +857,76 @@ static void __stdcall sBuildStatListDesc(D2UnitStrc * pUnit, D2StatListExStrc * 
         if (eUnitStat != ~UNITSTAT_strength && true) {
           switch (eUnitStat) {
             case UNITSTAT_firemindam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x18] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x18] = iVar1;
             break;
             case UNITSTAT_firemaxdam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x19] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x19] = iVar1;
             break;
             case UNITSTAT_lightmindam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x12] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x12] = iVar1;
             break;
             case UNITSTAT_lightmaxdam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x13] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x13] = iVar1;
             break;
             case UNITSTAT_magicmindam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x24] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x24] = iVar1;
             break;
             case UNITSTAT_magicmaxdam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x25] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x25] = iVar1;
             break;
             case UNITSTAT_coldmindam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0xc] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0xc] = iVar1;
             break;
             case UNITSTAT_coldmaxdam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0xd] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0xd] = iVar1;
             break;
             case UNITSTAT_poisonmindam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x1e] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x1e] = iVar1;
             break;
             case UNITSTAT_poisonmaxdam:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x1f] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x1f] = iVar1;
             break;
             case UNITSTAT_poisonlength:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[0x20] = nStatValue;
-            nStatValue = D2Common::Stats::StatsEx::StatsGetCurrentStat(pUnit, UNITSTAT_poison_count, 0);
-            pnStatValues[0x21] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[0x20] = iVar1;
+            iVar1 = D2Common::Stats::StatsEx::StatsGetCurrentStat(pUnit, UNITSTAT_poison_count, 0);
+            pnStatValues[0x21] = iVar1;
             break;
             case UNITSTAT_mindamage:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            *pnStatValues = nStatValue;
-            if (!nStatValue) {
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, UNITSTAT_secondary_mindamage, 0);
-              *pnStatValues = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            *pnStatValues = iVar1;
+            if (!iVar1) {
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, UNITSTAT_secondary_mindamage, 0);
+              *pnStatValues = iVar1;
             }
 
             break;
             case UNITSTAT_maxdamage:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[1] = nStatValue;
-            if (!nStatValue) {
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, UNITSTAT_secondary_maxdamage, 0);
-              pnStatValues[1] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[1] = iVar1;
+            if (!iVar1) {
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, UNITSTAT_secondary_maxdamage, 0);
+              pnStatValues[1] = iVar1;
             }
 
             break;
             case UNITSTAT_item_mindamage_percent:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[6] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[6] = iVar1;
             break;
             case UNITSTAT_item_maxdamage_percent:
-              nStatValue = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
-            pnStatValues[7] = nStatValue;
+              iVar1 = D2Common::Stats::StatsEx::GetBaseStatValue(pStatList, eUnitStat, 0);
+            pnStatValues[7] = iVar1;
             break;
           }
         }
@@ -1949,7 +1949,7 @@ void __fastcall AppendStatBuffText(D2UnitStrc * pUnit, uint16_t * wszOutputBuffe
 // 1.14d mac: 000c4f44
 void __fastcall AppendItemBuffText(D2UnitStrc * pUnit, D2UnitStrc * pItem, uint16_t * wszOutputBuffer, int32_t nMaxBufferSize) {
     uint32_t nEquippedSetMask;
-    int32_t nSetIndex;
+    int32_t iVar1;
     int nSetStateIndex;
     if (!(pItem && UnitGetType(pItem) == UNIT_ITEM)) {
       return;
@@ -1969,12 +1969,12 @@ void __fastcall AppendItemBuffText(D2UnitStrc * pUnit, D2UnitStrc * pItem, uint1
       case 1:
         {
           nEquippedSetMask = D2Common::ITEMS::Items::GetEquippedSetItemsMask(pUnit, pItem, 0);
-          nSetIndex = D2Common::ITEMS::Items::GetTxtSetItemsSetIndex(pItem);
+          iVar1 = D2Common::ITEMS::Items::GetTxtSetItemsSetIndex(pItem);
           nItemQuality = 0;
           do {
             nSetStateIndex = nItemQuality * 4;
-            if (nItemQuality != nSetIndex) {
-              if (nItemQuality > nSetIndex) {
+            if (nItemQuality != iVar1) {
+              if (nItemQuality > iVar1) {
                 nSetStateIndex += -4;
               }
               if (nEquippedSetMask & 1 << D2_SHIFT_COUNT(nItemQuality)) {

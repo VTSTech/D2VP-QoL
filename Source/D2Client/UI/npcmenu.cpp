@@ -3756,21 +3756,21 @@ uint16_t __fastcall FindNextUnhandledMessage(int16_t nMsgTypeToFind) {
 
 // 1.14d mac: 000cb42d
 int __fastcall ScrollCompleteShowNextMessage(void * pUserParam, uint32_t nReason, int bDismissed) {
-    D2UnitStrc* pNpcUnit;
+    D2UnitStrc* pDVar1;
     if (gNpcMenuState.nActiveMode == '\x01') {
       uint16_t wDialogStringId;
       wDialogStringId = FindNextUnhandledMessage(gNpcMenuState.nScrollCompleteMode);
       if (wDialogStringId != 0xffff && gNpcMenuState.bInteractingWithNpc) {
-        pNpcUnit = UNIT::CUnit::UnitGetFromId(gNpcMenuState.nCurrentInteractedNpcGUID, UNIT_MONSTER);
-        if (pNpcUnit) {
+        pDVar1 = UNIT::CUnit::UnitGetFromId(gNpcMenuState.nCurrentInteractedNpcGUID, UNIT_MONSTER);
+        if (pDVar1) {
           gNpcMenuState.nScrollCompleteMode = wDialogStringId;
           if (gNpcMenuState.bInteractingWithNpc) {
-            pNpcUnit = UNIT::CUnit::UnitGetFromId(gNpcMenuState.nCurrentInteractedNpcGUID, UNIT_MONSTER);
+            pDVar1 = UNIT::CUnit::UnitGetFromId(gNpcMenuState.nCurrentInteractedNpcGUID, UNIT_MONSTER);
           } else {
-            pNpcUnit = 0;
+            pDVar1 = 0;
           }
 
-          Text::ShowNpcDialog(pNpcUnit, wDialogStringId, 0);
+          Text::ShowNpcDialog(pDVar1, wDialogStringId, 0);
           Text::SetScrollCompleteCallback(ScrollCompleteShowNextMessage, nullptr);
           return 1;
         }
@@ -4002,8 +4002,8 @@ void __stdcall HireMerc() {
 }
 
 static BOOL sIsItemIdentified(D2UnitStrc * pUnit) {
-    BOOL bIdentified = D2Common::ITEMS::Items::CheckItemFlag(pUnit, ITEMFLAG_IDENTIFIED, 0x999, ".\\UI\\npcmenu.cpp");
-    return bIdentified;
+    BOOL BVar1 = D2Common::ITEMS::Items::CheckItemFlag(pUnit, ITEMFLAG_IDENTIFIED, 0x999, ".\\UI\\npcmenu.cpp");
+    return BVar1;
 }
 
 // 1.14d mac: 000c7c19
@@ -4042,8 +4042,8 @@ static int sCanItemBeRepaired(D2UnitStrc * pUnit) {
       }
     }
 
-    BOOL bIsFullyCharged = D2Common::ITEMS::Items::CheckChargedSkillFullyCharged(pUnit, &nChargeCount);
-    if (!(bIsFullyCharged && !nChargeCount)) {
+    BOOL BVar1 = D2Common::ITEMS::Items::CheckChargedSkillFullyCharged(pUnit, &nChargeCount);
+    if (!(BVar1 && !nChargeCount)) {
       return 0;
     }
 
@@ -5175,7 +5175,7 @@ static inline int NPCMENU_FindMenuIndexInline(D2UnitStrc * pNpcUnit) {
 }
 
 // 1.14d mac: 000c52ad
-void __stdcall CloseAndResetAll() {
+D2_INLINE void __stdcall CloseAndResetAll() {
     gNpcMenuState.eNpcUiState = NPCUI_NONE;
     Inv::ResetHoverAndContextState();
     CloseNpcInteraction(gNpcMenuState.nCurrentInteractedNpcGUID);
@@ -6229,7 +6229,7 @@ void __stdcall ShowTalkDialog(uint16_t nTitleStringId, int32_t nSpeechIdx) {
     D2UnitStrc* pPlayerUnit_lcl;
     D2UnitStrc* pSocketedItem;
     int nMsgLoopIdx;
-    int32_t nEnabled;
+    int32_t iVar1;
     POINT sDialogPos;
     fpDialogFunc pfnShowCurrentGossip;
     fpDialogFunc pfnShowSelectedOption;
@@ -6252,14 +6252,14 @@ void __stdcall ShowTalkDialog(uint16_t nTitleStringId, int32_t nSpeechIdx) {
     Dialog::AddStringData(gNpcMenuState.pGossipDialog, D2Lang::StrTable::strtable::GetLocaleString(nTitleStringId), 0x15, 0, 4, 1, 0, 0);
     D2SCmdPresetTalkMessageListStrc* pMsgLog = Text::GetOverheadGlobalPointer();
     if (!pMsgLog) {
-      nEnabled = 1;
+      iVar1 = 1;
       uint32_t dwEnabledArg = 1;
       nErrorLine = 0;
       uint32_t dwColorArg = 0;
       dwFontArg = 0xf;
       fpDialogFunc pfnMercOnClick = MercDrawCallback1;
       uint16_t* pszDialogLine = D2Lang::StrTable::strtable::GetLocaleString(0xd48);
-      Dialog::AddStringData(gNpcMenuState.pGossipDialog, pszDialogLine, dwFontArg, dwColorArg, nErrorLine, dwEnabledArg, pfnMercOnClick, nEnabled);
+      Dialog::AddStringData(gNpcMenuState.pGossipDialog, pszDialogLine, dwFontArg, dwColorArg, nErrorLine, dwEnabledArg, pfnMercOnClick, iVar1);
     } else {
       uint16_t nSoundId;
       nErrorLine = D2Common::Text::CountMessagesOfType2(pMsgLog);
@@ -6281,9 +6281,9 @@ void __stdcall ShowTalkDialog(uint16_t nTitleStringId, int32_t nSpeechIdx) {
       }
 
       if (gNpcMenuState.nCurrentInteractedNpcClassId == 0xc9) {
-        nEnabled = 1;
+        iVar1 = 1;
         pfnShowGossip = ShowGossipDialog;
-        Dialog::AddStringData(gNpcMenuState.pGossipDialog, D2Lang::StrTable::strtable::GetLocaleString(0xd40), 0xf, 0, 0, 1, pfnShowGossip, nEnabled);
+        Dialog::AddStringData(gNpcMenuState.pGossipDialog, D2Lang::StrTable::strtable::GetLocaleString(0xd40), 0xf, 0, 0, 1, pfnShowGossip, iVar1);
       }
       if (gNpcMenuState.nCurrentInteractedNpcClassId == 0x109 || gNpcMenuState.nCurrentInteractedNpcClassId == 0xf4 || gNpcMenuState.nCurrentInteractedNpcClassId == 0xf5 || gNpcMenuState.nCurrentInteractedNpcClassId == 0x208 || gNpcMenuState.nCurrentInteractedNpcClassId == 0xf6) {
         pPlayerUnit_lcl = UNIT::Player::GetPlayerUnitUI();
@@ -6293,9 +6293,9 @@ void __stdcall ShowTalkDialog(uint16_t nTitleStringId, int32_t nSpeechIdx) {
             if (pSocketedItem) {
               dwFontArg = D2Common::ITEMS::Items::GetItemsTxtCode(pSocketedItem);
               if (dwFontArg == 0x20786f62) {
-                nEnabled = 1;
+                iVar1 = 1;
                 pfnShowIntroduce = ShowIntroduceDialog;
-                Dialog::AddStringData(gNpcMenuState.pGossipDialog, D2Lang::StrTable::strtable::GetLocaleString(0x8b7), 0xf, 0, 0, 1, pfnShowIntroduce, nEnabled);
+                Dialog::AddStringData(gNpcMenuState.pGossipDialog, D2Lang::StrTable::strtable::GetLocaleString(0x8b7), 0xf, 0, 0, 1, pfnShowIntroduce, iVar1);
                 break;
               }
             }
@@ -6303,14 +6303,14 @@ void __stdcall ShowTalkDialog(uint16_t nTitleStringId, int32_t nSpeechIdx) {
         }
       }
 
-      nEnabled = 1;
+      iVar1 = 1;
       uint32_t dwEnabledArg = 1;
       nErrorLine = 0;
       uint32_t dwColorArg = 0;
       dwFontArg = 0xf;
       fpDialogFunc pfnMercOnClick = MercDrawCallback1;
       uint16_t* pszDialogLine = D2Lang::StrTable::strtable::GetLocaleString(0xd48);
-      Dialog::AddStringData(gNpcMenuState.pGossipDialog, pszDialogLine, dwFontArg, dwColorArg, nErrorLine, dwEnabledArg, pfnMercOnClick, nEnabled);
+      Dialog::AddStringData(gNpcMenuState.pGossipDialog, pszDialogLine, dwFontArg, dwColorArg, nErrorLine, dwEnabledArg, pfnMercOnClick, iVar1);
     }
 }
 
@@ -6639,8 +6639,8 @@ int __stdcall EnableQualKehkHireOption() {
 // NPC quest table entry 8: quest 28, state flag 0.
 // 1.14d mac: 000cbaf3
 int __stdcall EnableTyraelTravelToHarrogathOption() {
-    BOOL bIsExpansion = GAME::Game::CheckExpansion();
-    if (bIsExpansion) {
+    BOOL BVar1 = GAME::Game::CheckExpansion();
+    if (BVar1) {
       NPC::D2NpcMenuOptions[0x15].nOptionsCount = 3;
       NPC::D2NpcMenuOptions[0x15].nOptionCallback[1] = TyraelTravelToHarrogathOptionCallback;
       NPC::D2NpcMenuOptions[0x15].nOptionStringId[1] = 0x58d2;

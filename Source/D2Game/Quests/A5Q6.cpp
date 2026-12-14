@@ -114,14 +114,14 @@ BOOL __fastcall SetStep0x2And0x3(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void *
     bool bQuestState;
     D2UnitDataPlayerStrc* pPlayerData = D2Common::Units::GetPlayerData(pUnit);
     D2BitBufferStrc* pBitBuffer = pPlayerData->pQuestRecord[pGame->nDifficulty];
-    BOOL bResult = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_Completed);
-    if (bResult == 1) {
+    BOOL BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_Completed);
+    if (BVar1 == 1) {
       return 0;
     }
 
     /* GetQuestState(QUEST_EveOfDestruction, 1=RewardAwaits) — skip if pending
-                         reward */ bResult = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_RewardAwaits);
-    if (bResult == 1) {
+                         reward */ BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_RewardAwaits);
+    if (BVar1 == 1) {
       return 0;
     }
 
@@ -268,14 +268,14 @@ void __fastcall SetCompleteForPartyMember(::SGAMEDATA * pGame, D2UnitStrc * pUni
     bool bQuestState;
     D2UnitDataPlayerStrc* pPlayerData = D2Common::Units::GetPlayerData(pUnit);
     D2BitBufferStrc* pBitBuffer = pPlayerData->pQuestRecord[pGame->nDifficulty];
-    BOOL bResult = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_Completed);
-    if (bResult == 1) {
+    BOOL BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_Completed);
+    if (BVar1 == 1) {
       return;
     }
 
     /* GetQuestState(QUEST_EveOfDestruction, 1=RewardAwaits) — skip member if
-                         reward pending */ bResult = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_RewardAwaits);
-    if (bResult == 1) {
+                         reward pending */ BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_EveOfDestruction, QUESTSTATE_RewardAwaits);
+    if (BVar1 == 1) {
       return;
     }
 
@@ -331,8 +331,8 @@ static void __stdcall sCompleteQuestAndSetStatus(D2UnitStrc * pUnit, ::SGAMEDATA
 BOOL __fastcall PropagateCompleteToParty(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void * pArg) {
     /* GetQuestState(QUEST_EveOfDestruction, 0xd=JustCompleted) — only propagate
                          to party if self player just killed Baal */ D2BitBufferStrc* pQuestRecord = GetQuestBitBuffer(pGame, pUnit);
-    BOOL bIsJustCompleted = D2Common::QuestRecord::GetQuestState(pQuestRecord, QUEST_EveOfDestruction, QUESTSTATE_JustCompleted);
-    if (bIsJustCompleted) {
+    BOOL BVar2 = D2Common::QuestRecord::GetQuestState(pQuestRecord, QUEST_EveOfDestruction, QUESTSTATE_JustCompleted);
+    if (BVar2) {
       uint16_t nPartyId;
       nPartyId = UNIT::SUnit::GetPartyId(pUnit);
       if (nPartyId != 0xffff) {
@@ -519,7 +519,9 @@ void __fastcall CompleteQuestCallback(D2QuestDataStrc * pQuestData, D2QuestArgSt
 static void sSendQuestSpecialPacket(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
     int nSendResult;
     D2SCmdQuestDataStrc sPacket;
+#if D2_HARDENED
     memset(&sPacket, 0, sizeof(sPacket));
+#endif
     D2ClientStrc* pClient = UNIT::SUnit::UnitGetClient(pUnit, "d:\\diablo2\\Diablo2\\Source\\D2Game/Quests/a5q6.cpp", 0x243);
     sPacket.nPacketId = 'P';
     sPacket.nMessageType = 0x24;

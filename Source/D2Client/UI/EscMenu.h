@@ -57,7 +57,7 @@ struct D2EscMenuItemStrc {
     /* 0x128 */ int bSelected; // Boolean: is this item selected
     /* 0x12C */ char szSubImagePath[4][260]; // Paths of the sub-images (nSubImageCount of them, max 4)
     /* 0x53C */ struct DC6 * pDC6Main; // Loaded main DC6 image
-    /* 0x540 */ struct DC6 * pDC6SubImages[4]; // Array of loaded sub-image DC6 pointers
+    /* 0x540 */ struct DC6 * pDC6SubImages[6]; // Array of loaded sub-image DC6 pointers (VP [R115]: grown to 6 for the video-options slider's sixth stop (1920x1080); retail tables keep shipping <= 4 stops, the designated inits zero-fill the tail slots, and the only count-6 row is the VP Resolution row whose slots 2-5 attach at runtime)
 };
 
 #endif // D2_DEFINED_D2EscMenuItemStrc
@@ -168,4 +168,13 @@ void __stdcall ESCMENU_ShowConfirmMenuQuit();
 #endif // D2_MODULE_D2Client
 // 6 internal functions (defined in .cpp)
 
+// [VP sync12] vanilla-plus esc-menu accessors + the resolution slider row's
+// init callback (Windows-tree mirror - the committed tree referenced these
+// from the VanillaPlus self-checks without defining them).
+D2EscMenuHeaderStrc * VP_GetHeaderOptions();
+D2EscMenuItemStrc * VP_GetOptionsTable(int * pnCount);
+D2EscMenuItemStrc * VP_GetDeleteCharTable(int * pnCount);
+void __fastcall UI_SLIDER_ApplyResolution(struct D2EscMenuItemStrc * pItem, struct D2UIMouseMsgStrc * pMsg);
+void __fastcall UI_SLIDER_LoadAndApplyResolution(struct D2EscMenuItemStrc * pItem, struct D2UIMouseMsgStrc * pMsg);
+void __fastcall UI_SLIDER_DrawResolutionValue(struct D2EscMenuItemStrc * pItem, struct D2UIMouseMsgStrc * pMsg);
 } // namespace D2Client::UI::EscMenu

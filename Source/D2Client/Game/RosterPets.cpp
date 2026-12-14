@@ -476,19 +476,19 @@ void __fastcall GetPetData(int32_t nRosterGUID, int * pnSkillId, int * pnField6_
 }
 
 eD2LevelId __fastcall GetRosterPetLevel(int32_t nRosterGUID) {
-    D2RosterPetStrc* pPet = pRosterPet;
+    D2RosterPetStrc* pDVar1 = pRosterPet;
     while (true) {
-      if (!pPet) {
+      if (!pDVar1) {
         return LEVEL_None;
       }
-      if (pPet->nRosterGUID == nRosterGUID) {
+      if (pDVar1->nRosterGUID == nRosterGUID) {
         break;
       }
 
-      pPet = pPet->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
-    return pPet->eLevelId;
+    return pDVar1->eLevelId;
 }
 
 // 1.14d mac: 000769ca
@@ -510,7 +510,7 @@ int32_t __fastcall GetRosterClass(int32_t nRosterGUID) {
 }
 
 // 1.14d mac: 000769f0
-DWORD __fastcall GetRosterOwnerGUID(DWORD nRosterGUID) {
+D2_INLINE DWORD __fastcall GetRosterOwnerGUID(DWORD nRosterGUID) {
     for (D2RosterPetStrc* pRosterPet = RosterPets::pRosterPet; pRosterPet; pRosterPet = pRosterPet->pNext) {
       if (pRosterPet->nRosterGUID == nRosterGUID) {
         return pRosterPet->nOwnerGUID;

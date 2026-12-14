@@ -478,7 +478,7 @@ inline int __stdcall GetControlConfigRowCount() {
 }
 
 // 1.14d mac: 000cdbd0
-void __fastcall ScrollConfigListVertical(int32_t nSteps) {
+D2_INLINE void __fastcall ScrollConfigListVertical(int32_t nSteps) {
     if (nSteps < -1) {
       for (int32_t i = nSteps; i < 0; i++) {
         ScrollConfigListVertical(-1);
@@ -745,11 +745,11 @@ static BOOL IsMouseOverActiveControlConfigButton(int32_t nMouseX, int32_t nMouse
     return 0;
 }
 
-uint32_t __fastcall AreOtherControlConfigRegionsIdle(int32_t nIgnoredRegion) {
-    int nRegionIndex = 0;
-    while (!gaControlConfigRegionMouseState[nRegionIndex] || nRegionIndex == nIgnoredRegion) {
-      nRegionIndex++;
-      if (nRegionIndex >= 7) {
+D2_INLINE uint32_t __fastcall AreOtherControlConfigRegionsIdle(int32_t nIgnoredRegion) {
+    int iVar1 = 0;
+    while (!gaControlConfigRegionMouseState[iVar1] || iVar1 == nIgnoredRegion) {
+      iVar1++;
+      if (iVar1 >= 7) {
         return 1;
       }
     }

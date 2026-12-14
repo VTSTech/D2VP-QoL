@@ -16,6 +16,7 @@
 #include "Source/D2Common/Units/Units.inline.h"
 #include "Source/D2Common/Units/Units.twin.inline.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [palette-37 R168] PALSHIFT37_Active - the gated roll alignment below
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -119,19 +120,19 @@ void __stdcall FreeGamePalShift() {
 
 D2PalShiftEntryStrc * __fastcall FindPalShiftByToken(int32_t nToken) {
     D2PalShiftEntryStrc* pEntry;
-    D2PalShiftEntryStrc* pCurEntry = gpPalShiftEntryListHead;
+    D2PalShiftEntryStrc* pDVar1 = gpPalShiftEntryListHead;
     while (true) {
-      if (!pCurEntry) {
+      if (!pDVar1) {
         return nullptr;
       }
-      if (pCurEntry->nMonsterId == nToken) {
+      if (pDVar1->nMonsterId == nToken) {
         break;
       }
 
-      pCurEntry = pCurEntry->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
-    return pCurEntry;
+    return pDVar1;
 }
 
 // Remaps the blood-color entries in a monster's palette table to green if the monster uses local blood (MonStats2.byLocalBlood == 2). Copies the base 512-byte palette block to an offset within pPaletteData, then applies the PalShift_GreenBlood lookup table across 8 rows of 256 entries, replacing non-zero mapped indices. No-ops for monsters outside the valid MonStats/MonStatsEx range or without local blood.
@@ -159,6 +160,7 @@ static void sApplyGreenBloodPalette(int32_t nMonsterId, uint8_t * pPaletteData) 
 // Unoptimised in the original, unlike the rest of the file: every value goes through the stack.
 // The nested blocks give the frame its order (the entry and the file handle at the top, the
 // code, the record and the path below them); the code characters are computed as ints.
+D2_VC8_OPTIMIZE("", off)
 // Loads a monster's palshift.dat color-remapping table on demand. Looks up MonStats for nMonsterId, returns early if missing or if a palshift entry already exists. Builds the path Data\\Global\\Monsters\\<2-char monster code>\\Cof\\palshift.dat, opens it if present, allocates a 0x1008-byte client-memory entry, reads the file into it, applies the green-blood palette transform, links it into the global palshift list, and registers it in gpMonsterPalShiftList by monster index. Side effects: client-memory alloc, MPQ file read, mutates global palshift list/array.
 // @sourcefile .\GAME\PalShift.cpp
 // 1.14d mac: 00073f83
@@ -205,15 +207,16 @@ void __fastcall LoadMonsterPalShift(int32_t nMonsterId) {
     }
     }
 }
+D2_VC8_OPTIMIZE_END
 
 // @sourcefile .\GAME\PalShift.cpp
 void __stdcall InitPalShiftTable() {
     int i;
     while (gpPalShiftEntryListHead) {
-      D2PalShiftEntryStrc* pEntry;
-      pEntry = gpPalShiftEntryListHead->pNext;
+      D2PalShiftEntryStrc* pDVar1;
+      pDVar1 = gpPalShiftEntryListHead->pNext;
       D2_FREE_AT(gpPalShiftEntryListHead, ".\\GAME\\PalShift.cpp", 0x117);
-      gpPalShiftEntryListHead = pEntry;
+      gpPalShiftEntryListHead = pDVar1;
     }
 
     const int nTxtMonStatsCount = D2Common::ITEMS::Items::sgptDataTable->nTxtMonStatsSize;
@@ -297,6 +300,17 @@ int32_t __fastcall GenerateShiftDuration(D2UnitStrc * pUnitSeedBase, uint16_t nS
     D2SeedStrc* pSeed = &pUnitSeedBase->sSeed;
     D2Common::Seed::InitSeedParam666(pSeed, (uint32_t)nSeedInput + GetClassIdInline(pUnitSeedBase));
     uint32_t qwRandState = D2_SeedRoll(pSeed);
+    // [R168 palette-37] the retail roll `% 0x1e + 9` spans 9..38 while the global
+    // RandTransforms table serves only 8..37 (`GetMonsterTransform`'s
+    // `idx - 8 <= 0x1d` arm) - the top roll value points one row PAST the table
+    // and only the create-time clamp (`>= 0x1e`, which also threw away live rows
+    // 30..37) kept it from the draw-time halt. With the palette_37 gate on the
+    // roll spans the FULL window (8..37 - the same 30 values, one row lower);
+    // gate off = exactly retail. Cosmetic seed-domain shift only: the roll
+    // re-seeds per unit from the name seed (no shared gameplay-RNG sequence).
+    if (PALSHIFT37_Active()) {
+      return qwRandState % 0x1e + 8;
+    }
     return qwRandState % 0x1e + 9;
 }
 

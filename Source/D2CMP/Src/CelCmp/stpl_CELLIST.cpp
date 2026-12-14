@@ -19,21 +19,21 @@ typedef _EXCEPTION_DISPOSITION (*pfnEHHandlerRoutine)(EHExceptionRecord * pExcep
 
 template void TSExplicitList<CELLIST, -572662307>::Destructor();
 
-// stpl-orphan: a COMDAT copy in TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET> that no member owns
-void __thiscall Destructor2(TSExplicitList<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>* pThis) {
+// stpl-orphan: a COMDAT copy in TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16> that no member owns
+void __thiscall Destructor2(TSExplicitList<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>, 16>* pThis) {
     TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>** pBackLink;
     pThis->UnlinkAll();
-    TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>* pTerminator = &pThis->m_terminator;
-    TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>* nNext = pTerminator->m_prevlink;
+    TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>* pTVar1 = &pThis->m_terminator;
+    TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>* nNext = pTVar1->m_prevlink;
     if (!nNext) {
       return;
     }
 
-    pBackLink = (TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>**)D2_StormNextLink(pTerminator, -1);
+    pBackLink = (TSLink<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>>**)D2_StormNextLink(pTVar1, -1);
     *pBackLink = nNext;
-    pTerminator->m_prevlink->m_next = pTerminator->m_next;
-    pTerminator->m_prevlink = 0;
-    pTerminator->m_next = 0;
+    pTVar1->m_prevlink->m_next = pTVar1->m_next;
+    pTVar1->m_prevlink = 0;
+    pTVar1->m_next = 0;
 }
 
 template<> TSExplicitList<::CELLIST, -572662307>* TSExplicitList<CELLIST, -572662307>::ScalarDeletingDestructor(uint32_t dwFlags) {
@@ -58,17 +58,17 @@ template<> TSExplicitList<::CELLIST, -572662307>* TSExplicitList<CELLIST, -57266
 void __thiscall Destructor3(TSExplicitList<::CELLIST, -572662307>* pThis) {
     TSLink<::CELLIST>** pBackLink;
     pThis->UnlinkAll();
-    TSLink<::CELLIST>* pTerminator = &pThis->m_terminator;
-    TSLink<::CELLIST>* nNext = pTerminator->m_prevlink;
+    TSLink<::CELLIST>* pTVar1 = &pThis->m_terminator;
+    TSLink<::CELLIST>* nNext = pTVar1->m_prevlink;
     if (!nNext) {
       return;
     }
 
-    pBackLink = (TSLink<::CELLIST>**)D2_StormNextLink(pTerminator, -1);
+    pBackLink = (TSLink<::CELLIST>**)D2_StormNextLink(pTVar1, -1);
     *pBackLink = nNext;
-    pTerminator->m_prevlink->m_next = pTerminator->m_next;
-    pTerminator->m_prevlink = 0;
-    pTerminator->m_next = 0;
+    pTVar1->m_prevlink->m_next = pTVar1->m_next;
+    pTVar1->m_prevlink = 0;
+    pTVar1->m_next = 0;
 }
 
 template<> ::CELLIST * TSExplicitList<CELLIST, -572662307>::DeleteNode(::CELLIST * pNode) {
@@ -91,22 +91,22 @@ void __thiscall Destructor2(::CELLIST * pThis) {
     pThis->Destructor();
 }
 
-template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::Destructor() {
+template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::Destructor() D2_VC8_NOTHROW {
     TSExplicitList<::CELLIST, -572662307>* pBucketSlot;
     TSLink<::CELLIST>* nNext;
     uint32_t nBucketIdx = 0;
     if (this->m_count > 0) {
-      TSLink<::CELLIST>* pTerminator;
+      TSLink<::CELLIST>* pTVar1;
       do {
         pBucketSlot = &this->m_data[nBucketIdx];
         pBucketSlot->UnlinkAll();
-        pTerminator = &pBucketSlot->m_terminator;
-        nNext = pTerminator->m_prevlink;
+        pTVar1 = &pBucketSlot->m_terminator;
+        nNext = pTVar1->m_prevlink;
         if (nNext) {
-          *(TSLink<::CELLIST>**)D2_StormNextLink(pTerminator, -1) = nNext;
-          pTerminator->m_prevlink->m_next = pTerminator->m_next;
-          pTerminator->m_prevlink = 0;
-          pTerminator->m_next = 0;
+          *(TSLink<::CELLIST>**)D2_StormNextLink(pTVar1, -1) = nNext;
+          pTVar1->m_prevlink->m_next = pTVar1->m_next;
+          pTVar1->m_prevlink = 0;
+          pTVar1->m_next = 0;
         }
 
         nBucketIdx++;
@@ -186,8 +186,8 @@ void __thiscall DestructorUnwindThunk(TSGrowableArray<TSExplicitList<CELLIST, -5
 }
 
 template<> ::CELLIST * TSExportTableSimple<CELLIST, HCELLIST__*, 0>::Ptr(uint32_t nHandle) {
-    ::CELLIST* pCell = this->TSHashTable<::CELLIST, HASHKEY_NONE>::Ptr(nHandle, &this->tKey);
-    return pCell;
+    ::CELLIST* pCVar1 = this->TSHashTable<::CELLIST, HASHKEY_NONE>::Ptr(nHandle, &this->tKey);
+    return pCVar1;
 }
 
 template<> void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::DestructorUnwindThunk4() {
@@ -249,10 +249,10 @@ template<> TSHashTable<CELLIST, HASHKEY_NONE>::~TSHashTable() {
 // Points an empty list's terminator at itself; same code as LogManager's TSListInitTerminator.
 // 00603500 is an out-of-line COMDAT copy with no callers.
 intptr_t __fastcall InitTerminator5(StormLinkedListStrc * pList) {
-    StormLinkStrc* pHead = &pList->head;
-    pHead->pPrevLink = pHead;
-    pList->head.pNext = ~(uintptr_t)pHead;
-    return ~(uintptr_t)pHead;
+    StormLinkStrc* pSVar1 = &pList->head;
+    pSVar1->pPrevLink = pSVar1;
+    pList->head.pNext = ~(uintptr_t)pSVar1;
+    return ~(uintptr_t)pSVar1;
 }
 
 template<> ::CELLIST * TSExplicitList<CELLIST, -572662307>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags) {
@@ -470,7 +470,7 @@ TSHashObjectChunk<::CELLIST, HASHKEY_NONE> * __fastcall Unknown10(TSHashObjectCh
     return pChunk;
 }
 
-template<> TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags) {
+template<> TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags) {
     TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* pNewChunkNew = (TSHashObjectChunk<::CELLIST, HASHKEY_NONE>*)Storm::Source::SMem::SMemAlloc(nExtraBytes + sizeof(TSHashObjectChunk<::CELLIST, HASHKEY_NONE>), D2CMP::Draw::gszTypeNameHashObjectChunkCELLIST, -2, dwFlags | 8);
     TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* pNewChunk;
     if (pNewChunkNew) {
@@ -576,21 +576,21 @@ template<> __attribute__((noinline)) inline ::CELLIST * TSHashTable<CELLIST, HAS
       ppBucketSlot = &this->tFullList.m_terminator;
     }
 
-    TSLink<::CELLIST>* pLinkPrev = ppBucketSlot->m_prevlink;
-    if (pLinkPrev) {
+    TSLink<::CELLIST>* pTVar1 = ppBucketSlot->m_prevlink;
+    if (pTVar1) {
       TSLink<::CELLIST>** pBackLink;
       intptr_t nUnlinkedNext = ppBucketSlot->m_next;
       pBackLink = (TSLink<::CELLIST>**)D2_StormNextLink(ppBucketSlot, -1);
-      *pBackLink = pLinkPrev;
+      *pBackLink = pTVar1;
       ppBucketSlot->m_prevlink->m_next = ppBucketSlot->m_next;
       ppBucketSlot->m_prevlink = 0;
       ppBucketSlot->m_next = 0;
     }
 
-    pLinkPrev = this->tFullList.m_terminator.m_prevlink;
-    ppBucketSlot->m_prevlink = pLinkPrev;
-    ppBucketSlot->m_next = pLinkPrev->m_next;
-    pLinkPrev->m_next = (intptr_t)pNewEntry;
+    pTVar1 = this->tFullList.m_terminator.m_prevlink;
+    ppBucketSlot->m_prevlink = pTVar1;
+    ppBucketSlot->m_next = pTVar1->m_next;
+    pTVar1->m_next = (intptr_t)pNewEntry;
     this->tFullList.m_terminator.m_prevlink = ppBucketSlot;
     pNewEntry->m_hashval = dwHashVal;
     return pNewEntry;
@@ -606,8 +606,8 @@ template TSExportTableSync<CELLIST, HCELLIST__*, HLOCKEDCELLIST__*, CCritSect, 0
 template<> ::CELLIST * TSExportTableSimple<CELLIST, HCELLIST__*, 0>::New(uint32_t * pHandle) {
     uint32_t nAllocatedKey = this->GenerateUniqueHandle();
     *pHandle = nAllocatedKey;
-    ::CELLIST* pCell = this->TSHashTable<::CELLIST, HASHKEY_NONE>::New(nAllocatedKey, &this->tKey, 0, 0);
-    return pCell;
+    ::CELLIST* pCVar1 = this->TSHashTable<::CELLIST, HASHKEY_NONE>::New(nAllocatedKey, &this->tKey, 0, 0);
+    return pCVar1;
 }
 
 // Tail-calls TSHASH_InsertCelListEntry and returns straight through; that callee computes pNewEntry via a vtable factory call and leaves it in EAX at its own RET, so this wrapper's real EAX at exit is the new cel-list entry pointer.
@@ -617,7 +617,7 @@ template<> ::CELLIST * TSExportTableSync<CELLIST, HCELLIST__*, HLOCKEDCELLIST__*
     *pLockedHandle = 1;
     uint32_t nHandle = this->GenerateUniqueHandle();
     *pHandle = nHandle;
-    ::CELLIST* pCell = this->TSHashTable<::CELLIST, HASHKEY_NONE>::New(nHandle, &this->tKey, 0, 0);
-    return pCell;
+    ::CELLIST* pCVar1 = this->TSHashTable<::CELLIST, HASHKEY_NONE>::New(nHandle, &this->tKey, 0, 0);
+    return pCVar1;
 }
 

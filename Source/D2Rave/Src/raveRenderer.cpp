@@ -15,7 +15,7 @@
 // pass palette colours as DWORDs and rectangles as RECT/POINT, the Mac functions take bytes and
 // int arrays with the same layout.
 
-#include "Redivivus/Platform/MacClassic/MacClassicPrelude.h"
+#include "D2VP/Platform/MacClassic/MacClassicPrelude.h"
 #include "Source/D2gfx/D2gfx.public.h"
 #include "Source/D2Rave/D2Rave.h"
 

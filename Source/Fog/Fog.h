@@ -617,7 +617,7 @@ D2_PACKED_BEGIN struct __attribute__((packed)) D2SystemInfoStrc {
 #ifndef D2_DEFINED_D2TSExplicitListHeadStrc
 #define D2_DEFINED_D2TSExplicitListHeadStrc
 D2_PACKED_BEGIN struct __attribute__((packed)) D2TSExplicitListHeadStrc {
-    /* 0x00 */ int nLinkOffset; // Byte offset of the link node within each element (4 or 16 by list kind); the element's link is (char*)pElement + nLinkOffset, as in D2StormListHead
+    /* 0x00 */ int nLinkOffset; // Byte offset of the link node within each element (4 or 16 by list kind); the element's link is (char*)pElement + nLinkOffset, as in StormLinkedListStrc
     /* 0x04 */ StormLinkStrc sTerminator; // The head's own link: sTerminator.pPrevLink = last link (self when empty), sTerminator.pNext = first element or ~&sTerminator when empty
 }; D2_PACKED_END
 #endif // D2_DEFINED_D2TSExplicitListHeadStrc

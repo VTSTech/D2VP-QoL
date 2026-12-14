@@ -3,8 +3,7 @@
 # (Source/StormMac/Win32Posix). Included from CMakeLists.txt when the toolchain is
 # cmake/linux-clang.cmake. It mirrors cmake/mac-modern.cmake target for target; what differs:
 #
-#   - the target axes (detected, Source/D2Headers/D2Arch.h): D2_OS_LINUX (not D2_OS_MAC),
-#     D2_BACKEND_POSIX, D2_MAC_CARBON=0. Linux takes
+#   - the target axes: D2_OS_LINUX (not D2_OS_MAC), D2_BACKEND_POSIX, D2_MAC_CARBON=0. Linux takes
 #     the 1.14d Windows game's behaviour wherever the 1.14d Mac build differs from it, and the
 #     POSIX layer's wherever the build is simply not Windows.
 #   - no bundle and no frameworks: OpenGL is libGL (an OpenGL 2.1 compatibility context through
@@ -28,33 +27,17 @@ option(REDIVIVUS_SERVER
 # char is signed, as on Windows, macOS and x86 Linux: arm64 Linux makes it unsigned, and the
 # decompiled code reads signed counts and offsets through char (the RLE blitters' runs, ...).
 add_compile_options(-fsigned-char)
-# The target axes reach every C++ and Objective-C++ unit, the ones that are not given d2_platform.h
-# too (the Win32Posix layer reads only its own host headers): D2Arch.h detects them.
-add_compile_options("$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:SHELL:-include ${CMAKE_SOURCE_DIR}/Source/D2Headers/D2Arch.h>")
-
-# The compiler's own flags: clang (cmake/linux-clang.cmake) takes the macOS build's, GCC
-# (cmake/linux-gcc.cmake) the nearest it has - no Pascal strings (only Mac-only code uses them)
-# and no -Wshorten-64-to-32.
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    set(D2_LINUX_CC_FLAGS -Wno-write-strings -fmax-errors=0)
-    set(D2_LINUX_SHORTEN_FLAGS)
-else()
-    set(D2_LINUX_CC_FLAGS -fpascal-strings -Wno-writable-strings -ferror-limit=0)
-    set(D2_LINUX_SHORTEN_FLAGS -Wshorten-64-to-32)
-endif()
-# VC8 knew no type-based aliasing, and the decompiled code reads one record through another's
-# type (Storm's list links as each element's own fields, 16-bit stores into 32-bit flags). An
-# optimised build (-O2, both compilers) would reorder those accesses: SComp's Huffman tree then
-# faults. Like -fwrapv, this keeps the original's semantics; at -O0 it changes nothing.
-list(APPEND D2_LINUX_CC_FLAGS -fno-strict-aliasing)
 
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
     set(D2_LINUX_ARCH ARM64)
+    set(_d2_arch_flags -DD2_ARCH_ARM64=1)
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     set(D2_LINUX_ARCH X64)
+    set(_d2_arch_flags -DD2_ARCH_X64=1)
 else()
     message(FATAL_ERROR "linux-modern: unsupported architecture ${CMAKE_SYSTEM_PROCESSOR} (x86_64 or aarch64)")
 endif()
+set(D2_LINUX_DEFS D2_OS_LINUX=1 D2_BACKEND_POSIX=1 D2_MAC_CARBON=0)
 
 set(D2_MODERN_MODULES
     D2Common D2CMP D2Lang D2Game D2Client Fog Storm D2Win D2gfx D2Sound D2Net D2Launch D2Hell
@@ -104,15 +87,16 @@ list(REMOVE_DUPLICATES D2_MODERN_INCLUDE_DIRS)
 function(d2_modern_game_setup _target)
     set_target_properties(${_target} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
     target_include_directories(${_target} PRIVATE ${D2_MODERN_INCLUDE_DIRS})
-    target_compile_definitions(${_target} PRIVATE D2_TARGET_CLIENT=1)
+    target_compile_definitions(${_target} PRIVATE ${D2_LINUX_DEFS} D2_TARGET_CLIENT=1)
     if(REDIVIVUS_OPENGL)
         target_compile_definitions(${_target} PRIVATE D2_RENDERER_OPENGL=1)
     endif()
     target_compile_options(${_target} PRIVATE
-        -g -fwrapv ${D2_LINUX_CC_FLAGS}
-        ${D2_LINUX_SHORTEN_FLAGS} -Wno-ignored-attributes -Wno-deprecated-declarations
+        ${_d2_arch_flags}
+        -g -fwrapv -fpascal-strings
+        -Wshorten-64-to-32 -Wno-ignored-attributes -Wno-writable-strings -Wno-deprecated-declarations
         "SHELL:-include ${CMAKE_SOURCE_DIR}/Source/D2Headers/d2_platform.h"
-        -Werror=implicit-function-declaration)
+        -Werror=implicit-function-declaration -ferror-limit=0)
 endfunction()
 
 add_library(d2_modern_objs OBJECT EXCLUDE_FROM_ALL ${D2_MODERN_SOURCES})
@@ -145,9 +129,9 @@ endforeach()
 function(d2_win32posix_setup _target)
     set_target_properties(${_target} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
     target_include_directories(${_target} PRIVATE "${CMAKE_SOURCE_DIR}")
-    target_compile_definitions(${_target} PRIVATE D2_TARGET_CLIENT=1)
-    target_compile_options(${_target} PRIVATE
-        -g -fwrapv ${D2_LINUX_CC_FLAGS} ${D2_LINUX_SHORTEN_FLAGS} -Wno-ignored-attributes
+    target_compile_definitions(${_target} PRIVATE ${D2_LINUX_DEFS} D2_TARGET_CLIENT=1)
+    target_compile_options(${_target} PRIVATE ${_d2_arch_flags}
+        -g -fwrapv -fpascal-strings -Wshorten-64-to-32 -Wno-ignored-attributes -Wno-writable-strings
         -Wno-deprecated-declarations -Werror=implicit-function-declaration)
 endfunction()
 

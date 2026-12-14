@@ -51,18 +51,18 @@ static int s_anBucketCount[6] = { 0x200, 0x800, 0x800, 0x100, 0x100, 0x40 };
 // Named from the Mac body: no Windows 1.14d twin (inlined there or Mac-only); description checked against this decompilation.
 // 1.14d mac: 002e5f00
 bool OGL_HasAppleTextureExtensions() {
-    GLubyte* pExtensions = glGetString(0x1f03);
+    GLubyte* pGVar2 = glGetString(0x1f03);
     glGetString(0x1f01);
-    char* pClientStorage = strstr((char*)pExtensions, "GL_APPLE_client_storage");
-    char* pTextureRange = strstr((char*)pExtensions, "GL_APPLE_texture_range");
+    char* pClientStorage = strstr((char*)pGVar2, "GL_APPLE_client_storage");
+    char* pTextureRange = strstr((char*)pGVar2, "GL_APPLE_texture_range");
     if (!pClientStorage || !pTextureRange) {
       return false;
     }
 
     // Fog's gSystemInfo (0x005ebc38), reached through its non-lazy pointer 003963b4: at least 256 MB of RAM.
-    uint32_t nTotalMemory = gSystemInfo.dwTotalPhysicalMemory;
-    char* pTextureRectangle = strstr((char*)pExtensions, "GL_EXT_texture_rectangle");
-    return pTextureRectangle && 0xfffffff < nTotalMemory;
+    uint32_t uVar1 = gSystemInfo.dwTotalPhysicalMemory;
+    char* pcVar3 = strstr((char*)pGVar2, "GL_EXT_texture_rectangle");
+    return pcVar3 && 0xfffffff < uVar1;
 }
 
 // Calls the COGLAGPTextures constructor.
@@ -78,25 +78,25 @@ void COGLAGPTEXTURES_ConstructThunk(::COGLAGPTextures * pThis) {
 void COGLAGPTEXTURES_Construct(::COGLAGPTextures * pThis) {
     int width;
     int height;
-    int nPixelSize;
-    uint8_t* pPixels;
-    GLuint hTexture;
-    size_t nPageBufferSize;
-    uint32_t dwValue;
-    int nSlot;
+    int iVar3;
+    uint8_t* pBVar9;
+    GLuint GVar11;
+    size_t sVar12;
+    uint32_t uVar14;
+    int iVar18;
     uint32_t aBucketSizes[6];
-    uint8_t* pStackGuard = (uint8_t*)PTR____stack_chk_guard_003961fc;
-    int nStackGuard = *(int*)PTR____stack_chk_guard_003961fc;
+    uint8_t* puVar4 = (uint8_t*)PTR____stack_chk_guard_003961fc;
+    int local_14 = *(int*)PTR____stack_chk_guard_003961fc;
     CD2Textures::CD2TEXTURES_Construct((::CD2Textures*)pThis, 0x100, 0x100, 0, 0);
     pThis->vptr = &COGLAGPTexturesVtable_003e28b8;
     pThis->hBoundTexture = 0;
-    GLubyte* pString = glGetString(0x1f01);
-    char* pRage128 = strstr((char*)pString, "Rage 128");
-    pString = glGetString(0x1f03);
-    char* pPackedPixel = strstr((char*)pString, "GL_APPLE_packed_pixel");
-    pThis->bPackedPixels = pPackedPixel != 0;
+    GLubyte* pGVar5 = glGetString(0x1f01);
+    char* pcVar6 = strstr((char*)pGVar5, "Rage 128");
+    pGVar5 = glGetString(0x1f03);
+    char* pcVar7 = strstr((char*)pGVar5, "GL_APPLE_packed_pixel");
+    pThis->bPackedPixels = pcVar7 != 0;
     BOOL_005c8a64 = 1;
-    if (!pRage128) {
+    if (!pcVar6) {
       BOOL_005c8a68 = 1;
       pThis->eTarget = 0x84f5;
       pThis->nPageCount = 0;
@@ -108,42 +108,42 @@ void COGLAGPTEXTURES_Construct(::COGLAGPTextures * pThis) {
 
     CD2Textures::CD2TEXTURES_Init((::CD2Textures*)pThis, (uint32_t)!pThis->bPackedPixels * 2 + 2);
     pThis->nArenaSize = 0;
-    bool bPacked = pThis->bPackedPixels;
-    int nValue = 0;
-    int* pnEntry = s_anBucketWidth;
-    int* pnHeight = s_anBucketHeight;
-    int* pnCount = s_anBucketCount;
-    int nIndex = 0;
+    bool bVar1 = pThis->bPackedPixels;
+    int iVar13 = 0;
+    int* piVar15 = s_anBucketWidth;
+    int* piVar17 = s_anBucketHeight;
+    int* piVar19 = s_anBucketCount;
+    int iVar16 = 0;
     do {
-      dwValue = ((uint32_t)!bPacked * 2 + 2) * *pnHeight * *pnEntry * *pnCount + 0x101f & -4096;
-      aBucketSizes[nIndex] = dwValue;
-      nValue += dwValue;
-      pThis->nArenaSize = nValue;
-      pnCount++;
-      pnHeight++;
-      pnEntry++;
-      nIndex++;
-    } while (nIndex != 6);
+      uVar14 = ((uint32_t)!bVar1 * 2 + 2) * *piVar17 * *piVar15 * *piVar19 + 0x101f & -4096;
+      aBucketSizes[iVar16] = uVar14;
+      iVar13 += uVar14;
+      pThis->nArenaSize = iVar13;
+      piVar19++;
+      piVar17++;
+      piVar15++;
+      iVar16++;
+    } while (iVar16 != 6);
 
-    pThis->nArenaSize = nValue + 0x1000;
-    void* pvMemory = malloc(nValue + 0x2000);
-    pThis->pArenaAlloc = pvMemory;
-    if (pvMemory) {
-      pPixels = (uint8_t*)((uintptr_t)pvMemory + 0xfffU & -4096);
-      pThis->pArena = pPixels;
-      nValue = 0;
-      nIndex = 0;
+    pThis->nArenaSize = iVar13 + 0x1000;
+    void* pvVar8 = malloc(iVar13 + 0x2000);
+    pThis->pArenaAlloc = pvVar8;
+    if (pvVar8) {
+      pBVar9 = (uint8_t*)((uintptr_t)pvVar8 + 0xfffU & -4096);
+      pThis->pArena = pBVar9;
+      iVar13 = 0;
+      iVar16 = 0;
       while (true) {
-        pThis->apPoolBase[nIndex] = pPixels + nValue;
-        dwValue = aBucketSizes[nIndex];
-        pThis->anCursor[nIndex] = 0;
-        if (nIndex == 5) {
+        pThis->apPoolBase[iVar16] = pBVar9 + iVar13;
+        uVar14 = aBucketSizes[iVar16];
+        pThis->anCursor[iVar16] = 0;
+        if (iVar16 == 5) {
           break;
         }
 
-        nIndex++;
-        nValue += dwValue;
-        pPixels = pThis->pArena;
+        iVar16++;
+        iVar13 += uVar14;
+        pBVar9 = pThis->pArena;
       }
     }
 
@@ -153,75 +153,75 @@ void COGLAGPTEXTURES_Construct(::COGLAGPTextures * pThis) {
     pThis->apSlots[3] = pThis->aSlots128x128;
     pThis->apSlots[4] = pThis->aSlots160x80;
     pThis->apSlots[5] = pThis->aSlots256x256;
-    GLuint* pTextures = (GLuint*)D2_ALLOC_AT(0x5100, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0xe3);
-    glGenTextures(0x1440, pTextures);
-    nValue = 0;
-    nIndex = 0;
+    GLuint* pGVar10 = (GLuint*)D2_ALLOC_AT(0x5100, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0xe3);
+    glGenTextures(0x1440, pGVar10);
+    iVar13 = 0;
+    iVar16 = 0;
     do {
-      D2AGPSlotStrc* pSlots;
-      pSlots = pThis->apSlots[nValue];
-      pPixels = pThis->apPoolBase[nValue];
-      width = s_anBucketWidth[nValue];
-      height = s_anBucketHeight[nValue];
-      nPixelSize = pThis->nBytesPerPixel;
-      dwValue = nValue == 4 | 0x2600;
-      nSlot = 0;
+      D2AGPSlotStrc* pDVar2;
+      pDVar2 = pThis->apSlots[iVar13];
+      pBVar9 = pThis->apPoolBase[iVar13];
+      width = s_anBucketWidth[iVar13];
+      height = s_anBucketHeight[iVar13];
+      iVar3 = pThis->nBytesPerPixel;
+      uVar14 = iVar13 == 4 | 0x2600;
+      iVar18 = 0;
       do {
-        hTexture = pTextures[nIndex + nSlot];
-        pSlots[nSlot].hName = hTexture;
+        GVar11 = pGVar10[iVar16 + iVar18];
+        pDVar2[iVar18].hName = GVar11;
         if (pThis->eTarget != 0x84f5) {
-          pvMemory = Fog::Src::ErrorManager::GetInstructionPointer();
-          fp_fatal("Unrecoverable internal error %08x line %d", pvMemory, 0xf5);
-          hTexture = pSlots[nSlot].hName;
+          pvVar8 = Fog::Src::ErrorManager::GetInstructionPointer();
+          fp_fatal("Unrecoverable internal error %08x line %d", pvVar8, 0xf5);
+          GVar11 = pDVar2[iVar18].hName;
         }
 
-        glBindTexture(0x84f5, hTexture);
+        glBindTexture(0x84f5, GVar11);
         glTextureRangeAPPLE(0x84f5, pThis->nArenaSize, pThis->pArena);
         glTexParameteri(0x84f5, 0x85bc, 0x85be);
         glTexParameterf(0x84f5, 0x8066, 0.0);
         glPixelStorei(0x85b2, 1);
-        glTexParameteri(0x84f5, 0x2801, dwValue);
-        glTexParameteri(0x84f5, 0x2800, dwValue);
+        glTexParameteri(0x84f5, 0x2801, uVar14);
+        glTexParameteri(0x84f5, 0x2800, uVar14);
         glTexParameteri(0x84f5, 0x2802, 0x812f);
         glTexParameteri(0x84f5, 0x2803, 0x812f);
         if (!pThis->bPackedPixels) {
-          glTexImage2D(pThis->eTarget, 0, 0x8057, width, height, 0, 0x1908, 0x1401, pPixels);
+          glTexImage2D(pThis->eTarget, 0, 0x8057, width, height, 0, 0x1908, 0x1401, pBVar9);
         } else {
-          glTexImage2D(pThis->eTarget, 0, 0x8057, width, height, 0, 0x80e1, 0x8366, pPixels);
+          glTexImage2D(pThis->eTarget, 0, 0x8057, width, height, 0, 0x80e1, 0x8366, pBVar9);
         }
 
-        pSlots[nSlot].nOwner = -1;
-        pPixels += height * width * nPixelSize;
-        nSlot++;
-      } while (nSlot < s_anBucketCount[nValue]);
+        pDVar2[iVar18].nOwner = -1;
+        pBVar9 += height * width * iVar3;
+        iVar18++;
+      } while (iVar18 < s_anBucketCount[iVar13]);
 
-      nIndex += nSlot;
-      nValue++;
-    } while (nValue < 6);
+      iVar16 += iVar18;
+      iVar13++;
+    } while (iVar13 < 6);
 
-    D2_FREE_AT(pTextures, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0x13a);
+    D2_FREE_AT(pGVar10, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0x13a);
     pThis->pPageBufferAlloc = 0;
     pThis->pPageBuffer = 0;
     if (0 < pThis->nPageCount) {
-      pTextures = (GLuint*)D2_ALLOC_AT(pThis->nPageCount << 2, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0x142);
-      glGenTextures(pThis->nPageCount, pTextures);
-      nPageBufferSize = 0x20020;
+      pGVar10 = (GLuint*)D2_ALLOC_AT(pThis->nPageCount << 2, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0x142);
+      glGenTextures(pThis->nPageCount, pGVar10);
+      sVar12 = 0x20020;
       if (pThis->bPackedPixels) {
-        nPageBufferSize = 0x10020;
+        sVar12 = 0x10020;
       }
 
-      pvMemory = malloc(nPageBufferSize);
-      pThis->pPageBufferAlloc = pvMemory;
-      pThis->pPageBuffer = (uint8_t*)((uintptr_t)pvMemory + 0x1fU & -32);
+      pvVar8 = malloc(sVar12);
+      pThis->pPageBufferAlloc = pvVar8;
+      pThis->pPageBuffer = (uint8_t*)((uintptr_t)pvVar8 + 0x1fU & -32);
       if (0 < pThis->nPageCount) {
-        pnEntry = &pThis->aPages[0].field_0x8;
-        nValue = 0;
+        piVar15 = &pThis->aPages[0].field_0x8;
+        iVar13 = 0;
         do {
-          hTexture = pTextures[nValue];
-          pnEntry[-1] = hTexture;
-          ((D2AGPPageStrc*)(pnEntry - 2))->nOwner = -1;
-          *pnEntry = 0;
-          glBindTexture(0xde1, hTexture);
+          GVar11 = pGVar10[iVar13];
+          piVar15[-1] = GVar11;
+          ((D2AGPPageStrc*)(piVar15 - 2))->nOwner = -1;
+          *piVar15 = 0;
+          glBindTexture(0xde1, GVar11);
           glPixelStorei(0x85b2, 1);
           glTexParameteri(0xde1, 0x2801, 0x2600);
           glTexParameteri(0xde1, 0x2800, 0x2600);
@@ -233,14 +233,14 @@ void COGLAGPTEXTURES_Construct(::COGLAGPTextures * pThis) {
             glTexImage2D(0xde1, 0, 0x8057, 0x100, 0x80, 0, 0x80e1, 0x8366, pThis->pPageBuffer);
           }
 
-          pnEntry += 3;
-          nValue++;
-        } while (nValue < pThis->nPageCount);
+          piVar15 += 3;
+          iVar13++;
+        } while (iVar13 < pThis->nPageCount);
       }
 
-      D2_FREE_AT(pTextures, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0x17b);
+      D2_FREE_AT(pGVar10, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/COGLAGPTextures.cpp", 0x17b);
     }
-    if (*(int*)pStackGuard == nStackGuard) {
+    if (*(int*)puVar4 == local_14) {
       return;
     }
 
@@ -262,32 +262,32 @@ void _COGLAGPTextures(::COGLAGPTextures * pThis) {
 // Described from the Mac body (no Windows twin).
 // 1.14d mac: 002e66ae
 void _COGLAGPTextures_D2(::COGLAGPTextures * pThis) {
-    int nSlot;
+    int iVar2;
     GLuint* textures_00;
     pThis->vptr = &COGLAGPTexturesVtable_003e28b8;
     CD2Textures::CD2TEXTURES_Flush((::CD2Textures*)pThis);
-    int nIndex = 0;
+    int iVar1 = 0;
     do {
       D2AGPSlotStrc* textures;
-      textures = pThis->apSlots[nIndex];
-      nSlot = 0;
+      textures = pThis->apSlots[iVar1];
+      iVar2 = 0;
       do {
         glDeleteTextures(1, &textures->hName);
         textures++;
-        nSlot++;
-      } while (nSlot < s_anBucketCount[nIndex]);
+        iVar2++;
+      } while (iVar2 < s_anBucketCount[iVar1]);
 
-      nIndex++;
-    } while (nIndex < 6);
+      iVar1++;
+    } while (iVar1 < 6);
 
     if (0 < pThis->nPageCount) {
       textures_00 = &pThis->aPages[0].hName;
-      nIndex = 0;
+      iVar1 = 0;
       do {
         glDeleteTextures(1, textures_00);
         textures_00 += 3;
-        nIndex++;
-      } while (nIndex < pThis->nPageCount);
+        iVar1++;
+      } while (iVar1 < pThis->nPageCount);
     }
 
     glFlush();
@@ -307,19 +307,19 @@ void _COGLAGPTextures_D2(::COGLAGPTextures * pThis) {
 // Described from the Mac body (no Windows twin).
 // 1.14d mac: 002e67a4
 void EndFrame(::COGLAGPTextures * pThis) {
-    void* pvInstructionPointer;
+    void* pvVar1;
     D2TextureNodeStrc* pNode;
     CD2Textures::EndFrame((::CD2Textures*)pThis);
     for (pNode = pThis->pUsedHead; pNode; pNode = pNode->pNext) {
-      D2AGPTextureRecordStrc* pRecord;
-      pRecord = pNode->uHandle.pAGPRecord;
-      if (!pRecord) {
-        pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-        fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x212);
-        pRecord = pNode->uHandle.pAGPRecord;
+      D2AGPTextureRecordStrc* pDVar2;
+      pDVar2 = pNode->uHandle.pAGPRecord;
+      if (!pDVar2) {
+        pvVar1 = Fog::Src::ErrorManager::GetInstructionPointer();
+        fp_fatal("Unrecoverable internal error %08x line %d", pvVar1, 0x212);
+        pDVar2 = pNode->uHandle.pAGPRecord;
       }
 
-      pRecord->dwUsageBits <<= 1;
+      pDVar2->dwUsageBits <<= 1;
     }
 }
 
@@ -332,23 +332,23 @@ bool COGLAGPTEXTURES_AllocTextureEntry(::COGLAGPTextures * pThis, D2TextureNodeS
     pNode->uHandle.pAGPRecord = pRecord;
     int nBucket;
     nBucket = 0;
-    int* pnHeight;
-    pnHeight = s_anBucketHeight;
-    int* pnWidth;
-    pnWidth = s_anBucketWidth;
+    int* piVar3;
+    piVar3 = s_anBucketHeight;
+    int* piVar2;
+    piVar2 = s_anBucketWidth;
     do {
-      if (pNode->nWidth <= *pnWidth && pNode->nHeight <= *pnHeight) {
+      if (pNode->nWidth <= *piVar2 && pNode->nHeight <= *piVar3) {
         goto LAB_002e688d;
       }
 
-      pnWidth++;
-      pnHeight++;
+      piVar2++;
+      piVar3++;
       nBucket++;
     } while (nBucket < 6);
 
-    void* pvInstructionPointer;
-    pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-    fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x26e);
+    void* pvVar1;
+    pvVar1 = Fog::Src::ErrorManager::GetInstructionPointer();
+    fp_fatal("Unrecoverable internal error %08x line %d", pvVar1, 0x26e);
     nBucket = 5;
     LAB_002e688d:
     pRecord->hName = pThis->apSlots[nBucket][pThis->anCursor[nBucket]].hName;
@@ -364,30 +364,30 @@ bool COGLAGPTEXTURES_AllocTextureEntry(::COGLAGPTextures * pThis, D2TextureNodeS
 bool UploadTexture(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode, void * pPixels) {
     GLenum format;
     GLenum type;
-    D2AGPTextureRecordStrc* pRecord;
-    pRecord = pNode->uHandle.pAGPRecord;
+    D2AGPTextureRecordStrc* pDVar1;
+    pDVar1 = pNode->uHandle.pAGPRecord;
     int nBucket;
     nBucket = 0;
-    int* pnHeight;
-    pnHeight = s_anBucketHeight;
-    int* pnWidth;
-    pnWidth = s_anBucketWidth;
+    int* piVar3;
+    piVar3 = s_anBucketHeight;
+    int* piVar5;
+    piVar5 = s_anBucketWidth;
     do {
-      if (pNode->nWidth <= *pnWidth && pNode->nHeight <= *pnHeight) {
+      if (pNode->nWidth <= *piVar5 && pNode->nHeight <= *piVar3) {
         goto LAB_002e6928;
       }
 
-      pnWidth++;
-      pnHeight++;
+      piVar5++;
+      piVar3++;
       nBucket++;
     } while (nBucket < 6);
 
-    void* pvInstructionPointer;
-    pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-    fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x26e);
+    void* pvVar2;
+    pvVar2 = Fog::Src::ErrorManager::GetInstructionPointer();
+    fp_fatal("Unrecoverable internal error %08x line %d", pvVar2, 0x26e);
     nBucket = 5;
     LAB_002e6928:
-    glBindTexture(pThis->eTarget, pRecord->hName);
+    glBindTexture(pThis->eTarget, pDVar1->hName);
     if (!pThis->bPackedPixels) {
       type = 0x1401;
       format = 0x1908;
@@ -397,12 +397,12 @@ bool UploadTexture(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode, void * 
     }
 
     glTexSubImage2D(pThis->eTarget, 0, 0, 0, pNode->nWidth, pNode->nHeight, format, type, pPixels);
-    int nOwner = -1;
+    int iVar4 = -1;
     if (pNode) {
-      nOwner = pNode->nId;
+      iVar4 = pNode->nId;
     }
 
-    pThis->apSlots[nBucket][pThis->anCursor[nBucket]].nOwner = nOwner;
+    pThis->apSlots[nBucket][pThis->anCursor[nBucket]].nOwner = iVar4;
     return true;
 }
 
@@ -410,89 +410,89 @@ bool UploadTexture(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode, void * 
 // Described from the Mac body (no Windows twin).
 // 1.14d mac: 002e69e2
 void ReleaseTexture(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode) {
-    void* pvInstructionPointer;
-    int* pnWidth;
-    int nIndex;
+    void* pvVar1;
+    int* piVar4;
+    int iVar5;
     int nBucket;
-    int* pnHeight;
-    int nValue;
+    int* piVar7;
+    int iVar8;
     if (!pNode) {
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x2df);
+      pvVar1 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar1, 0x2df);
     }
 
     D2AGPTextureRecordStrc* pMemoryToFree;
     pMemoryToFree = pNode->uHandle.pAGPRecord;
     if (!pMemoryToFree) {
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x2e0);
+      pvVar1 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar1, 0x2e0);
       pMemoryToFree = pNode->uHandle.pAGPRecord;
     }
     if (pMemoryToFree->hName) {
       pMemoryToFree->hName = 0;
     }
 
-    GLuint hPage2D;
-    hPage2D = pMemoryToFree->hPage2D;
-    if (hPage2D) {
-      GLuint* phName;
-      nValue = pThis->nPageCount;
-      if (0 < nValue) {
-        phName = &pThis->aPages[0].hName;
-        nIndex = 0;
+    GLuint GVar6;
+    GVar6 = pMemoryToFree->hPage2D;
+    if (GVar6) {
+      GLuint* pGVar3;
+      iVar8 = pThis->nPageCount;
+      if (0 < iVar8) {
+        pGVar3 = &pThis->aPages[0].hName;
+        iVar5 = 0;
         while (true) {
-          if (*phName == hPage2D) {
-            ((D2AGPPageStrc*)(phName - 1))->nOwner = -1;
-            nValue = pThis->nPageCount;
+          if (*pGVar3 == GVar6) {
+            ((D2AGPPageStrc*)(pGVar3 - 1))->nOwner = -1;
+            iVar8 = pThis->nPageCount;
           }
 
-          nIndex++;
-          if (nValue <= nIndex) {
+          iVar5++;
+          if (iVar8 <= iVar5) {
             break;
           }
 
-          phName += 3;
-          hPage2D = pMemoryToFree->hPage2D;
+          pGVar3 += 3;
+          GVar6 = pMemoryToFree->hPage2D;
         }
       }
 
       pMemoryToFree->hPage2D = 0;
     }
 
-    uint8_t* pPixels;
-    pPixels = pMemoryToFree->pPixels;
-    if (pPixels) {
+    uint8_t* pBVar2;
+    pBVar2 = pMemoryToFree->pPixels;
+    if (pBVar2) {
       nBucket = 0;
-      pnHeight = s_anBucketHeight;
-      pnWidth = s_anBucketWidth;
+      piVar7 = s_anBucketHeight;
+      piVar4 = s_anBucketWidth;
       do {
-        nValue = *pnWidth;
-        if (pNode->nWidth <= nValue) {
-          nIndex = *pnHeight;
-          if (pNode->nHeight <= nIndex) {
+        iVar8 = *piVar4;
+        if (pNode->nWidth <= iVar8) {
+          iVar5 = *piVar7;
+          if (pNode->nHeight <= iVar5) {
             goto LAB_002e6b15;
           }
         }
 
-        pnWidth++;
-        pnHeight++;
+        piVar4++;
+        piVar7++;
         nBucket++;
       } while (nBucket < 6);
 
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x26e);
-      pPixels = pMemoryToFree->pPixels;
+      pvVar1 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar1, 0x26e);
+      pBVar2 = pMemoryToFree->pPixels;
       nBucket = 5;
-      nIndex = 0x100;
-      nValue = 0x100;
+      iVar5 = 0x100;
+      iVar8 = 0x100;
       LAB_002e6b15:
-      nValue = (int)(pPixels - pThis->apPoolBase[nBucket]) / (nValue * nIndex * pThis->nBytesPerPixel);
-      if (nValue < 0 || s_anBucketCount[nBucket] <= nValue) {
-        pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-        fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x30b);
+      iVar8 = (int)(pBVar2 - pThis->apPoolBase[nBucket]) / (iVar8 * iVar5 * pThis->nBytesPerPixel);
+      if (iVar8 < 0 || s_anBucketCount[nBucket] <= iVar8) {
+        pvVar1 = Fog::Src::ErrorManager::GetInstructionPointer();
+        fp_fatal("Unrecoverable internal error %08x line %d", pvVar1, 0x30b);
       }
 
-      pThis->apSlots[nBucket][nValue].nOwner = -1;
+      pThis->apSlots[nBucket][iVar8].nOwner = -1;
       pMemoryToFree->pPixels = 0;
       pMemoryToFree = pNode->uHandle.pAGPRecord;
     }
@@ -506,14 +506,14 @@ void ReleaseTexture(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode) {
 // 1.14d mac: 002e6bb4
 void BindTexture(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode) {
 
-    D2AGPTextureRecordStrc* pRecord = pNode->uHandle.pAGPRecord;
-    pThis->hBoundTexture = pRecord->hName;
-    *(uint8_t*)&pRecord->dwUsageBits |= 1;
-    if (!pRecord->hPage2D) {
+    D2AGPTextureRecordStrc* pDVar1 = pNode->uHandle.pAGPRecord;
+    pThis->hBoundTexture = pDVar1->hName;
+    *(uint8_t*)&pDVar1->dwUsageBits |= 1;
+    if (!pDVar1->hPage2D) {
       DAT_005eabec = 0;
       glBindTexture(pThis->eTarget, pThis->hBoundTexture);
     } else {
-      glBindTexture(0xde1, pRecord->hPage2D);
+      glBindTexture(0xde1, pDVar1->hPage2D);
       DAT_005eabec = 1;
     }
 }
@@ -529,73 +529,73 @@ bool IsTextureBound(::COGLAGPTextures * pThis, D2TextureNodeStrc * pNode) {
 // Described from the Mac body (no Windows twin).
 // 1.14d mac: 002e6c32
 void ConvertPixels(::COGLAGPTextures * pThis, int nTexWidth, int nTexHeight, int nSrcWidth, int nSrcHeight, BYTE * pSrc) {
-    uint32_t dwPixels;
-    uint16_t (*paPalette16)[256];
-    void* pvInstructionPointer;
+    uint32_t uVar1;
+    uint16_t (*pauVar2)[256];
+    void* pvVar4;
     int nGroups;
-    int nColumn;
-    int nOffset;
+    int iVar6;
+    int iVar7;
     int nRow;
-    uint8_t* pDst = pThis->pStaging;
-    if (!pDst) {
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x369);
-      pDst = pThis->pStaging;
+    uint8_t* pBVar5 = pThis->pStaging;
+    if (!pBVar5) {
+      pvVar4 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar4, 0x369);
+      pBVar5 = pThis->pStaging;
     }
     if (nTexWidth & 3U) {
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x36e);
+      pvVar4 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar4, 0x36e);
     }
     if (nSrcWidth & 3U) {
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x36f);
+      pvVar4 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar4, 0x36f);
     }
 
-    pDst += (nTexHeight - nSrcHeight) * nTexWidth * 4;
+    pBVar5 += (nTexHeight - nSrcHeight) * nTexWidth * 4;
     nGroups = nSrcWidth >> 2;
     if (!pThis->bPackedPixels) {
-      uint32_t (*paPalette32)[256];
+      uint32_t (*pauVar3)[256];
       if (0 < nSrcHeight) {
         nRow = 0;
         do {
-          nOffset = 0;
-          nColumn = nGroups;
+          iVar7 = 0;
+          iVar6 = nGroups;
           if (0 < nGroups) {
             do {
-              paPalette32 = (&UINT_ARRAY_005e9ee0);
-              dwPixels = *(uint32_t*)(pSrc + nOffset);
-              *(uint32_t*)(pDst + nOffset * 4) = UINT_ARRAY_005e9ee0[dwPixels & 0xff];
-              *(uint32_t*)(pDst + nOffset * 4 + 4) = (*paPalette32)[dwPixels >> 8 & 0xff];
-              *(uint32_t*)(pDst + nOffset * 4 + 8) = (*paPalette32)[dwPixels >> 0x10 & 0xff];
-              *(uint32_t*)(pDst + nOffset * 4 + 0xc) = (*paPalette32)[dwPixels >> 0x18];
-              nOffset += 4;
-              nColumn--;
-            } while (nColumn);
+              pauVar3 = (&UINT_ARRAY_005e9ee0);
+              uVar1 = *(uint32_t*)(pSrc + iVar7);
+              *(uint32_t*)(pBVar5 + iVar7 * 4) = UINT_ARRAY_005e9ee0[uVar1 & 0xff];
+              *(uint32_t*)(pBVar5 + iVar7 * 4 + 4) = (*pauVar3)[uVar1 >> 8 & 0xff];
+              *(uint32_t*)(pBVar5 + iVar7 * 4 + 8) = (*pauVar3)[uVar1 >> 0x10 & 0xff];
+              *(uint32_t*)(pBVar5 + iVar7 * 4 + 0xc) = (*pauVar3)[uVar1 >> 0x18];
+              iVar7 += 4;
+              iVar6--;
+            } while (iVar6);
 
             pSrc += nGroups * 4;
           }
 
-          pDst += nTexWidth * 4;
+          pBVar5 += nTexWidth * 4;
           nRow++;
         } while (nRow != nSrcHeight);
       }
     } else if (0 < nSrcHeight) {
       nRow = 0;
       do {
-        nColumn = 0;
+        iVar6 = 0;
         if (0 < nGroups) {
           do {
-            paPalette16 = (&USHORT_ARRAY_005ea2e0);
-            dwPixels = *(uint32_t*)(pSrc + nColumn * 4);
-            *(uint32_t*)(pDst + nColumn * 8) = (uint32_t)((uint32_t)(uint16_t)USHORT_ARRAY_005ea2e0[dwPixels >> 8 & 0xff] << 16 | (uint32_t)(uint16_t)USHORT_ARRAY_005ea2e0[dwPixels & 0xff]);
-            *(uint32_t*)(pDst + nColumn * 8 + 4) = (uint32_t)((uint32_t)(uint16_t)(*paPalette16)[dwPixels >> 0x18] << 16 | (uint32_t)(uint16_t)(*paPalette16)[dwPixels >> 0x10 & 0xff]);
-            nColumn++;
-          } while (nGroups != nColumn);
+            pauVar2 = (&USHORT_ARRAY_005ea2e0);
+            uVar1 = *(uint32_t*)(pSrc + iVar6 * 4);
+            *(uint32_t*)(pBVar5 + iVar6 * 8) = (uint32_t)((uint32_t)(uint16_t)USHORT_ARRAY_005ea2e0[uVar1 >> 8 & 0xff] << 16 | (uint32_t)(uint16_t)USHORT_ARRAY_005ea2e0[uVar1 & 0xff]);
+            *(uint32_t*)(pBVar5 + iVar6 * 8 + 4) = (uint32_t)((uint32_t)(uint16_t)(*pauVar2)[uVar1 >> 0x18] << 16 | (uint32_t)(uint16_t)(*pauVar2)[uVar1 >> 0x10 & 0xff]);
+            iVar6++;
+          } while (nGroups != iVar6);
 
           pSrc += nGroups * 4;
         }
 
-        pDst += nTexWidth * 2;
+        pBVar5 += nTexWidth * 2;
         nRow++;
       } while (nRow != nSrcHeight);
     }
@@ -605,32 +605,32 @@ void ConvertPixels(::COGLAGPTextures * pThis, int nTexWidth, int nTexHeight, int
 // Described from the Mac body (no Windows twin).
 // 1.14d mac: 002e6e00
 int CreateTexture(::COGLAGPTextures * pThis, void * pPixels, int nWidth, int nHeight, int nOwnerType, void * pOwner, int nOwnerIndex, intptr_t nOwnerKey) {
-    uint8_t* pSlotBase;
+    uint8_t* pBVar2;
     int nTexWidth;
     int nTexHeight;
     int nClass;
     nClass = 0;
-    int* pnWidth;
-    pnWidth = s_anBucketWidth;
-    int* pnHeight;
-    pnHeight = s_anBucketHeight;
+    int* piVar5;
+    piVar5 = s_anBucketWidth;
+    int* piVar3;
+    piVar3 = s_anBucketHeight;
     do {
-      nTexWidth = *pnWidth;
+      nTexWidth = *piVar5;
       if (nWidth <= nTexWidth) {
-        nTexHeight = *pnHeight;
+        nTexHeight = *piVar3;
         if (nHeight <= nTexHeight) {
           goto LAB_002e6e6b;
         }
       }
 
-      pnWidth++;
-      pnHeight++;
+      piVar5++;
+      piVar3++;
       nClass++;
     } while (nClass < 6);
 
-    void* pvInstructionPointer;
-    pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-    fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x26e);
+    void* pvVar4;
+    pvVar4 = Fog::Src::ErrorManager::GetInstructionPointer();
+    fp_fatal("Unrecoverable internal error %08x line %d", pvVar4, 0x26e);
     nClass = 5;
     nTexHeight = 0x100;
     nTexWidth = 0x100;
@@ -639,18 +639,18 @@ int CreateTexture(::COGLAGPTextures * pThis, void * pPixels, int nWidth, int nHe
     D2TextureNodeStrc* pNode = CD2Textures::CD2TEXTURES_AllocEntry((::CD2Textures*)pThis);
     CD2Textures::CD2TEXTURES_SetEntryOwner((::CD2Textures*)pThis, pNode, nOwnerType, pOwner, nOwnerIndex, nOwnerKey);
     if (!nOwnerType) {
-      pvInstructionPointer = Fog::Src::ErrorManager::GetInstructionPointer();
-      fp_fatal("Unrecoverable internal error %08x line %d", pvInstructionPointer, 0x3d4);
+      pvVar4 = Fog::Src::ErrorManager::GetInstructionPointer();
+      fp_fatal("Unrecoverable internal error %08x line %d", pvVar4, 0x3d4);
       pNode->nWidth = nTexWidth;
       pNode->nHeight = nTexHeight;
     } else {
-      int nCursor;
+      int iVar1;
       pNode->nWidth = nTexWidth;
       pNode->nHeight = nTexHeight;
-      nCursor = pThis->anCursor[nClass];
-      pSlotBase = pThis->apPoolBase[nClass];
-      pThis->pStaging = pSlotBase + pThis->nBytesPerPixel * nTexHeight * nTexWidth * nCursor;
-      COGLAGPTEXTURES_AllocTextureEntry(pThis, pNode, pSlotBase + pThis->nBytesPerPixel * nTexHeight * nTexWidth * nCursor);
+      iVar1 = pThis->anCursor[nClass];
+      pBVar2 = pThis->apPoolBase[nClass];
+      pThis->pStaging = pBVar2 + pThis->nBytesPerPixel * nTexHeight * nTexWidth * iVar1;
+      COGLAGPTEXTURES_AllocTextureEntry(pThis, pNode, pBVar2 + pThis->nBytesPerPixel * nTexHeight * nTexWidth * iVar1);
       pThis->vptr->ConvertPixels((::CD2Textures*)pThis, nTexWidth, nTexHeight, nWidth, nHeight, (BYTE*)pPixels);
       pThis->vptr->UploadTexture((::CD2Textures*)pThis, pNode, pThis->pStaging);
     }
@@ -665,76 +665,76 @@ int CreateTexture(::COGLAGPTextures * pThis, void * pPixels, int nWidth, int nHe
 // 1.14d mac: 002e6fa4
 void COGLAGPTEXTURES_AcquireSlot(::COGLAGPTextures * pThis, int nClass) {
 
-    D2AGPTextureRecordStrc* pRecord;
-    bool bForced;
-    uint32_t nNext;
-    int nValue;
-    int nOwner;
-    uint32_t nCandidate;
+    D2AGPTextureRecordStrc* pDVar1;
+    bool bVar2;
+    uint32_t uVar3;
+    int iVar4;
+    int iVar6;
+    uint32_t uVar7;
     uint32_t* pCursor;
     pCursor = (uint32_t*)(pThis->anCursor + nClass);
     int nTries;
     nTries = 0;
-    uint32_t nChosen;
-    nChosen = -1;
-    uint32_t nFreeSlot;
-    nFreeSlot = -1;
+    uint32_t local_18;
+    local_18 = -1;
+    uint32_t uVar5;
+    uVar5 = -1;
     do {
-      if (-1 < (int)nFreeSlot) {
+      if (-1 < (int)uVar5) {
         goto LAB_002e7065;
       }
 
-      nNext = *pCursor + 1;
-      *pCursor = nNext;
-      nValue = s_anBucketCount[nClass];
-      if (nValue - 1 <= (int)nNext) {
+      uVar3 = *pCursor + 1;
+      *pCursor = uVar3;
+      iVar4 = s_anBucketCount[nClass];
+      if (iVar4 - 1 <= (int)uVar3) {
         *pCursor = 0;
-        nNext = 0;
+        uVar3 = 0;
       }
 
       pThis->anProbeCount[nClass]++;
-      nOwner = pThis->apSlots[nClass][nNext].nOwner;
-      nCandidate = nNext;
-      if (nOwner != -1) {
-        nOwner--;
-        if (pThis->pNodes + nOwner) {
-          nCandidate = nFreeSlot;
-          if ((int)nChosen < 0 && !pThis->pNodes[nOwner].bUsedLastFrame) {
-            nChosen = nNext;
+      iVar6 = pThis->apSlots[nClass][uVar3].nOwner;
+      uVar7 = uVar3;
+      if (iVar6 != -1) {
+        iVar6--;
+        if (pThis->pNodes + iVar6) {
+          uVar7 = uVar5;
+          if ((int)local_18 < 0 && !pThis->pNodes[iVar6].bUsedLastFrame) {
+            local_18 = uVar3;
           }
         }
       }
 
       nTries++;
-      nFreeSlot = nCandidate;
-    } while (nTries < nValue);
+      uVar5 = uVar7;
+    } while (nTries < iVar4);
 
-    if ((int)nCandidate < 0) {
-      if ((int)nChosen < 0) {
-        nChosen = DAT_00552e00 + 1 & 3;
-        DAT_00552e00 = nChosen;
-        pThis->anCursor[nClass] = nChosen;
-        bForced = true;
+    if ((int)uVar7 < 0) {
+      if ((int)local_18 < 0) {
+        local_18 = DAT_00552e00 + 1 & 3;
+        DAT_00552e00 = local_18;
+        pThis->anCursor[nClass] = local_18;
+        bVar2 = true;
       } else {
-        pThis->anCursor[nClass] = nChosen;
-        bForced = false;
+        pThis->anCursor[nClass] = local_18;
+        bVar2 = false;
       }
     } else {
       LAB_002e7065:
-      nChosen = nFreeSlot;
-      *pCursor = nChosen;
-      bForced = false;
+      local_18 = uVar5;
+      *pCursor = local_18;
+      bVar2 = false;
     }
 
-    nValue = pThis->apSlots[nClass][nChosen].nOwner;
-    if (nValue == -1) {
+    iVar4 = pThis->apSlots[nClass][local_18].nOwner;
+    if (iVar4 == -1) {
       return;
     }
 
-    nValue--;
-    D2TextureNodeStrc* pNode = pThis->pNodes + nValue;
-    if (bForced && pNode && (pRecord = pThis->pNodes[nValue].uHandle.pAGPRecord , pRecord != 0)) {
-      glFinishObjectAPPLE(0x1702, pRecord->hName);
+    iVar4--;
+    D2TextureNodeStrc* pNode = pThis->pNodes + iVar4;
+    if (bVar2 && pNode && (pDVar1 = pThis->pNodes[iVar4].uHandle.pAGPRecord , pDVar1 != 0)) {
+      glFinishObjectAPPLE(0x1702, pDVar1->hName);
     } else if (!pNode) {
       return;
     }

@@ -24,6 +24,7 @@ struct IDirectDrawSurface7;
 
 extern unsigned int gnD3DTextureCacheBlockSize;
 extern uint16_t g_Palette16Bit[256];
+extern uint32_t g_Palette32Bit[256]; // VP [fix 27]: transpose-family stamp sentinels
 extern D3DSubtileCacheStrc gD3DSubtileTextureCache;
 extern D3DFloorCacheStrc gD3DFloorTextureCache;
 extern int gnD3DTextureCacheCount;

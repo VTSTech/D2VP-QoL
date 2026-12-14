@@ -21,8 +21,7 @@ namespace Fog::Src::D2Net {
 // 1.14d mac: 002ecd97
 void __stdcall SentPacketLogClear() {
     gaServerSentPacketByteCounts[0] = 0;
-    // Any other memcpy may copy overlapping ranges in another order: clear the array outright.
-    memset(gaServerSentPacketByteCounts, 0, sizeof(gaServerSentPacketByteCounts));
+    memcpy(&gaServerSentPacketByteCounts[1], &gaServerSentPacketByteCounts[0], sizeof(gaServerSentPacketByteCounts) - sizeof(gaServerSentPacketByteCounts[0]));
     gnSentPacketRawBytes = 0;
     gnSentPacketWireBytes = 0;
     gnSentPacketHeaderBytes = 0;

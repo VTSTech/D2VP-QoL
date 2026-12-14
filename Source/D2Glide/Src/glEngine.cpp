@@ -235,6 +235,18 @@ typedef void (__stdcall *fnBinkFrameCallback)();
 
 namespace D2Glide::Renderer::Glide {
 
+// VP-BEGIN [glide-perf f4]: cached no-op guard (chromakey half; see the
+// dither half in glSprite.cpp for the rationale). TU-private static.
+static void GlideSetChromakeyModeCached(int32_t nMode) {
+    static int gnGlideChromakeyModeCached = -1; D2_STATIC_GUARD(gnGlideChromakeyModeCached, "D2Glide::Renderer::Glide::GlideSetChromakeyModeCached::gnGlideChromakeyModeCached");
+    if (nMode != gnGlideChromakeyModeCached) {
+      gnGlideChromakeyModeCached = nMode;
+      (*GLIDEDLL_grChromakeyMode_4)(nMode);
+    }
+}
+// VP-END [glide-perf f4]
+
+
 
 // Draws a solid rectangle using Glide API with blend mode
 void __fastcall DrawSolidRectEx(int32_t nXStart, int32_t nYStart, int32_t nXEnd, int32_t nYEnd, BYTE dwColor, int32_t nDrawMode) {
@@ -257,7 +269,7 @@ void __fastcall DrawSolidRectEx(int32_t nXStart, int32_t nYStart, int32_t nXEnd,
 
     SetColorCombine(2);
     SetAlphaBlendMode(4);
-    (*GLIDEDLL_grChromakeyMode_4)(0);
+    GlideSetChromakeyModeCached(0);
     aVertices[0].fX = (float)nLeft;
     aVertices[0].fY = (float)nTop;
     aVertices[0].fOOW = 1.0;
@@ -296,7 +308,7 @@ void __fastcall DrawSolidRectEx(int32_t nXStart, int32_t nYStart, int32_t nXEnd,
 
     (*GLIDEDLL_grConstantColorValue_4)(nGlideColor);
     (*GLIDEDLL_grDrawVertexArrayContiguous_16)(5, 4, aVertices, sizeof(D2GlideVertexStrc));
-    (*GLIDEDLL_grChromakeyMode_4)(1);
+    GlideSetChromakeyModeCached(1);
 }
 
 void __fastcall DrawSolidRectAlpha(int32_t nXStart, int32_t nYStart, int32_t nXEnd, int32_t nYEnd, DWORD dwColor, BYTE nAlpha) {
@@ -319,7 +331,7 @@ void __fastcall DrawSolidRectAlpha(int32_t nXStart, int32_t nYStart, int32_t nXE
 
     SetColorCombine(2);
     SetAlphaBlendMode(4);
-    (*GLIDEDLL_grChromakeyMode_4)(0);
+    GlideSetChromakeyModeCached(0);
     float fX0 = (float)nXStart;
     fV0X[0].fX = fX0;
     float fY0 = (float)nYStart;
@@ -347,7 +359,7 @@ void __fastcall DrawSolidRectAlpha(int32_t nXStart, int32_t nYStart, int32_t nXE
     uint32_t nScaledColor = ScalePaletteValue((BYTE)dwColor);
     (*GLIDEDLL_grConstantColorValue_4)(nScaledColor & -256 | (uint32_t)nAlpha);
     (*GLIDEDLL_grDrawVertexArrayContiguous_16)(5, 4, fV0X, 0x1c);
-    (*GLIDEDLL_grChromakeyMode_4)(1);
+    GlideSetChromakeyModeCached(1);
 }
 
 void __fastcall DrawLine(int32_t nXStart, int32_t nYStart, int32_t nXEnd, int32_t nYEnd, BYTE dwColor, BYTE nAlpha) {
@@ -365,7 +377,7 @@ void __fastcall DrawLine(int32_t nXStart, int32_t nYStart, int32_t nXEnd, int32_
       nScaledColor = nScaledColor & -256 | (uint32_t)nAlpha;
     }
 
-    (*GLIDEDLL_grChromakeyMode_4)(0);
+    GlideSetChromakeyModeCached(0);
     (*GLIDEDLL_grConstantColorValue_4)(nScaledColor);
     if (nXStart == nXEnd && nYStart == nYEnd) {
       fV0X[1].fX = (float)nXStart;
@@ -388,7 +400,7 @@ void __fastcall DrawLine(int32_t nXStart, int32_t nYStart, int32_t nXEnd, int32_
       (*GLIDEDLL__grDrawLine_8)(fV0X, fV0X + 1);
     }
 
-    (*GLIDEDLL_grChromakeyMode_4)(1);
+    GlideSetChromakeyModeCached(1);
 }
 
 void __fastcall DrawRect(RECT * pRect, DWORD nPaletteIndex) {

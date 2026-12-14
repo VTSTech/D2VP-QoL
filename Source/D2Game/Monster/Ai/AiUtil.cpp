@@ -257,7 +257,7 @@ static inline BOOL sIsUnitType(D2UnitStrc* pUnit, eD2UnitType eType) {
 
 // The spawn room's coord list MonsterSetSpawnCoordList stored on a monster, or null.
 // 005dc360 is the out-of-line copy, with no callers; FindBestTarget expands it.
-D2RoomCoordListStrc * __fastcall GetSpawnCoordList(D2UnitStrc * pUnit) {
+D2_INLINE D2RoomCoordListStrc * __fastcall GetSpawnCoordList(D2UnitStrc * pUnit) {
     if (!sIsUnitType(pUnit, UNIT_MONSTER)) {
       return nullptr;
     }
@@ -903,11 +903,11 @@ D2UnitStrc * __stdcall ForEachCallType1(::SGAMEDATA * pGame, D2UnitStrc * pUnit,
 
     D2Common::DUNGEON::Dungeon::DrlgRoomGetAdjacentRoomsList(pRoom, &ppDStack_10, (int*)&nAdjacentRooms);
     for (nRoomIdx = 0; nRoomIdx < nAdjacentRooms; nRoomIdx++) {
-      D2ClientStrc** ppClients;
+      D2ClientStrc** ppDVar1;
       nClientsCount = ppDStack_10[nRoomIdx]->nClientsCount;
-      ppClients = ppDStack_10[nRoomIdx]->pClients;
+      ppDVar1 = ppDStack_10[nRoomIdx]->pClients;
       for (nClientIdx = 0; nClientIdx < nClientsCount; nClientIdx++) {
-        pOther = GAME::Clients::ClientGetControlUnit(ppClients[nClientIdx], 0);
+        pOther = GAME::Clients::ClientGetControlUnit(ppDVar1[nClientIdx], 0);
         if (pOther) {
           dwResult = (*pfnAiForEach)(pGame, pUnit, pOther, pAiParam);
           if (dwResult) {
@@ -1053,7 +1053,7 @@ D2UnitStrc * __fastcall ForEach(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2Monst
 }; D2_STATIC_GUARD(MonsterAiForEachTable, "D2Game::Monster::AI::ForEach::MonsterAiForEachTable");
 
     D2UnitStrc* nForEachResult;
-    D2UnitStrc* pResult;
+    D2UnitStrc* uVar1;
     int nType = MonsterAiForEachTable[nParamValue].value;
     if (MonsterAiForEachTable[nParamValue].pCallBack) {
       pBackupFunc = MonsterAiForEachTable[nParamValue].pCallBack;
@@ -1065,18 +1065,18 @@ D2UnitStrc * __fastcall ForEach(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2Monst
     switch (nType) {
       case 1:
         {
-          pResult = ForEachCallType1(pGame, pUnit, pParams, pBackupFunc);
-          return pResult;
+          uVar1 = ForEachCallType1(pGame, pUnit, pParams, pBackupFunc);
+          return uVar1;
         }
       case 2:
         {
-          pResult = sForEachCallType2(pGame, pParams, pBackupFunc, pUnit);
-          return pResult;
+          uVar1 = sForEachCallType2(pGame, pParams, pBackupFunc, pUnit);
+          return uVar1;
         }
       case 3:
         {
-          pResult = sForEachCallType3(pUnit, pGame, pParams, pBackupFunc);
-          return pResult;
+          uVar1 = sForEachCallType3(pUnit, pGame, pParams, pBackupFunc);
+          return uVar1;
         }
       default:
         {
@@ -1133,7 +1133,7 @@ uint32_t __fastcall CountNearbyMinionsByClass(uint32_t nUnused, D2UnitStrc * pUn
 }
 
 // 1.14d mac: 001a63c6
-uint32_t __fastcall GetFlagBit(D2AiGeneralStrc * pAiGeneral, uint16_t nFlags) {
+D2_INLINE uint32_t __fastcall GetFlagBit(D2AiGeneralStrc * pAiGeneral, uint16_t nFlags) {
     if ((uint16_t)pAiGeneral->nAiFlags & nFlags) {
       return 1;
     }

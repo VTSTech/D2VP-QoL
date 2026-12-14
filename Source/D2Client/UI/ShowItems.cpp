@@ -137,6 +137,8 @@
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Lang/Unicode/UNISYS.inline.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [issue #26 / R100] PANELSHIFT_* no-panel-shift
+#include "Source/D2Client/Unit/CUnit.h" // VP: vanilla-plus HitTestScreen for the toggle stale-selection unload
 
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
@@ -256,7 +258,7 @@ void __stdcall DrawAltItems() {
           int nProjectedX;
           int nProjectedY;
           D2gfx::D2GFX::AdjustPerspectivePosition(nPrecisionX, nPrecisionY, 0, &nProjectedX, &nProjectedY);
-          switch (Path::DrawGetTypeOfBorder()) {
+          switch (PANELSHIFT_BorderForWorld(Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
             case 1:
               nProjectedX += -(ui::ScreenSizeX / 4);
               break;
@@ -275,7 +277,7 @@ void __stdcall DrawAltItems() {
 
         int nMinX = 0;
         int nMaxX = ui::ScreenSizeX;
-        switch (Path::DrawGetTypeOfBorder()) {
+        switch (PANELSHIFT_BorderForWorld(Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
           case 1:
             nMaxX = ui::ScreenSizeX / 2 - 0x20;
             break;
@@ -322,7 +324,32 @@ void __stdcall DrawAltItems() {
           pLabel->nTextColor = 0;
           GAME::Select::UpdateUnitSelection(pItem);
           bFoundMatch = TRUE;
-        } else if (!bFoundMatch && pItem == pSelectedUnit) {
+        // VP-BEGIN [alt-toggle]: vanilla revokes the stale item selection
+        // here (the selected item's label is no longer under the cursor).
+        // Toggle mode keeps that revoke - it is what makes the selection
+        // follow the cursor from one label to the next - but spares it when
+        // the cursor is over the item's SPRITE (the click surface extends
+        // below the label rect to the sprite; field bug 2026-10-29: without
+        // an unload the pinned label-hover selection survived every cursor
+        // move and ClickMap re-targeted even a far walk click to the item,
+        // picking it up). Hold mode: vanilla condition byte-for-byte (the
+        // added clause is dead there).
+        // R58 (issue #15): the sprite test MUST pass a non-null
+        // pObjectsTxt - HitTestScreen short-circuits on a null 4th arg
+        // (CUnit.cpp "if (!pObjectsTxt) return 1;") to validity-only with
+        // NO geometry, which made this spare always-true and the revoke
+        // unreachable in toggle mode: one label brush pinned the item
+        // selection forever and every click-away re-targeted to it. The 0x1
+        // marker cast to the pObjectsTxt arg type = Select.cpp's own
+        // real-geometry idiom for item candidates (never dereferenced on
+        // the ITEM path). Ref guards a goto color_by_quality inside the
+        // not-under-cursor arm; this tree's restructured chain expresses
+        // the same spare as an added conjunct, with the spared case falling
+        // to the color-by-quality arm below.
+        } else if (!bFoundMatch && pItem == pSelectedUnit &&
+                   (!ALTTOGGLE_LabelClickThrough() ||
+                    !UNIT::CUnit::HitTestScreen(pItem, nMouseX, nMouseY, (D2ObjectsTxt*)0x1))) {
+          // VP-END [alt-toggle]
           pLabel->nColorKey = (uint32_t)bColorKey;
           pLabel->nDrawPosition = 5;
           pLabel->nTextColor = 0;
@@ -377,6 +404,41 @@ void __stdcall DrawAltItems() {
     }
 
     if (!bFoundMatch) {
+      // VP-BEGIN [alt-toggle]: vanilla clears the selection whenever the
+      // cursor is over no label - that wipe is what turns every click into a
+      // walk while labels are shown (attacks/interactions need a selected
+      // unit). Toggle mode keeps clicks working but must still unload STALE
+      // item selections: the label-hover select PINS the selection
+      // (bCanSelectUnit - SetSelectedUnit_I refuses all other setters and the
+      // per-frame machinery no-ops) and GetSelectedUnit only re-validates
+      // on-screen, so a pinned item never self-clears; ClickMap then
+      // re-targets the next click to it - rewriting the click coords to the
+      // item's position - so standing on loot and walk-clicking far away
+      // picked the item up (field report 2026-10-29). Vanilla's blanket wipe
+      // would kill sprite-clicks (the sprite extends below the label rect),
+      // so toggle mode clears only a ground-item selection the cursor is
+      // neither on (this path = over no label rect) nor over by sprite hit.
+      // Hold mode (feature off): vanilla byte-for-byte below.
+      // R58 (issue #15): the sprite hit MUST pass a non-null pObjectsTxt.
+      // HitTestScreen short-circuits on a null 4th arg (CUnit.cpp
+      // "if (!pObjectsTxt) return 1;" - validity-only, NO geometry), which
+      // made this unload's sprite-hit test always-true and the whole clear
+      // dead: the R58 root cause of the re-filed symptom (standing within
+      // pickup radius, click away to move = item picked up). The 0x1 marker
+      // cast to the pObjectsTxt arg type = the Select.cpp real-geometry
+      // idiom; on the ITEM path the pointer is never dereferenced (run-mode
+      // + hold-alt checks, then unit frame sprite bounds).
+      if (ALTTOGGLE_LabelClickThrough()) {
+        D2UnitStrc* pSelectedStale = GAME::Select::GetSelectedUnit();
+        if (pSelectedStale && pSelectedStale->eUnitType == UNIT_ITEM &&
+            !UNIT::CUnit::HitTestScreen(pSelectedStale, Cursor::GetMouseX(), Cursor::GetMouseY(), (D2ObjectsTxt*)0x1)) {
+          GAME::Select::ClearSelectedUnit();
+          D2Win::Src::D2WinFont::TextTooltipSetAttributes(nullptr, 0, 0, 0, 0);
+        }
+        return;
+      }
+      // VP-END [alt-toggle]
+
       GAME::Select::ClearSelectedUnit();
       D2Win::Src::D2WinFont::TextTooltipSetAttributes(nullptr, 0, 0, 0, 0);
     }

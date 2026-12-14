@@ -190,6 +190,7 @@
 #include "Source/Storm/Source/SMem.h"
 #include "Source/Storm/StormRoot.h"
 #include "Source/D2Headers/d2_platform.h"
+#include "D2VP/d2_boot.h" // VP: [build-tag R139] the automap version line reads D2VP_BUILD_TAG
 #include "Source/D2Client/Game/Game.data.h"
 #include "Source/D2Client/UI/Automap.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -200,6 +201,7 @@
 #include "Source/D2Common/Units/Units.twin.inline.h"
 #include "Source/D2Game/Monster/Ai/AI.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [issue #26 / R100] PANELSHIFT_* no-panel-shift
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -641,15 +643,15 @@ void __stdcall RebalanceTreeLeft(D2AutomapCellStrc * * ppCell) {
 }
 
 int __fastcall CompareCells(D2AutomapCellStrc * pCellA, D2AutomapCellStrc * pCellB) {
-    int nDiff = (int)pCellA->yPixel - (int)pCellB->yPixel;
-    if (!nDiff) {
-      nDiff = (int)pCellA->xPixel - (int)pCellB->xPixel;
-      if (!nDiff && gnAutoMapCellPriority[pCellA->nCellNo] != -1 && gnAutoMapCellPriority[pCellA->nCellNo] != gnAutoMapCellPriority[pCellB->nCellNo]) {
-        nDiff = (int)pCellA->nCellNo - (int)pCellB->nCellNo;
+    int iVar1 = (int)pCellA->yPixel - (int)pCellB->yPixel;
+    if (!iVar1) {
+      iVar1 = (int)pCellA->xPixel - (int)pCellB->xPixel;
+      if (!iVar1 && gnAutoMapCellPriority[pCellA->nCellNo] != -1 && gnAutoMapCellPriority[pCellA->nCellNo] != gnAutoMapCellPriority[pCellB->nCellNo]) {
+        iVar1 = (int)pCellA->nCellNo - (int)pCellB->nCellNo;
       }
     }
 
-    return nDiff;
+    return iVar1;
 }
 
 // InsertCellIntoTree - Inserts an automap cell into an AVL tree.
@@ -814,7 +816,7 @@ static void __stdcall sRevealTile(D2DrlgTileDataStrc * pTileData, D2RoomExStrc *
 }
 
 // No caller in 1.14d: LoadLayerFromFile expands it for each cell list.
-void __stdcall AddCellByCoords(int16_t nCellNo, int16_t nPixelX, int16_t nPixelY, D2AutomapCellStrc * * ppTree, BOOL fSaved) {
+D2_INLINE void __stdcall AddCellByCoords(int16_t nCellNo, int16_t nPixelX, int16_t nPixelY, D2AutomapCellStrc * * ppTree, BOOL fSaved) {
     D2AutomapCellStrc* pCell = AllocCell();
     pCell->fSaved = fSaved;
     pCell->nCellNo = nCellNo;
@@ -1688,7 +1690,7 @@ void __fastcall DrawCellTree(D2AutomapCellStrc * pCell, D2AutomapDrawCtxStrc * a
     }
 
     int nBorderOffsetX = 0;
-    switch (Path::DrawGetTypeOfBorder()) {
+    switch (PANELSHIFT_BorderForWorld(Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
       case 1:
         nBorderOffsetX = -(ui::ScreenSizeX / 4);
         break;
@@ -2155,6 +2157,35 @@ void __stdcall DrawLevelName() {
 
     eD2LevelId eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
     uint16_t* wMessage = ui::GetLevelNameByLevelId(eLevel);
+    // VP-BEGIN [area-level R148]: the level-name line gains the area's
+    // effective level - LevelsGetMonLvlForDifficulty is the same
+    // levels.txt MonLvl/MonLvlEx-per-difficulty lookup the drop code uses.
+    // Always-on display QoL (the R145 pager precedent - no toggle, no ini
+    // key); suppressed where the table reads <= 0 (towns) so those lines
+    // stay retail. Tail composed as pure ASCII and widened 1:1 (the
+    // item-ilvl digit idiom).
+    uint16_t wNameBuf[0x60];
+    int nNameLen = wMessage ? D2Lang::Unicode::UNISYS::strlen(wMessage) : 0;
+    int nAreaLevel = D2Common::DATATBLS::LvlTbls::LevelsGetMonLvlForDifficulty(
+        eLevel, (eD2Difficulty)GAME::Game::GetDificulity(),
+        GAME::Game::CheckExpansion());
+    if (nAreaLevel > 0 && nNameLen > 0 && nNameLen + 8 < 0x60) {
+        char szTail[16];
+        Storm::Source::SSTR::SStrPrintf(szTail, sizeof(szTail), " (%d)", nAreaLevel);
+        int nTail = 0;
+        while (nTail < 15 && szTail[nTail]) {
+            nTail++;
+        }
+        for (int i = 0; i < nNameLen; i++) {
+            wNameBuf[i] = wMessage[i];
+        }
+        for (int i = 0; i < nTail; i++) {
+            wNameBuf[nNameLen + i] = (uint16_t)(uint8_t)szTail[i];
+        }
+        wNameBuf[nNameLen + nTail] = L'\0';
+        wMessage = wNameBuf;
+    }
+    // VP-END [area-level R148]
     BOOL bMultiLineCenter = 0;
     int32_t dwColor = 4;
     int nY = AUTOMAP_TextHeightOffset;
@@ -2171,7 +2202,10 @@ void __stdcall DrawVersion() {
       aWStack_130[i] = L'\0';
     }
 
-    Storm::Source::SSTR::SStrPrintf(szVersionUtf8, sizeof(szVersionUtf8), "v %d.%d%c", 1, 0xe, 'd');
+    // VP-BEGIN [build-tag R139]: the automap version line shows the fork build tag
+    // (the same D2VP_BUILD_TAG the title screen reads) instead of the retail "v 1.14d".
+    Storm::Source::SSTR::SStrPrintf(szVersionUtf8, 100, "%s", D2VP_BUILD_TAG);
+    // VP-END [build-tag R139]
     D2Lang::toUnicode(aWStack_130, szVersionUtf8, _countof(aWStack_130));
     int32_t nTextWidth = D2Win::Src::D2WinFont::DrawText0(aWStack_130);
     D2Win::Src::D2WinFont::D2WinFontDrawText(aWStack_130, SpellSel::WindowSizeX - nTextWidth - 0x10, AUTOMAP_TextHeightOffset, 4, 0);
@@ -2236,15 +2270,15 @@ void __stdcall DrawDifficulty() {
 
 // 1.14d mac: 0009b048
 void FreeDC6Sprites() {
-    DC6** ppDC6 = pAutoMapDC6;
+    DC6** ppDVar1 = pAutoMapDC6;
     do {
-      if (*ppDC6) {
-        Core::Archive::DC6FreeAndDelete(*ppDC6);
+      if (*ppDVar1) {
+        Core::Archive::DC6FreeAndDelete(*ppDVar1);
       }
 
-      *ppDC6 = 0;
-      ppDC6++;
-    } while ((intptr_t)ppDC6 < (intptr_t)((char*)&pAutoMapDC6 + sizeof(pAutoMapDC6)));
+      *ppDVar1 = 0;
+      ppDVar1++;
+    } while ((intptr_t)ppDVar1 < (intptr_t)((char*)&pAutoMapDC6 + sizeof(pAutoMapDC6)));
 }
 
 // 1.14d mac: 0009a64d
@@ -2674,8 +2708,8 @@ static void sDrawPartyMember(D2RosterStrc * pRoster) {
     eD2LevelId eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
     eD2LevelId eRosterLevel = GAME::Roster::GetRosterArea(pRoster);
     eAct eRosterAct = D2Common::Drlg::GetActNoFromLevelNumber(eRosterLevel);
-    eAct eActNo = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
-    if (eActNo != eRosterAct) {
+    eAct eVar1 = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
+    if (eVar1 != eRosterAct) {
       return;
     }
 
@@ -2771,6 +2805,12 @@ void __stdcall Draw() {
     DrawGamePassword();
     DrawLevelName();
     DrawVersion();
+    // VP-BEGIN [automap-clock R147]: the gated Session/System clock line
+    // rides this same font-1 overlay stack - the helper advances
+    // AUTOMAP_TextHeightOffset by one 0x10 row per line it draws (nothing,
+    // offset untouched, with the [features] automap_clock gate off).
+    VPCLOCK_Draw(&AUTOMAP_TextHeightOffset, SpellSel::WindowSizeX);
+    // VP-END [automap-clock R147]
     DrawDifficulty();
     if (eGameType == GAMETYPE_OBNET_HOST || eGameType == GAMETYPE_LAN_HOST) {
       DrawServerIP();

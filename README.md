@@ -1,119 +1,93 @@
-# Redivivus
+<img width="954" height="815" alt="image" src="https://github.com/user-attachments/assets/d38e5867-2536-488f-b102-8ecd4d8fd6eb" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/bd850c32-2a98-477f-bda9-a22e41d18bbd" />
+<img width="1536" height="863" alt="image" src="https://github.com/user-attachments/assets/c1302bd8-0544-4810-9b23-b53554312a32" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/999da238-d2f1-4c83-9a01-910daeea65a2" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/210a2162-a30e-4e84-a3eb-d51d8165f79d" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/416c240a-8f74-48d0-8749-285b3af1a315" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/ef801a70-22e2-4928-b748-54071d9b09d6" />
 
-[![Discord](https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/MHK2Dg9)
-[![redivivus.app](https://img.shields.io/badge/redivivus.app-site-8f2b2b)](https://redivivus.app)
+# D2VP Vanilla+QoL
 
-[![Byte-matched build: branch byte-match](https://img.shields.io/badge/byte--matched%20build-branch%20byte--match-1565c0?style=for-the-badge)](https://github.com/jaenster/redivivus/tree/byte-match)
-[![Test coverage](https://img.shields.io/badge/test%20coverage-85.11%25-2e7d32?style=for-the-badge)](Redivivus/tools/coverage.sh)
+<a href="https://madeopenly.com/?t=325ab9ffa5494159843c9f9999b41dc3" title="Made Openly: Mostly AI">
+  <img src="https://madeopenly.com/b/325ab9ffa5494159843c9f9999b41dc3.svg?l=mostly-ai&s=dark&z=small&v=robot&m=robot"
+       width="88" height="31" alt="Made Openly: Mostly AI">
+</a>
 
-Redivivus is Diablo II: Lord of Destruction 1.14d recovered as C++ source that builds. It is
-not a remake or a lookalike engine: it is the shipped 1.14d program, reverse-engineered function
-by function and rebuilt, so the game logic is the original's. On top of that it runs on systems
-the original never did, and its game server can run on its own.
+[![Release](https://img.shields.io/badge/release-0.0.9--R243-8f2b2b)](https://github.com/VTSTech/D2VP-QoL/releases/latest)
+[![Build](https://github.com/VTSTech/D2VP-QoL/actions/workflows/build.yml/badge.svg)](https://github.com/VTSTech/D2VP-QoL/actions/workflows/build.yml)
+[![Discord](https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/sv2n5bBbA)
 
-It is a single-player project, made to study and preserve the game. Online play on
-Battle.net is outside its scope.
+**Setup & play guide: [d2vp.vts-tech.org](https://d2vp.vts-tech.org)** — install steps, screenshots, the full feature list, and how to join the realm.
 
-**Bring your own game.** This repository contains no game data and no Blizzard binaries, and no
-builds are distributed. You need your own, legally owned Diablo II: Lord of Destruction (1.14);
-Redivivus reads the MPQ archives from your installation.
+Diablo II: Lord of Destruction 1.14d with a crash-fix and Quality-of-Life layer maintained by VTSTech directly in the source. True in-game widescreen (not stretched), 60 FPS, auto gold, item-level tooltips, shared stash, and more — all opt-in. No balance changes, no save-format changes, 100% compatible with retail 1.14d saves.
 
-At this commit (Ghidra database v2139):
+## Install
 
-- Builds strict (`-std=c++17`, no `-fpermissive`) and links with no undefined symbol.
-- Single player works. A full playthrough has been completed on the Visual C++ 2005 build.
-- The byte-matched build, where every function compiles with Visual C++ 2005 SP1 to the same bytes as 1.14d (14,887 of 14,887), is the [`byte-match`](https://github.com/jaenster/redivivus/tree/byte-match) branch. Main is where the game is developed; it keeps 1.14d's behaviour, wire and save format, but no longer its exact bytes.
-- A 64-bit build links (mingw x86-64, strict); its dedicated server loads the game data and shuts down cleanly under Wine. 7 pointer-width casts left, from 7,955.
-- The game server is also a library with a C API (`redivivus_server`, [docs/server-api.md](docs/server-api.md)): a host brings its own realm through callbacks. Built for Linux, macOS and Windows (mingw); the Linux tarball ships the header, the libraries and a pkg-config file.
+1. Download the [latest release](https://github.com/VTSTech/D2VP-QoL/releases/latest)
+2. Extract into your Diablo II: LoD 1.14d folder (next to `Game.exe`)
+3. Run `D2VP-Launcher.exe` (it sits next to `d2vp.exe`) — tick your options and hit **Play D2VP**
 
-## What it does
+**Upgrading:** extract over the previous install — saves and `d2vp.ini` carry over.
 
-|Part|What you get|
-|-|-|
-|The game|`d2.exe`, a drop-in for `Game.exe`: single player works, and a full playthrough has been completed on the Visual C++ 2005 build|
-|Dedicated server|`d2host`, the game server with no window or sound, for Windows, Linux and macOS. It runs in a slim container|
-|Server library|The same server as a library with a C API, so a host program brings its own realm: [docs/server-api.md](docs/server-api.md)|
-|Renderers|The original DirectDraw, Direct3D, Glide and GDI modes on Windows; D2OpenGL (`-opengl`, opt-in on Windows, the default on Linux); a software renderer on SDL3 for macOS and Linux|
-|Videos on new systems|Bink and Smacker videos play through FFmpeg where the original video DLLs do not exist (64-bit, macOS, Linux)|
-|Extras|Opt-in rebuilds of the launcher (`Diablo II.exe`), the 1.07 beta telnet console, the video test, the installer, the Battle.net patcher and Blizzard's MPQ tools|
-|Crash reports|A crash writes a report with a stack trace next to the executable: [docs/crash-reports.md](docs/crash-reports.md)|
+## The launcher
 
-There is no mod system in this tree.
+`D2VP-Launcher.exe` (bundled at the release root, next to `d2vp.exe`) is a small standalone GUI (no Python, no installer, no admin rights) that covers everything a player needs:
 
-## Platforms
+- **Launch options** — windowed (`-w`), skip intros (`-nointro`), Glide3xVK renderer (`-3dfx`), skip to Battle.net (`-skiptobnet`), perspective camera, and any of `-act1`…`-act5` (tick one or more; nothing is passed if you tick none)
+- **Resolution** — 640x480, 800x600, 1280x720, 1344x700, 1366x768, 1920x1080
+- **Battle.net realm** — shows the current gateway, one click to point at **d2vp.vts-tech.org**, one click to restore retail Battle.net
+- **Vanilla+QoL Options** — every `d2vp.ini` key as a toggle, written straight to the file (the game hot-reloads within ~2 s)
+- **Shaders** — **Install libretro Shaders** downloads the [slang-shaders](https://github.com/libretro/slang-shaders) pack into `shaders\`; **Configure Shaders** writes `d2slangvk.conf` (active preset + all eight `preset_N` slots, seeded from the existing file). In game with `-3dfx`: **Shift+V** opens the Glide3xVK overlay to switch shaders live, **Ctrl+←/→** cycles presets
 
-|Platform|What builds|State|CI|
-|-|-|-|-|
-|Windows 32-bit (mingw)|game, server|the reference build; plays|builds from a clean clone|
-|Windows, Visual Studio 2022 / 2026|game, server|for stepping through the source in the debugger|builds x86 and x64 debug|
-|macOS arm64|`Diablo II.app`, server|reaches Act 1, saves and loads; some 64-bit bugs left|builds, runs the tests|
-|Linux x86_64 and arm64 (clang)|game, server, server library|builds; the server starts in a slim container|builds, runs the tests, packs a tarball|
-|Windows 64-bit (mingw)|game, server|an experiment, not a release: the game plays under Wine, not yet tested on Windows|links the server|
-|Visual C++ 2005 SP1|objects only|the byte-matching measurement, on the [`byte-match`](https://github.com/jaenster/redivivus/tree/byte-match) branch|on `byte-match`|
-|Original Mac i386 compiler|objects only|compiles the Mac-only code; the comparison with the Mac release is on `byte-match`|none|
+It ships in the release archive beside `d2vp.exe` — nothing to install, nothing to run first.
 
-What each build produces, its toolchain and its exact status: [docs/build-targets.md](docs/build-targets.md).
+## Play on the realm
 
-## Building
+The realm is live at **d2vp.vts-tech.org** (open-source [d2-opensource-server](https://github.com/VTSTech/d2-opensource-server), with D2VP-QoL compiled in). Run the launcher, click **Use d2vp.vts-tech.org**, then **Play D2VP**.
 
-The usual build is the 32-bit Windows one, with a mingw-w64 cross compiler, CMake and Ninja,
-from macOS, Linux or Windows:
+Full walkthrough at [d2vp.vts-tech.org](https://d2vp.vts-tech.org).
+
+## Features (opt-in; four default On)
+
+Press **Esc → Options → "Vanilla+ Options"** to toggle in-game (hot-re-read every ~2 s), or set the `d2vp.ini` key. Everything is OFF by default except **Portable Saves**, **No Panel World Shift**, **Unlock FPS** and **FPS Interpolation**.
+
+| Feature | `d2vp.ini` key | What it does |
+| --- | --- | --- |
+| Show Items Toggle | `[features] alt_toggle` | Alt press flips ground-item labels on/off |
+| Portable saves | `[features] portable_save` | Saves read/write `<game folder>\save` (registry untouched) — default On |
+| Auto Gold Pickup | `[features] auto_gold` | Gold collected automatically when walking over piles |
+| Persistent Globe Text | `[features] globe_persistent` | Life/Mana readout stays visible without hovering |
+| Item Level Tooltips | `[features] item_ilvl` | Appends ` (N)` to item name on tooltips |
+| Shared Stash | `[features] shared_stash` | 100 shared pages; per-account private pool on realms, shared across your characters |
+| No Panel World Shift | `[features] no_panel_shift` | World stays in place when panels open — default On |
+| Mana Burn Fix | `[features] mana_burn_fix` | Fixes retail's Mana Burn bug to match D2R post-2.4 |
+| Shift Item Compare | `[features] shift_compare` | Shift+hover shows equipped item comparison |
+| Ctrl Click Transfer | `[features] ctrl_click_xfer` | Ctrl+Click moves items inventory↔stash (D2R parity) |
+| Extended Stats | `[features] extended_stats` | Character screen gains Extended tab with hidden stats |
+| Unlock FPS | `[features] unlock_fps` | ~60 FPS present while game stays 25 Hz (default On) |
+| FPS Interpolation | `[features] unlock_fps_interp` | World glides between game ticks (default On) |
+| Automap Clock | `[features] automap_clock` | Shows session time and system clock on automap |
+| Transparent HUD | `[features] transparent_hud` | Bottom bar background, run/menu buttons hidden |
+| Camera Zoom | `[features] camera_zoom` | Press **Z** to zoom world (1.0→1.25→1.5→1.0) |
+| Palette 37 Tints | `[features] palette_37` | 8 tint rows retail never rendered now appear on champions/uniques |
+| Gamble Refresh | `[features] gamble_refresh` | Gamble panel's blank 3rd slot becomes a **Refresh** button that re-rolls the vendor's inventory |
+| Shader Overlay | `-3dfx` + **Shift+V** | Browse and switch libretro shaders live (Glide3xVK renderer) |
+
+## Build
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
-cmake --build build
+cmake --build build  # -> build/d2.exe
 ```
 
-Copy `build/d2.exe` next to `Game.exe` in your Diablo II folder and run `d2.exe -w`.
+See [docs/building.md](docs/building.md) for details.
 
-|Guide|For|
-|-|-|
-|[docs/building.md](docs/building.md)|the Windows build, step by step, and running it|
-|[docs/building-msvc.md](docs/building-msvc.md)|Visual Studio|
-|[docs/building-x64.md](docs/building-x64.md)|the 64-bit experiment and the video DLL replacements|
-|[docs/build-targets.md](docs/build-targets.md)|macOS, Linux, the server and every other target|
-|[docs/original-compilers.md](docs/original-compilers.md)|building with the compilers that built the original|
-|[docs/testing.md](docs/testing.md)|the test programs|
+## Links
 
-It can still crash, rarely. Please attach the crash report to an
-[issue](https://github.com/jaenster/redivivus/issues).
+- [d2vp.vts-tech.org](https://d2vp.vts-tech.org) — setup & play guide
+- [CHANGELOG.md](CHANGELOG.md) · [docs/FEATURES.md](docs/FEATURES.md) — release history & feature detail
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [LICENSE](LICENSE) (MIT)
 
-## Byte matching
+---
 
-How do we know the source is faithful? Each function was compiled with the compiler Blizzard
-used, Visual C++ 2005 SP1, and its machine code compared with the shipped `Game.exe` until all
-14,887 matched. That build, its oracle and the figures live on the [`byte-match`](https://github.com/jaenster/redivivus/tree/byte-match) branch,
-which is maintained. Main started from it and now fixes bugs, so its bytes drift; its behaviour,
-its network protocol and its save files stay 1.14d's.
-
-The names, types and structure layouts are reconstructions from the Ghidra databases; the
-function bodies are maintained in this tree.
-How the tree is laid out: [docs/layout.md](docs/layout.md). How it came about:
-[redivivus.app/about](https://redivivus.app/about).
-
-## Contributing
-
-Fixes to the game are welcome as pull requests against main; the rules (1.14d behaviour, which bugs
-are fixed outright and which behind an option, wire and save compatibility) are in CONTRIBUTING.md.
-A function body that compiles to the original goes to the `byte-match` branch. A fix to a declaration (a wrong type, a missing parameter) is sent as a proposal against the Ghidra
-databases and applied with you as the git author. The rules, the tools and which door a finding takes:
-[CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Credits
-
-- Much of the 1.14d reverse-engineering comes from [blizzhackers](https://blizzhackers.dev),
-  dzik in particular.
-- The byte-match oracle (`asm_matching/` on the `byte-match` branch) is Niehztog's, and Nugwa628 found many of the
-  difference classes it measures.
-- [D2MOO](https://github.com/ThePhrozenKeep/D2MOO) supplied many of the structure layouts
-  this work started from in 2021, though it went another direction since.
-
-## License
-
-MIT, see [LICENSE](LICENSE). Vendored code keeps its own license: `3rdparty/libbacktrace/`.
-
-The `.cpp.map` files map every function and line back to its address in 1.14d `Game.exe`. They
-are part of this work under the same license: if you use them, credit Redivivus and link here.
-
-Diablo and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc. This
-project is not affiliated with or endorsed by Blizzard.
+*D2VP Vanilla+QoL is a fork of [Redivivus](https://github.com/jaenster/redivivus) with Vanilla+QoL enhancements by VTSTech.*

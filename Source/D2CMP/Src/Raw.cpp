@@ -27,7 +27,7 @@ void __fastcall CreateCelFrames(::CELLIST * pRawFile, DC6 * pCelFile) {
     uint32_t nFramesPerDir = pRawFile->nFrameCount / pRawFile->nDirections;
     uint32_t iFrame = 0;
     intptr_t nFirstLink = pRawFile->m_frames.m_terminator.m_next;
-    uint32_t uTemp;
+    uint32_t uVar1;
     for (nDirCount = (::TCELENTRY*)(nFirstLink <= 0 ? 0 : nFirstLink); 0 < (intptr_t)nDirCount; nDirCount = (::TCELENTRY*)nDirCount->m_link.m_next) {
       DC6Block* pNewFrame;
       nFrameDataSize = nDirCount->nWidth * nDirCount->nHeight * 3;
@@ -41,16 +41,16 @@ void __fastcall CreateCelFrames(::CELLIST * pRawFile, DC6 * pCelFile) {
       pNewFrame->nNextBlock = 0;
       pNewFrame->nLength = nFrameDataSize;
       memcpy(pNewFrame + 1, nDirCount->pPixels, nFrameDataSize);
-      uTemp = pRawFile->nDirections;
-      if (uTemp > 1) {
-        nDirAngle = (iFrame / nFramesPerDir << 6) / uTemp;
+      uVar1 = pRawFile->nDirections;
+      if (uVar1 > 1) {
+        nDirAngle = (iFrame / nFramesPerDir << 6) / uVar1;
       } else {
         nDirAngle = 1;
       }
 
-      nDirIndex = CelCmp::GetDirectionFrameTableIndex(nDirAngle, uTemp);
-      uTemp = iFrame % nFramesPerDir;
-      pCelFile->pBlocks[nDirIndex * nFramesPerDir + uTemp] = pNewFrame;
+      nDirIndex = CelCmp::GetDirectionFrameTableIndex(nDirAngle, uVar1);
+      uVar1 = iFrame % nFramesPerDir;
+      pCelFile->pBlocks[nDirIndex * nFramesPerDir + uVar1] = pNewFrame;
       iFrame++;
     }
 }

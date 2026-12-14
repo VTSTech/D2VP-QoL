@@ -93,6 +93,61 @@ int32_t __fastcall AppModeClientReturnAppModeCaller(D2IniConfigStrc * pD2IniConf
 }
 
 // 1.14d mac: 0005df4c
+// [VP sync12] vanilla-plus resolution-stop probes (ref ClientModeInGame.cpp,
+// ported verbatim minus the fork-era call spellings). The D3D renderer's
+// exclusive mode-set requests 32 bpp; stops 3/4/5/6 also accept the 1366/1360
+// host ladder (RENDERER_D3D_InitializeDevice).
+static BOOL VPRES_IsDisplayModeListedAtDepth(int nWidth, int nHeight, DWORD dwBitsPerPel) {
+    DEVMODEA sDevMode;
+    int nIndex = 0;
+    for (;;) {
+      memset(&sDevMode, 0, sizeof(DEVMODEA));
+      sDevMode.dmSize = sizeof(DEVMODEA);
+      if (!EnumDisplaySettingsA(nullptr, nIndex++, &sDevMode)) {
+        return 0;
+      }
+      if ((sDevMode.dmFields & (DM_PELSWIDTH | DM_PELSHEIGHT)) == (DM_PELSWIDTH | DM_PELSHEIGHT) &&
+          (int)sDevMode.dmPelsWidth == nWidth && (int)sDevMode.dmPelsHeight == nHeight &&
+          sDevMode.dmBitsPerPel == dwBitsPerPel) {
+        return 1;
+      }
+    }
+}
+
+static BOOL VPRES_IsDisplayModeListed(int nWidth, int nHeight) {
+    return VPRES_IsDisplayModeListedAtDepth(nWidth, nHeight, 32);
+}
+
+static BOOL VPRES_ExclusiveRendererCanEnterStop(DWORD dwStop) {
+    int nWidth;
+    int nHeight;
+    if (!dwStop) {
+      nWidth = 640;
+      nHeight = 480;
+    } else if (dwStop == 3) {
+      nWidth = 1344;
+      nHeight = 700;
+    } else if (dwStop == 5) {
+      nWidth = 0x556;
+      nHeight = 0x300;
+    } else if (dwStop == 6) {
+      nWidth = 0x780;
+      nHeight = 0x438;
+    } else if (dwStop >= 2) {
+      nWidth = 1280;
+      nHeight = 720;
+    } else {
+      nWidth = 800;
+      nHeight = 600;
+    }
+    if (D2gfx::D2GFX::GetRendererMode() == RENDERED_DirectDraw) {
+      return VPRES_IsDisplayModeListedAtDepth(nWidth, nHeight, 8);
+    }
+    return VPRES_IsDisplayModeListed(nWidth, nHeight) ||
+           VPRES_IsDisplayModeListed(0x556, 0x300) ||
+           VPRES_IsDisplayModeListed(0x550, 0x300);
+}
+
 void __fastcall SetScreenResolution(DWORD RequestedScreenModeMaybe) {
     // Static local variables (originally global data)
     static int gbScreenResolutionChangeInitInProgress = 0x280; D2_STATIC_GUARD(gbScreenResolutionChangeInitInProgress, "D2Client::ClientModeInGame::SetScreenResolution::gbScreenResolutionChangeInitInProgress");
@@ -100,6 +155,33 @@ void __fastcall SetScreenResolution(DWORD RequestedScreenModeMaybe) {
     DWORD dwScreenSize = D2gfx::D2GFX::GetResolutionMode();
     if (RequestedScreenModeMaybe == dwScreenSize) {
       return;
+    }
+
+    // Vanilla Plus [vpres d3d probe]: refuse the new stops on exclusive-mode
+    // renderers when neither the exact mode nor a letterbox host mode exists
+    // in the driver's display mode list (ref CLIENT_SetScreenResolution).
+    if (RequestedScreenModeMaybe == 3 || RequestedScreenModeMaybe == 4 || RequestedScreenModeMaybe == 5 || RequestedScreenModeMaybe == 6) {
+      eD2RendererMode eMode_lcl = D2gfx::D2GFX::GetRendererMode();
+      if ((eMode_lcl == RENDERED_DirectDraw || eMode_lcl == RENDERER_Direct3D) &&
+          !VPRES_ExclusiveRendererCanEnterStop(RequestedScreenModeMaybe)) {
+        DWORD dwPosition_lcl = 1;
+        if (!dwScreenSize) {
+          dwPosition_lcl = 0;
+        } else if (dwScreenSize == 4) {
+          dwPosition_lcl = 2;
+        } else if (dwScreenSize == 3) {
+          dwPosition_lcl = 3;
+        } else if (dwScreenSize == 5) {
+          dwPosition_lcl = 4;
+        } else if (dwScreenSize == 6) {
+          dwPosition_lcl = 5;
+        }
+        Storm::Source::SReg::SRegSaveValue("Diablo II", "Resolution", 0, dwPosition_lcl);
+        Fog::Src::LogManager::LogFileWriteStringToFile(
+            "[vanilla-plus vpres] resolution stop %d rejected: display mode list has neither it nor a host mode; keeping mode %d",
+            (int)RequestedScreenModeMaybe, (int)dwScreenSize);
+        return;
+      }
     }
 
     switch (RequestedScreenModeMaybe) {
@@ -114,6 +196,39 @@ void __fastcall SetScreenResolution(DWORD RequestedScreenModeMaybe) {
         {
           UI::ui::ScreenSizeX = 800;
           UI::Inv::ScreenSizeY = 600;
+          UI::Inv::nScreenMode = 1;
+          break;
+        }
+      case 3:
+        {
+          // Vanilla Plus: retail's dormant 1344x700 (mode 3) - the size
+          // tables carried it all along (D2GFX case 3 = 0x540 x 700).
+          UI::ui::ScreenSizeX = 1344;
+          UI::Inv::ScreenSizeY = 700;
+          UI::Inv::nScreenMode = 1;
+          break;
+        }
+      case 4:
+        {
+          // Vanilla Plus: 1280x720
+          UI::ui::ScreenSizeX = 1280;
+          UI::Inv::ScreenSizeY = 720;
+          UI::Inv::nScreenMode = 1;
+          break;
+        }
+      case 5:
+        {
+          // Vanilla Plus [R112]: 1366x768
+          UI::ui::ScreenSizeX = 0x556;
+          UI::Inv::ScreenSizeY = 0x300;
+          UI::Inv::nScreenMode = 1;
+          break;
+        }
+      case 6:
+        {
+          // Vanilla Plus [R115]: 1920x1080
+          UI::ui::ScreenSizeX = 0x780;
+          UI::Inv::ScreenSizeY = 0x438;
           UI::Inv::nScreenMode = 1;
           break;
         }
@@ -203,8 +318,8 @@ BOOL __stdcall GameLoopFuncInitGame(uint32_t dwUnused) {
 
 
 
-int __fastcall ConnectAndRunGameLoop(int nConnectionType, char * szAddress) {
-    D2Net::SRC::Client::ConnectToServer(nConnectionType, szAddress);
+int __fastcall ConnectAndRunGameLoop(int param_1, char * param_2) {
+    D2Net::SRC::Client::ConnectToServer(param_1, param_2);
     _Message::MessageGameLoop((::fpGameLoopFunction)GameLoopFuncInitGame);
     return 1;
 }

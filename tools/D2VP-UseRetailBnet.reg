@@ -1,0 +1,20 @@
+Windows Registry Editor Version 5.00
+
+; D2VP - go back to real Battle.net.
+;
+; Double-click this file and confirm the prompt. It deletes the two private-
+; realm overrides written by D2VP-JoinRealm.reg / D2VP-JoinRealm.cmd:
+;
+;   HKCU\Software\Battle.net\Configuration  ->  "Override Battle.net gateways"
+;   HKCU\Software\Blizzard Entertainment\Diablo II  ->  "BNETIP"
+;
+; The retail gateway list value is never touched by D2VP, so removing the
+; overrides is enough: the client falls back to the retail list, and rebuilds
+; the retail defaults from Data\Global\excel\gateways.txt on its own if that
+; value is missing. The client always connects on TCP 6112.
+;
+; Line endings in this file are CRLF on purpose - regedit needs them.
+
+[-HKEY_CURRENT_USER\Software\Battle.net\Configuration]
+
+[-HKEY_CURRENT_USER\Software\Blizzard Entertainment\Diablo II]

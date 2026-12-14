@@ -622,7 +622,7 @@ static inline BOOL DRLGPRESET_HasSubstGroups(D2DrlgFileStrc * pFile) {
 
 // Maps nCount pre-version-7 tile types in place through MapTileType. Unreferenced
 // out-of-line copy at 00665900; ParsePresetsOfDrlgFile expands it.
-static void MapTileTypes(int * pTileType, int nCount) {
+static D2_INLINE void MapTileTypes(int * pTileType, int nCount) {
     for (int i = 0; i < nCount; ++i) {
       *pTileType = DrlgAnim::MapTileType(*pTileType);
       ++pTileType;
@@ -1071,18 +1071,18 @@ static void sFreePresetRoomGrids(D2RoomExStrc * pRoomExData, D2PoolManagerStrc *
       return;
     }
 
-    D2DrlgFileStrc* pFile = pPresetRoomDataRaw->pMap->pDrlgFile;
-    if (!pFile) {
+    D2DrlgFileStrc* pDVar1 = pPresetRoomDataRaw->pMap->pDrlgFile;
+    if (!pDVar1) {
       return;
     }
 
-    int nWallLayers = pFile->nWallLayers;
+    int nWallLayers = pDVar1->nWallLayers;
     for (int i = 0; i < nWallLayers; i++) {
       DrlgGrid::FreeGrid(pPoolManagerStrc, &pPresetRoomDataRaw->pOrientationGrid[i]);
       DrlgGrid::FreeGrid(pPoolManagerStrc, &pPresetRoomDataRaw->pWallGrid[i]);
     }
 
-    int nFloorLayers = pFile->nFloorLayers;
+    int nFloorLayers = pDVar1->nFloorLayers;
     for (int i = 0; i < nFloorLayers; i++) {
       DrlgGrid::FreeGrid(pPoolManagerStrc, &pPresetRoomDataRaw->pFloorGrid[i]);
     }
@@ -1126,7 +1126,7 @@ void __fastcall AllocRoomExDataPresetArea(D2RoomExStrc * pRoomEx) {
 
 // 1.14d mac: 0015f47b
 D2RoomExStrc * __fastcall AllocRoomExTypePreset(D2DrlgLevelStrc * pLevel, D2DrlgMapStrc * pDrlgMap, D2DrlgCoordStrc * pCoord, int32_t nDT1Mask, int32_t dwRoomExFlags, int32_t nPickedFile, D2DrlgMapStrc * pParentDrlgMap) {
-    D2DrlgPresetRoomStrc* pPresetRoom;
+    D2DrlgPresetRoomStrc* pDVar1;
     int nDef;
     D2RoomExStrc* pRoomEx = DrlgRoom::AllocRoomEx(pLevel, 2);
     pRoomEx->nDT1Mask = nDT1Mask;
@@ -1136,16 +1136,16 @@ D2RoomExStrc * __fastcall AllocRoomExTypePreset(D2DrlgLevelStrc * pLevel, D2Drlg
     pRoomEx->sCoords.WorldSize.x = pCoord->nWidth;
     pRoomEx->sCoords.WorldSize.y = pCoord->nHeight;
     /* Can define it as D2DrlgRoomExDataPreset* when it is a D2DrlgRoomExDataPreset*
-                          */ pPresetRoom = pRoomEx->pRoomExData.pRoomExDataPreset;
-    pPresetRoom->pMap = pDrlgMap;
+                          */ pDVar1 = pRoomEx->pRoomExData.pRoomExDataPreset;
+    pDVar1->pMap = pDrlgMap;
     nDef = pDrlgMap->pTxtLevelPrest->Def;
-    pPresetRoom->nLevelPrest = nDef;
-    pPresetRoom->nFlags = nPickedFile;
-    pPresetRoom->pMazeGrid = (D2DrlgGridStrc*)pParentDrlgMap;
+    pDVar1->nLevelPrest = nDef;
+    pDVar1->nFlags = nPickedFile;
+    pDVar1->pMazeGrid = (D2DrlgGridStrc*)pParentDrlgMap;
     if (pParentDrlgMap) {
       pParentDrlgMap->pDrlgFile = (D2DrlgFileStrc*)((uintptr_t)pParentDrlgMap->pDrlgFile | 1);
     }
-    if (!pPresetRoom->pMap->pTxtLevelPrest->Populate) {
+    if (!pDVar1->pMap->pTxtLevelPrest->Populate) {
       pRoomEx->eRoomExFlags |= 0x800000;
     }
 
@@ -2059,17 +2059,17 @@ void __fastcall InitRoomEx(D2DrlgLevelStrc * pLevel) {
     D2DrlgLevelStrc* pAdjacentLevel;
     int nVisIndex;
     D2RoomExStrc* pRoomEx;
-    D2DrlgLevelDataPresetArea* pPresetData = pLevel->pDrlgLevelData.pDrlgLevelPresetData;
+    D2DrlgLevelDataPresetArea* pDVar1 = pLevel->pDrlgLevelData.pDrlgLevelPresetData;
     D2LvlPrestTxt* pLvlPrest = DATATBLS::LvlTbls::LvlPrestFindLineByLevelId(pLevel->eD2LevelId);
     D2DrlgMapStrc* pDrlgMap = AllocDrlgMap(pLevel, pLvlPrest->Def, (D2DrlgCoordStrc*)&pLevel->sCoordinatesAndSize, &pLevel->sSeed);
-    pPresetData->pDrlgMap = pDrlgMap;
-    if (pPresetData->nPickedFile == -1) {
-      pPresetData->nPickedFile = pDrlgMap->nRandomMapFileSelector;
+    pDVar1->pDrlgMap = pDrlgMap;
+    if (pDVar1->nPickedFile == -1) {
+      pDVar1->nPickedFile = pDrlgMap->nRandomMapFileSelector;
     } else {
-      pDrlgMap->nRandomMapFileSelector = pPresetData->nPickedFile;
+      pDrlgMap->nRandomMapFileSelector = pDVar1->nPickedFile;
     }
 
-    BuildArea(pLevel, pPresetData->pDrlgMap, 0, 0);
+    BuildArea(pLevel, pDVar1->pDrlgMap, 0, 0);
     eD2LevelId eLevelId = pLevel->eD2LevelId;
     if (eLevelId == LEVEL_LutGholein || eLevelId == LEVEL_ThePandemoniumFortress || eLevelId == LEVEL_Harrogath) {
       fTownAutoMap pfTownAutoMapCallback;

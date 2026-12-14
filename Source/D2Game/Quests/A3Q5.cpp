@@ -181,10 +181,10 @@ BOOL __fastcall PlayerCheckNearTravincal(::SGAMEDATA * pGame, D2UnitStrc * pUnit
     eD2LevelId eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
     eAct neAct = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
     if (neAct == ACT_III) {
-      D2QuestDataA3Q5Strc* pA3Q5Data;
+      D2QuestDataA3Q5Strc* pDVar1;
       pQuestDataBlackenedTemple = GetQuestDataByQuestNoInternal(pGame, QUESTINT_TheBlackenedTemple);
-      pA3Q5Data = pQuestDataBlackenedTemple->pQuestSpecificData.pA3Q5; // steer-ok: folded into the call, 005bae20 drops to INSN_MATCH (24 byte diffs, measured)
-      pCouncilUnit = UNIT::SUnit::FindUnitFromTable(pGame, UNIT_MONSTER, pA3Q5Data->nLastKilledCouncilGUID);
+      pDVar1 = pQuestDataBlackenedTemple->pQuestSpecificData.pA3Q5; // steer-ok: folded into the call, 005bae20 drops to INSN_MATCH (24 byte diffs, measured)
+      pCouncilUnit = UNIT::SUnit::FindUnitFromTable(pGame, UNIT_MONSTER, pDVar1->nLastKilledCouncilGUID);
       if (pCouncilUnit) {
         pTargetRoom = D2Common::Units::UnitGetRoom(pCouncilUnit);
         if (pTargetRoom) {
@@ -358,17 +358,17 @@ void __fastcall ChangedLevelCallback(D2QuestDataStrc * pQuestData, D2QuestArgStr
       return;
     }
 
-    ::SGAMEDATA* pGameData = pQuestArgs->pGame;
-    D2UnitDataPlayerStrc* pPlayerData = D2Common::Units::GetPlayerData(pQuestArgs->pPlayer);
-    D2BitBufferStrc* pBitBuffer = pPlayerData->pQuestRecord[pGameData->nDifficulty];
-    BOOL bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, pQuestData->nQuestIdReal, QUESTSTATE_Completed);
+    ::SGAMEDATA* pSVar1 = pQuestArgs->pGame;
+    D2UnitDataPlayerStrc* pDVar2 = D2Common::Units::GetPlayerData(pQuestArgs->pPlayer);
+    D2BitBufferStrc* pBitBuffer = pDVar2->pQuestRecord[pSVar1->nDifficulty];
+    BOOL BVar3 = D2Common::QuestRecord::GetQuestState(pBitBuffer, pQuestData->nQuestIdReal, QUESTSTATE_Completed);
     /* GetQuestState(nQuestIdReal=Blackened Temple, Step0x04=4): bail if already at
-                         step 4 */ if (bQuestState == 1) {
+                         step 4 */ if (BVar3 == 1) {
       return;
     }
 
-    bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, pQuestData->nQuestIdReal, QUESTSTATE_Step0x04);
-    if (bQuestState == 1) {
+    BVar3 = D2Common::QuestRecord::GetQuestState(pBitBuffer, pQuestData->nQuestIdReal, QUESTSTATE_Step0x04);
+    if (BVar3 == 1) {
       return;
     }
     if (pQuestData->nStateFlagPrev < 3) {
@@ -468,8 +468,8 @@ bool __fastcall SequenceFilter(D2QuestDataStrc * pQuestData) {
 
     D2QuestDataStrc* pQuestData_00 = GetQuestDataByQuestNoInternal(pQuestData->pGame, pQuestData->nSequenceQuestId);
     if (pQuestData_00) {
-      BOOL bBadPtr = IsBadCodePtr((FARPROC)pQuestData->fpSequenceFilter);
-      if (bBadPtr) {
+      BOOL BVar1 = IsBadCodePtr((FARPROC)pQuestData->fpSequenceFilter);
+      if (BVar1) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x1f5);
         exit(-1);
       }
@@ -592,13 +592,13 @@ void __fastcall TrackCouncilKill(::SGAMEDATA * pGame, D2UnitStrc * pKillerUnit) 
 void __fastcall PartyMemberSetCompleted(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void * pArg) {
     D2UnitDataPlayerStrc* pPlayerData = D2Common::Units::GetPlayerData(pUnit);
     D2BitBufferStrc* pBitBuffer = pPlayerData->pQuestRecord[pGame->nDifficulty];
-    BOOL bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Completed);
-    if (bQuestState == 1) {
+    BOOL BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Completed);
+    if (BVar1 == 1) {
       return;
     }
 
-    bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Step0x04);
-    if (bQuestState == 1) {
+    BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Step0x04);
+    if (BVar1 == 1) {
       return;
     }
 
@@ -617,8 +617,8 @@ void __fastcall PartyMemberSetCompleted(::SGAMEDATA * pGame, D2UnitStrc * pUnit,
       return;
     }
 
-    bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_KhalimsWill, QUESTSTATE_Completed);
-    if (bQuestState) {
+    BVar1 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_KhalimsWill, QUESTSTATE_Completed);
+    if (BVar1) {
       D2Common::QuestRecord::SetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Completed);
     } else {
       D2Common::QuestRecord::SetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Step0x04);
@@ -630,8 +630,8 @@ void __fastcall PartyMemberSetCompleted(::SGAMEDATA * pGame, D2UnitStrc * pUnit,
 // 1.14d mac: 002346cb
 BOOL __fastcall PropagateCompletionToParty(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void * pArg) {
     D2BitBufferStrc* pQuestRecord = GetQuestBitBuffer(pGame, pUnit);
-    BOOL bJustCompleted = D2Common::QuestRecord::GetQuestState(pQuestRecord, QUEST_TheBlackenedTemple, QUESTSTATE_JustCompleted);
-    if (bJustCompleted) {
+    BOOL BVar2 = D2Common::QuestRecord::GetQuestState(pQuestRecord, QUEST_TheBlackenedTemple, QUESTSTATE_JustCompleted);
+    if (BVar2) {
       uint16_t nPartyId;
       nPartyId = UNIT::SUnit::GetPartyId(pUnit);
       if (nPartyId != 0xffff) {
@@ -644,12 +644,12 @@ BOOL __fastcall PropagateCompletionToParty(::SGAMEDATA * pGame, D2UnitStrc * pUn
 
 // 1.14d mac: 00234748
 BOOL __fastcall PartyMemberSetCannotComplete(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void * pArg) {
-    D2UnitDataPlayerStrc* pPlayerData = D2Common::Units::GetPlayerData(pUnit);
-    D2BitBufferStrc* pBitBuffer = pPlayerData->pQuestRecord[pGame->nDifficulty];
-    BOOL bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Completed);
-    if (bQuestState != 1) {
-      bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Step0x04);
-      if (bQuestState != 1) {
+    D2UnitDataPlayerStrc* pDVar1 = D2Common::Units::GetPlayerData(pUnit);
+    D2BitBufferStrc* pBitBuffer = pDVar1->pQuestRecord[pGame->nDifficulty];
+    BOOL BVar2 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Completed);
+    if (BVar2 != 1) {
+      BVar2 = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_Step0x04);
+      if (BVar2 != 1) {
         D2Common::QuestRecord::SetQuestState(pBitBuffer, QUEST_TheBlackenedTemple, QUESTSTATE_CannotCompleteQuestInGame);
         SendQuestStatePacket(pUnit, 0x13, 0);
       }
@@ -661,8 +661,8 @@ BOOL __fastcall PartyMemberSetCannotComplete(::SGAMEDATA * pGame, D2UnitStrc * p
 // 1.14d mac: 002347d9
 BOOL __fastcall PartyMemberPlayCompleteSound(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void * pArg) {
     D2BitBufferStrc* pQuestRecord = D2Common::Units::GetPlayerData(pUnit)->pQuestRecord[pGame->nDifficulty];
-    BOOL bJustCompleted = D2Common::QuestRecord::GetQuestState(pQuestRecord, QUEST_TheBlackenedTemple, QUESTSTATE_JustCompleted);
-    if (bJustCompleted) {
+    BOOL BVar2 = D2Common::QuestRecord::GetQuestState(pQuestRecord, QUEST_TheBlackenedTemple, QUESTSTATE_JustCompleted);
+    if (BVar2) {
       UNIT::SUnit::InitUpdateEventAttachEventSound(pUnit, 0x40, pUnit);
     }
 
@@ -776,6 +776,9 @@ static D2_FORCEINLINE D2BitBufferStrc * A3Q5_GetQuestRecord(::SGAMEDATA * pGame,
 }
 
 // codegen-chosen: no inline expansion in this function, so the last two quest-record reads stay calls as in the original; the first three use the forced-inline read.
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#pragma inline_depth(0)
+#endif
 // A3Q5 Compelling Orb operate fn (OperateFn 53, Travincal): the player smashes the orb with Khalim's Will (flail 'qf2'). Needs Khalim's Will equipped and two uses (counter at 0x38); on the second use it completes Khalim's Will, removes the flail, promotes The Blackened Temple from step 4 to completed and triggers the orb effect.
 // Slot from objects.txt OperateFn 53.
 // 1.14d mac: 00231721
@@ -825,6 +828,9 @@ BOOL __fastcall OperateFuncSmashCompellingOrb(D2ObjectOperateFnArg * pOperation)
 
     return 0;
 }
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#pragma inline_depth()
+#endif
 
 // Objects_InitFn53 (BLACKENED TEMPLE) — object InitFn for the Compelling Orb altar. If Jerhyn/Ormus AI is active (bOrbSmashed in quest-specific data), sets the object's update flag 2 (post-completion appearance). No quest-record state calls.
 // 1.14d mac: 00231a0b
@@ -874,19 +880,19 @@ void __fastcall MonsterKilledCallback(D2QuestDataStrc * pQuestData, D2QuestArgSt
     D2QuestDataA3Q2Strc* pQuestSpecificDataA3Q2;
     DebugPrint(pQuestData->pGame, "killed boss for quest", "d:\\diablo2\\Diablo2\\Source\\D2Game/Quests/a3q5.cpp", 0x391);
     D2UnitStrc* pTargetUnit = pQuestArgs->pTarget;
-    D2QuestDataA3Q5Strc* pA3Q5Data = pQuestData->pQuestSpecificData.pA3Q5;
+    D2QuestDataA3Q5Strc* pDVar1 = pQuestData->pQuestSpecificData.pA3Q5;
     if (!pTargetUnit || UnitGetClass(pTargetUnit) != 0x16e) {
       D2QuestDataStrc* pQuestDataKhalimsWill;
-      if (!pA3Q5Data->bFirstFlailDropped || !pA3Q5Data->bBoxDropped) {
-        pA3Q5Data->nFlailDropPlayerCount = 0;
-        pA3Q5Data->nBoxDropPlayerCount = 0;
+      if (!pDVar1->bFirstFlailDropped || !pDVar1->bBoxDropped) {
+        pDVar1->nFlailDropPlayerCount = 0;
+        pDVar1->nBoxDropPlayerCount = 0;
         UNIT::SUnit::IteratePlayerOrMonsterUnits(pQuestData->pGame, 0, nullptr, (::fpExecuteOnUnitFunction)PlayerCheckKhalimsWillItems);
       }
-      if (!pA3Q5Data->bFirstFlailDropped) {
+      if (!pDVar1->bFirstFlailDropped) {
         pQuestArgs->pTarget->dwDropItemCode = 0x20316671;
         nKhalimsWillDropCount = 0;
         nDropLoop = 0;
-        if (pA3Q5Data->nFlailDropPlayerCount > 0) {
+        if (pDVar1->nFlailDropPlayerCount > 0) {
           do {
             pTargetUnit = ITEMS::Items::Drop::RewardItemToDrop(pQuestData->pGame, pQuestArgs->pTarget, QUALITY_UNIQUE, &nRewardItemGUID, nullptr, -1, 0);
             if (pTargetUnit) {
@@ -894,10 +900,10 @@ void __fastcall MonsterKilledCallback(D2QuestDataStrc * pQuestData, D2QuestArgSt
             }
 
             nDropLoop++;
-          } while (nDropLoop < pA3Q5Data->nFlailDropPlayerCount);
+          } while (nDropLoop < pDVar1->nFlailDropPlayerCount);
 
           if (nKhalimsWillDropCount) {
-            pA3Q5Data->bFirstFlailDropped = true;
+            pDVar1->bFirstFlailDropped = true;
             pQuestDataKhalimsWill = GetQuestDataByQuestNoInternal(pQuestData->pGame, QUESTINT_KhalimsWill);
             if (pQuestDataKhalimsWill) {
               pQuestSpecificDataA3Q2 = pQuestDataKhalimsWill->pQuestSpecificData.pA3Q2;
@@ -906,16 +912,16 @@ void __fastcall MonsterKilledCallback(D2QuestDataStrc * pQuestData, D2QuestArgSt
             }
           }
         }
-      } else if (!pA3Q5Data->bBoxDropped) {
-        pA3Q5Data->bBoxDropped = true;
+      } else if (!pDVar1->bBoxDropped) {
+        pDVar1->bBoxDropped = true;
         pQuestArgs->pTarget->dwDropItemCode = 0x20786f62;
-        for (nDropLoop = 0; nDropLoop < pA3Q5Data->nBoxDropPlayerCount; nDropLoop++) {
+        for (nDropLoop = 0; nDropLoop < pDVar1->nBoxDropPlayerCount; nDropLoop++) {
           ITEMS::Items::Drop::RewardItemToDrop(pQuestData->pGame, pQuestArgs->pTarget, QUALITY_NORMAL, &nRewardItemGUID, nullptr, -1, 0);
         }
       }
-      if (pQuestData->bIsNotIntroduction != '\0' && pA3Q5Data->nCouncilKillsRemaining > 0) {
-        nCouncilKillsRemaining = pA3Q5Data->nCouncilKillsRemaining - 1;
-        pA3Q5Data->nCouncilKillsRemaining = nCouncilKillsRemaining;
+      if (pQuestData->bIsNotIntroduction != '\0' && pDVar1->nCouncilKillsRemaining > 0) {
+        nCouncilKillsRemaining = pDVar1->nCouncilKillsRemaining - 1;
+        pDVar1->nCouncilKillsRemaining = nCouncilKillsRemaining;
         if (!nCouncilKillsRemaining) {
           if (!pQuestArgs->pTarget) {
             nTargetGUID = -1;
@@ -923,9 +929,9 @@ void __fastcall MonsterKilledCallback(D2QuestDataStrc * pQuestData, D2QuestArgSt
             nTargetGUID = UnitGetId(pQuestArgs->pTarget);
           }
 
-          pA3Q5Data->nLastKilledCouncilGUID = nTargetGUID;
+          pDVar1->nLastKilledCouncilGUID = nTargetGUID;
           pQuestData->nQuestPacketFlags = '\0';
-          if (pA3Q5Data->bOrbSmashed) {
+          if (pDVar1->bOrbSmashed) {
             SetStateFlag(pQuestData, 7, "d:\\diablo2\\Diablo2\\Source\\D2Game/Quests/a3q5.cpp", 0x3cc);
             _byBroadcastState = 0xd;
           } else {
@@ -949,7 +955,7 @@ void __fastcall MonsterKilledCallback(D2QuestDataStrc * pQuestData, D2QuestArgSt
 }
 
 // StatusFilter (BLACKENED TEMPLE) — fpStatusFilter: computes the quest-log status icon/string byte for this quest. If the player cannot yet reach Act III (QUEST_AbleGoToAct3 not Completed) writes 0 (hidden). Else starts from a base byte; if the quest is Completed, writes 0xb (or 0xd when JustCompleted just fired); else if at Step0x04 writes 0xd or 0x4 by the council-tracking flag. (NB: InitData actually assigns fpStatusFilter=null, so this is the historical/Mac status handler.) Read-only quest-record probes.
-bool __thiscall StatusFilter(D2QuestDataStrc * pThis, uint32_t nArg1, D2BitBufferStrc * pBitBuffer, char * szText) {
+bool __thiscall StatusFilter(D2QuestDataStrc * pThis, uint32_t param_1, D2BitBufferStrc * pBitBuffer, char * szText) {
     BOOL bQuestState = D2Common::QuestRecord::GetQuestState(pBitBuffer, QUEST_AbleGoToAct3, QUESTSTATE_Completed);
     if (!bQuestState) {
       *szText = '\0';

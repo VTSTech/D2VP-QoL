@@ -53,16 +53,16 @@ int __fastcall ErrorManagerFReadFile(D2MPQFileStrc * pFileHandle, void * pOutput
 // Thunk to Storm's SFILE_GetFileSize. PUSH EDX; PUSH ECX; CALL 00416370; RET - it tail-calls and returns that DWORD in EAX. Typed void, its callers dropped the result and tested an unassigned local, which fired the line-95 assert in the file-size path non-deterministically.
 // 1.14d mac: 002ef55f
 DWORD __fastcall ErrorManagerFGetFileSize(D2MPQFileStrc * pFileHandle, LPDWORD pdwFileSize) {
-    DWORD dwResult = Storm::Source::SFile::SFileGetFileSize(pFileHandle, pdwFileSize);
-    return dwResult;
+    DWORD DVar1 = Storm::Source::SFile::SFileGetFileSize(pFileHandle, pdwFileSize);
+    return DVar1;
 }
 
 // @wasnamed SFILE_SeekFileWrapper
 // @basis internal. NOT an exported Storm symbol. Renamed only to follow its callee: a __fastcall thunk whose entire body forwards to SFileSetFilePointer (004165a0) and discards the result.
 // 1.14d mac: 002ef568
 DWORD __fastcall SetFilePointerThunk(D2MPQFileStrc * pFileHandle, int32_t nOffset, int * pnOffsetHigh, uint32_t dwMoveMethod) {
-    DWORD dwResult = Storm::Source::SFile::SFileSetFilePointer(pFileHandle, nOffset, pnOffsetHigh, dwMoveMethod);
-    return dwResult;
+    DWORD DVar1 = Storm::Source::SFile::SFileSetFilePointer(pFileHandle, nOffset, pnOffsetHigh, dwMoveMethod);
+    return DVar1;
 }
 
 // 1.14d mac: 002ef571
@@ -291,8 +291,8 @@ static bool sGetSaveGamePath(LPSTR szOutPath, uint32_t nMaxLen) {
       exit(-1);
     }
 
-    bool bGotKnownFolder = Engine::Application::PathGetKnownFolderPath(szOutPath, nMaxLen);
-    if (bGotKnownFolder) {
+    bool bVar1 = Engine::Application::PathGetKnownFolderPath(szOutPath, nMaxLen);
+    if (bVar1) {
       EnsurePathEndsWithBackslash(szOutPath, nMaxLen);
       Storm::Source::SSTR::SStrPack(szOutPath, "Diablo II", nMaxLen);
     } else {
@@ -399,7 +399,104 @@ BOOL FOG_AppendBackslash(char * szPath, size_t nSize) {
 }
 
 #if defined(_WIN32)
+// [vanilla-plus portable-save] d2vp.ini [features] portable_save=1 pins
+// single-player saves to "<exe folder>\save" instead of the registry-resolved
+// save location (the "Save Path"/migrated registry value, falling back to the
+// Known-Folder path). Every save-path consumer routes through
+// GetAndCreateSavePath (.d2s/.d2x/.key/.map, character enumeration, realm
+// lock, automap .map), so one hook covers them all. Missing ini file, section
+// or key, or a garbage value = 0 = retail resolution byte-for-byte (Principle
+// 1: opt-in, config-gated). The flag is polled with the same ~2 s GetTickCount
+// cadence as the client's alt_toggle wrapper; the exe-anchored directory
+// string is resolved once per process. The client boot hook already creates a
+// missing d2vp.ini before any save-path consumer runs, so no EnsureIni here -
+// Fog must not depend on D2Client. In portable mode the registry is never
+// written: no migration pass, no "Save Path" churn, retail values untouched.
+static int gbPortableSaveDirBuilt = 0;
+static int gbPortableSaveMode = 0;
+static DWORD dwPortableSaveLastCheck = 0;
+static char szPortableSaveDir[260]; // "<exe dir>save" (no trailing backslash)
+
+// Poll d2vp.ini [features] portable_save (at most every 2000 ms). The ini
+// path is anchored to the exe directory; without a usable exe directory the
+// answer is 0 so every caller keeps retail behavior.
+static int PORTABLESAVE_Active() {
+    DWORD dwNow = GetTickCount();
+    if (!dwPortableSaveLastCheck || dwNow - dwPortableSaveLastCheck >= 2000) {
+      char szExeDir[260];
+      char szIniPath[272];
+      uint32_t nDirLen = 0;
+      dwPortableSaveLastCheck = dwNow;
+      if (GetExecutableDirectory(szExeDir, 260)) {
+        nDirLen = Storm::Source::SSTR::SStrLen(szExeDir);
+      }
+      if (nDirLen && szExeDir[nDirLen - 1] == '\\') {
+        Storm::Source::SSTR::SStrCopy(szIniPath, szExeDir, 272);
+        Storm::Source::SSTR::SStrPack(szIniPath, "d2vp.ini", 272);
+        // [R242] missing file/section/key or a non-numeric value returns the
+        // 1 default = portable saves (the R242 default-on; an explicit 0
+        // keeps retail save resolution). Was 0 through R241.
+        gbPortableSaveMode = GetPrivateProfileIntA("features", "portable_save", 1, szIniPath) ? 1 : 0;
+      } else {
+        gbPortableSaveMode = 0;
+      }
+    }
+    return gbPortableSaveMode;
+}
+
+// Copy the cached "<exe folder>\save" path into pBuffer. The directory is
+// resolved on first use; the unreachable dir-less exe case refuses (caller
+// falls back to retail resolution). Trailing-backslash fixup and directory
+// creation stay with the caller, mirroring the retail tail of
+// GetAndCreateSavePath.
+static int PORTABLESAVE_BuildSavePath(char * pBuffer, size_t nSize) {
+    if (!gbPortableSaveDirBuilt) {
+      char szExeDir[260];
+      if (GetExecutableDirectory(szExeDir, 260)) {
+        uint32_t nDirLen = Storm::Source::SSTR::SStrLen(szExeDir);
+        if (nDirLen && szExeDir[nDirLen - 1] == '\\') {
+          Storm::Source::SSTR::SStrCopy(szPortableSaveDir, szExeDir, 260);
+          Storm::Source::SSTR::SStrPack(szPortableSaveDir, "save", 260);
+          gbPortableSaveDirBuilt = 1;
+        }
+      }
+      if (!gbPortableSaveDirBuilt) {
+        gbPortableSaveMode = 0; // unreachable anchor: stay retail
+      }
+    }
+    if (!gbPortableSaveDirBuilt) {
+      return 0;
+    }
+
+    Storm::Source::SSTR::SStrCopy(pBuffer, szPortableSaveDir, (int32_t)nSize);
+    return 1;
+}
+
+// [vanilla-plus options page] Bust the portable_save 2 s hot-read cache so
+// the next PORTABLESAVE_Active() poll re-reads d2vp.ini. Called from
+// D2Client's D2VP_ConfigReloaded after a page toggle write. Exported (non-
+// static) for that bridge only; no other behavior changes.
+void __stdcall PORTABLESAVE_FlushConfig() {
+    dwPortableSaveLastCheck = 0;
+}
 int __fastcall GetAndCreateSavePath(char * pBuffer, uint32_t nSize) {
+    // [vanilla-plus portable-save] opt-in redirect (sync12 port); everything
+    // below is retail: registry save-path lookup, one-time migration from the
+    // old "Save Path", Known-Folder fallback, backslash fixup + mkdir.
+    if (PORTABLESAVE_Active() && PORTABLESAVE_BuildSavePath(pBuffer, nSize)) {
+      if (nSize) {
+        uint32_t nPathLen = Storm::Source::SSTR::SStrLen(pBuffer);
+        if (!nPathLen || pBuffer[nPathLen - 1] != '\\') {
+          if (nPathLen + 1 == nSize) {
+            return 0;
+          }
+          pBuffer[nPathLen] = '\\';
+          pBuffer[nPathLen + 1] = '\0';
+        }
+      }
+      SafeCreateDirectoryTree(pBuffer);
+      return 0; // [VP sync12] upstream's GetAndCreateSavePath returns int
+    }
     char szNewSavePath[MAX_PATH];
     char szOldSavePath[MAX_PATH];
     *pBuffer = '\0';
@@ -475,12 +572,12 @@ char * __fastcall Unknown2(char * pPathStorage) {
     return pPathStorage + 8;
 }
 
-int __fastcall Unknown3(int nBase) {
-    return nBase + 0x408;
+int __fastcall Unknown3(int param_1) {
+    return param_1 + 0x408;
 }
 
-int __fastcall Unknown4(intptr_t pBase) {
-    return *(int*)(pBase + 0x808);
+int __fastcall Unknown4(intptr_t param_1) {
+    return *(int*)(param_1 + 0x808);
 }
 
 int32_t __thiscall CalcBufferOffset(int32_t pThis, int32_t nBufferOffset) {
@@ -582,8 +679,8 @@ void __fastcall DeleteOldLogFiles(char * szLogPrefix) {
     char* szFileNamePrefix = szLogPrefix;
     /* LPSYSTEMTIME lpSystemTime for GetLocalTime */ GetLocalTime(&systemTime);
     szLogDir[0] = '\0';
-    BOOL bHaveFolder = Debug::FileToolsGetExecutableFolderPath(szLogDir, 0x1000);
-    if (bHaveFolder) {
+    BOOL BVar1 = Debug::FileToolsGetExecutableFolderPath(szLogDir, 0x1000);
+    if (BVar1) {
       Storm::Source::SSTR::SStrPack(szLogDir, "\\", sizeof(szLogDir));
       SafeCreateDirectoryTree(szLogDir);
     }

@@ -447,7 +447,7 @@ typedef FxU32 (__stdcall *grTexTextureMemRequired)(FxU32 evenOdd, GrTexInfo * in
 typedef GrProc (__stdcall *grGetProcAddress)(char * procName);
 typedef HANDLE (__fastcall *fnConnectToBattleNet)();
 typedef bool (__fastcall *fnObjectClientFn)(D2UnitStrc * pUnit);
-typedef bool (__fastcall *pfnAiMapDirectionHandler)(::SGAMEDATA * pGame, D2UnitStrc * pUnit, struct D2AiParamStrc * pAiParam, D2PathPosStrc * pPathPos);
+typedef bool (__fastcall *pfnAiMapDirectionHandler)(::SGAMEDATA * pGame, D2UnitStrc * pUnit, void * pAiParam, D2PathPosStrc * nSeed);
 typedef char (__stdcall *fnGetProtocolVersionChar)();
 typedef char * (__fastcall *fnSendGetChannelList)(int nProduct);
 typedef char * (__fastcall *fnSendQueryAdURL)(uint32_t dwParam);
@@ -490,13 +490,13 @@ typedef int32_t (__fastcall *fnCUnitEventCallback)(int nClientEvent, D2UnitStrc 
 typedef int32_t (__fastcall *pfnDeflateBlockFunc)(deflate_state * pDeflateState, int32_t nFlush);
 typedef int32_t (__fastcall *pfnPlrModeProcess)(::SGAMEDATA * pGame, D2UnitStrc * pUnit, int32_t nArg1, int32_t nArg2);
 typedef uint32_t (__fastcall *D2ObjModeHandler_fn)(::SGAMEDATA * pGame, D2UnitStrc * pObject, int32_t nModeFlags);
-typedef uint32_t (__fastcall *EQUIP_Handler)(D2UnitStrc * pUnit, D2InventoryStrc * pInventory, uint32_t nBodySlot);
+typedef uint32_t (__fastcall *EQUIP_Handler)(D2UnitStrc * param_1, D2InventoryStrc * param_2, uint32_t param_1_00);
 typedef uint32_t (__fastcall *fnInitiatePatchDownload)(uint8_t * pbData, uint32_t nSize);
 typedef uint32_t (__fastcall *fnSendReadUserData)(char * szAccount, uint32_t nCount, uint32_t nRequestId, char * * pszKeys);
 typedef uint32_t (__fastcall *fnSendWriteUserData)(char * szAccount, uint32_t nCount, char * * pszKeys, char * * pszValues);
 typedef void (__fastcall *fpCelDecodeCachedByFormat)(::CELLIST * pDCCSrc, DC6 * pDCCDest);
 typedef D2UnitStrc * (__fastcall *fpMonsterAiForEach)(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pOther, D2MonsterAiParameterStruct * test);
-typedef uint32_t (__fastcall *fpProperties)(uint32_t nType, D2UnitStrc * pUnit, D2UnitStrc * pUnit2, D2SetsTxtFStrc * pProperty, uint32_t nSet, int nStatId, uint32_t nVal, uint32_t nRolledValue, int nState, uint32_t dwFlags, D2UnitStrc * pContextUnit);
+typedef uint32_t (__fastcall *fpProperties)(uint32_t param_1, D2UnitStrc * param_2, D2UnitStrc * param_3, D2SetsTxtFStrc * param_4, uint32_t param_5, int param_6, uint32_t param_7, uint32_t param_8, int param_9, uint32_t param_10, D2UnitStrc * pContextUnit);
 #if !(defined(_WIN64) || defined(__LP64__)) // 32-bit stdcall passes each DWORD64 as two DWORDs, low then high
 typedef uint64_t (__stdcall *pfnSymGetModuleBase64)(HANDLE hProcess, DWORD qwAddrLow, DWORD qwAddrHigh);
 #else
@@ -569,7 +569,7 @@ typedef void (__fastcall *pfnSCompEncodeCodec)(short * pDst, uint32_t * pnDstLen
 typedef void (__fastcall *pfnSpriteCacheValidate)(eD2UnitType eUnitType, int32_t nClassId, int32_t nMode);
 typedef void (__stdcall *D2AppModeShutdownFunc)();
 typedef void (__stdcall *D2ClientQuestEventFn)();
-typedef void (__stdcall *fnD2InitUIFlagFunction)(D2UIMouseMsgStrc * pMouseMsg);
+typedef void (__stdcall *fnD2InitUIFlagFunction)(D2UIMouseMsgStrc * param_1);
 typedef void (__stdcall *fnDecodeCDKeys)();
 typedef void (__stdcall *fnSetDownloadCancelFlag)();
 typedef void (__stdcall *fpD2CursorDraw)();
@@ -1023,7 +1023,7 @@ D2_PACKED_BEGIN struct __attribute__((packed)) D2UIConfigTabEntryStrc {
 #ifndef D2_DEFINED_D2UIFlagDescStrc
 #define D2_DEFINED_D2UIFlagDescStrc
 struct D2UIFlagDescStrc {
-    /* 0x00 */ uint32_t anDismissMode[38]; // indexed by eD2UIvars; old nDismissMode@0x54 is anDismissMode[0x15]
+    /* 0x00 */ uint32_t anDismissMode[39]; // [VP sync12] 38->39 = the Vanilla+ Options page flag (UI_VANILLAPLUS); keep in sync with D2Client.globals.h
 };
 #endif // D2_DEFINED_D2UIFlagDescStrc
 
@@ -1068,6 +1068,7 @@ struct D2UIFlagStrc {
     /* 0x8C */ BOOL HireIcons;
     /* 0x90 */ BOOL MercMenu;
     /* 0x94 */ BOOL UnusedScroll;
+    /* 0x98 */ BOOL VanillaPlus; // [VP sync12] flag 38 (UI_VANILLAPLUS) - keep in sync with D2Client.globals.h
 };
 #endif // D2_DEFINED_D2UIFlagStrc
 

@@ -29,16 +29,6 @@ extern "C" BOOL __stdcall SMemFree(void * pObject, char * szFile, int32_t nLine,
 template<class T> class TSLink;
 template<class T> class TSGetLink;
 template<class T, class TGetLink> class TSList;
-// The link offset of TSHashObjectChunk<T, TKey> (nArrayAlloc, nArrayCount, pArray, nArrayChunk,
-// then m_link at pointer alignment): 0x10 in 1.14d, 0x18 with 8-byte pointers. The chunk lists
-// are instantiated with it; stpl_CELLIST.cpp checks it against offsetof. A plain literal: VC8
-// schedules some unrelated functions differently when the argument is a sizeof expression.
-#if defined(_WIN64) || defined(__LP64__)
-#define STPL_CHUNK_LINK_OFFSET 0x18
-#else
-#define STPL_CHUNK_LINK_OFFSET 0x10
-#endif
-
 template<class T, int OFFSET> class TSExplicitList;
 template<class T> class TSGrowableArray;
 template<class T, class TKey> class TSHashObject;
@@ -127,9 +117,9 @@ public:
 
     void Assign(TSExplicitList<T, OFFSET>* pSource);
     TSLink<T>* Link(T* pNode);
-    static uint32_t* __fastcall TSLinkConstructor(uint32_t* pLink);
+    static uint32_t* __fastcall TSLinkConstructor(uint32_t* param_1);
     static void __fastcall LinkedListUnlinkSelf(StormLinkStrc* pNode);
-    static uint32_t* __fastcall TSLinkConstructor2(uint32_t* pData);
+    static uint32_t* __fastcall TSLinkConstructor2(uint32_t* param_1);
     void UnlinkNode(T* pNode);
     void SetLinkOffset(int32_t nLinkOffset);
     TSExplicitList<T, OFFSET>* CopyConstructor(TSExplicitList<T, OFFSET>* pSource);
@@ -145,8 +135,8 @@ public:
     TSExplicitList<T, OFFSET>* ScalarDeletingDestructor(uint32_t dwFlags);
     void HashObjectDestructorThunk2();
     void LinkNode(T* pNode, uint32_t nLinkType, T* pExisting);
-    static uint32_t* __fastcall Unknown1(uint32_t* pData);
-    static uint32_t* __fastcall Unknown2(uint32_t* pData);
+    static uint32_t* __fastcall Unknown1(uint32_t* param_1);
+    static uint32_t* __fastcall Unknown2(uint32_t* param_1);
     T* NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags);
     T* RawNext(T* pNode);
     T* Next(T* pNode);
@@ -156,7 +146,7 @@ public:
     static uint32_t* __fastcall InitLink(uint32_t* pData);
     static void __fastcall LinkedListUnlinkSelf3(StormLinkStrc* pNode);
     void ConstructInPlace();
-    static void* __fastcall Unknown3(void* pData, int nArg2, int nArg3);
+    static void* __fastcall Unknown3(void* param_1, int param_2, int param_3);
     void Constructor2();
     void Constructor3();
 };
@@ -179,7 +169,7 @@ public:
     void ReallocData(uint32_t nAlloc);
     void GrowableArrayDestructorThunk();
     static void __fastcall UnlinkAndDestroy(TSGrowableArray<::SGAMEDATA>* pArray);
-    static TSGrowableArray<T>* __fastcall Constructor2(TSGrowableArray<T>* pArray);
+    static TSGrowableArray<T>* __fastcall Constructor2(TSGrowableArray<T>* param_1);
     void Reserve(uint32_t nCount, int32_t bRound);
     void SetCount(uint32_t nCount);
     TSGrowableArray<T>* ScalarDeletingDestructor(uint32_t dwFlags);
@@ -262,7 +252,7 @@ class TSHashTableReuse : public TSHashTable<T, TKey> {
 public:
     /* 0x28 */ TSExplicitList<T, -572662307> tReuseList;
     /* 0x34 */ uint32_t nChunkSize;
-    /* 0x38 */ TSExplicitList<TSHashObjectChunk<T, TKey>, STPL_CHUNK_LINK_OFFSET> tChunkList;
+    /* 0x38 */ TSExplicitList<TSHashObjectChunk<T, TKey>, 16> tChunkList;
 
     void InternalDestroy();
     TSHashTableReuse();
@@ -520,7 +510,7 @@ template<> ::CELLIST * TSExplicitList<CELLIST, -572662307>::RawNext(::CELLIST * 
 template<> void TSExplicitList<CELLIST, -572662307>::UnlinkNode(::CELLIST * pNode);
 template<> ::CELLIST * TSExplicitList<CELLIST, -572662307>::Next(::CELLIST * pNode);
 template<> void TSExplicitList<CELLIST, -572662307>::LinkNode(::CELLIST * pNode, uint32_t nLinkType, ::CELLIST * pExisting);
-template<> __attribute__((noinline)) inline void TSExplicitList<CELLIST, -572662307>::UnlinkAll();
+template<> __attribute__((noinline)) inline void TSExplicitList<CELLIST, -572662307>::UnlinkAll() D2_VC8_NOTHROW;
 template<> StormLinkedListStrc * __fastcall TSExplicitList<CELLIST, -572662307>::InitList(StormLinkedListStrc * pList);
 template<> uint32_t * __fastcall TSExplicitList<CELLIST, -572662307>::InitLink(uint32_t * pData);
 template<> void __fastcall TSExplicitList<CELLIST, -572662307>::LinkedListUnlinkSelf3(StormLinkStrc * pNode);
@@ -550,9 +540,9 @@ template<> void TSExplicitList<SGAMEDATA, -572662307>::Assign(TSExplicitList<::S
 // Address of pNode's link in this list, or the terminator for a null node.
 // Byte-identical to TSExplicitList<CELLIST,..>::Link 00602110; T not proven (no xrefs), filed with the SGAMEDATA block.
 template<> TSLink<::SGAMEDATA>* TSExplicitList<SGAMEDATA, -572662307>::Link(::SGAMEDATA * pNode);
-template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::TSLinkConstructor(uint32_t * pLink);
+template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::TSLinkConstructor(uint32_t * param_1);
 template<> void __fastcall TSExplicitList<SGAMEDATA, -572662307>::LinkedListUnlinkSelf(StormLinkStrc * pNode);
-template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::TSLinkConstructor2(uint32_t * pData);
+template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::TSLinkConstructor2(uint32_t * param_1);
 // Unlinks pNode from this list and clears its link.
 // Byte-identical to TSExplicitList<CELLIST,..>::UnlinkNode 006022a0; T not proven (no xrefs), filed with the SGAMEDATA block.
 template<> void TSExplicitList<SGAMEDATA, -572662307>::UnlinkNode(::SGAMEDATA * pNode);
@@ -566,8 +556,8 @@ template<> __attribute__((noinline)) inline void TSExplicitList<SGAMEDATA, -5726
 template<> TSExplicitList<::SGAMEDATA, -572662307>* TSExplicitList<SGAMEDATA, -572662307>::ScalarDeletingDestructor(uint32_t dwFlags);
 template<> void TSExplicitList<SGAMEDATA, -572662307>::HashObjectDestructorThunk2();
 template<> __attribute__((noinline)) inline void TSExplicitList<SGAMEDATA, -572662307>::LinkNode(::SGAMEDATA * pNode, uint32_t nLinkType, ::SGAMEDATA * pExisting);
-template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::Unknown1(uint32_t * pData);
-template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::Unknown2(uint32_t * pData);
+template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::Unknown1(uint32_t * param_1);
+template<> uint32_t * __fastcall TSExplicitList<SGAMEDATA, -572662307>::Unknown2(uint32_t * param_1);
 template<> ::SGAMEDATA * TSExplicitList<SGAMEDATA, -572662307>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags);
 template<> ::SGAMEDATA * TSExplicitList<SGAMEDATA, -572662307>::RawNext(::SGAMEDATA * pNode);
 template<> ::SGAMEDATA * TSExplicitList<SGAMEDATA, -572662307>::Next(::SGAMEDATA * pNode);
@@ -588,25 +578,25 @@ template<> ::StringEntryNode * TSExplicitList<StringEntryNode, -572662307>::NewN
 // TSHashObjectChunk<CELLIST, HASHKEY_NONE>
 template<> TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* TSHashObjectChunk<CELLIST, HASHKEY_NONE>::ScalarDeletingDestructor(uint32_t dwFlags);
 
-// TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>
-template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::UnlinkAll();
+// TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>
+template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::UnlinkAll();
 // Walk the chunk list and free all CelList object chunks
-template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::Clear();
+template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::Clear();
 // Copies pSource's link offset and resets this list's terminator to empty.
 // Byte-identical to TSExplicitList<StringEntryNode,..>::Assign 0060e370.
-template<> void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::Assign(TSExplicitList<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>* pSource);
-template<> void* __fastcall TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::Unknown3(void* pData, int nArg2, int nArg3);
-template<> void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::LinkNode(TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* pNode, uint32_t nLinkType, TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* pExisting);
-template<> TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags);
+template<> void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::Assign(TSExplicitList<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>, 16>* pSource);
+template<> void* __fastcall TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::Unknown3(void* param_1, int param_2, int param_3);
+template<> void TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::LinkNode(TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* pNode, uint32_t nLinkType, TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* pExisting);
+template<> TSHashObjectChunk<::CELLIST, HASHKEY_NONE>* TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags);
 
 // TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>
 template<> TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>::ScalarDeletingDestructor(uint32_t dwFlags);
 
-// TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>
-template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::UnlinkAll();
-template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::Clear();
-template<> void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::LinkNode(TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* pNode, uint32_t nLinkType, TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* pExisting);
-template<> TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags);
+// TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>
+template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>::UnlinkAll();
+template<> __attribute__((noinline)) inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>::Clear();
+template<> void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>::LinkNode(TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* pNode, uint32_t nLinkType, TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* pExisting);
+template<> TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>::NewNode(uint32_t nLocation, uint32_t nExtraBytes, uint32_t dwFlags);
 
 // TSExportTableSimple<CELLIST, HCELLIST__*, 0>
 template<> void TSExportTableSimple<CELLIST, HCELLIST__*, 0>::Delete(::CELLIST * pNode);
@@ -667,7 +657,7 @@ template<> TSExplicitList<::CELLIST, -572662307>* TSGrowableArray<TSExplicitList
 template<> TSGrowableArray<TSExplicitList<CELLIST, -572662307>> * TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::Unknown2();
 template<> uint32_t TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::CalcChunkSize(uint32_t nCount);
 template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::ReallocData(uint32_t nAlloc);
-template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::Destructor();
+template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::Destructor() D2_VC8_NOTHROW;
 template<> void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::Reserve(uint32_t nCount, int32_t bRound);
 template<> void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::DestructorUnwindThunk4();
 template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<CELLIST, -572662307>>::SetCount(uint32_t nCount);
@@ -701,7 +691,7 @@ template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<
 template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::Destructor();
 template<> void TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::GrowableArrayDestructorThunk();
 template<> void __fastcall TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::UnlinkAndDestroy(TSGrowableArray<::SGAMEDATA>* pArray);
-template<> TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>> * __fastcall TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::Constructor2(TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>> * pArray);
+template<> TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>> * __fastcall TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::Constructor2(TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>> * param_1);
 template<> void TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::Reserve(uint32_t nCount, int32_t bRound);
 template<> __attribute__((noinline)) inline void TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::SetCount(uint32_t nCount);
 template<> TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>> * TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::ScalarDeletingDestructor(uint32_t dwFlags);
@@ -938,10 +928,10 @@ void __thiscall Destructor2(TSExplicitList<::SGAMEDATA, -572662307>* pThis);
 // Unreferenced copy of the copy constructor; returns this.
 // Byte-identical to TSExplicitList<CELLIST,..>::CopyConstructor 006023b0; T not proven (no xrefs), filed with the SGAMEDATA block.
 TSExplicitList<::SGAMEDATA, -572662307>* __thiscall CopyConstructor2(TSExplicitList<::SGAMEDATA, -572662307>* pThis, TSExplicitList<::SGAMEDATA, -572662307>* pSource);
-// stpl-orphan: a COMDAT copy in TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET> that no member owns
+// stpl-orphan: a COMDAT copy in TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16> that no member owns
 // Unreferenced copy of the destructor: unlinks every chunk, then the terminator.
 // Same code as TSExplicitList<TSHashObjectChunk<CELLIST,..>,16>::Destructor 006028d0; T from its call to UnlinkAll 0044f930.
-void __thiscall Destructor2(TSExplicitList<TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>* pThis);
+void __thiscall Destructor2(TSExplicitList<TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>, 16>* pThis);
 // stpl-orphan: a COMDAT copy in TSExplicitList<SGAMEDATA, -572662307> that no member owns
 // Unreferenced copy of the destructor: unlinks every node, then the terminator.
 // Same code as TSExplicitList<CELLIST,..>::Destructor 00602aa0; T from its call to UnlinkAll 0044f8e0.
@@ -966,8 +956,8 @@ void __thiscall SetLinkOffset2(TSExplicitList<::CELLIST, -572662307>* pThis, int
 void __thiscall UnlinkNode2(TSExplicitList<::CELLIST, -572662307>* pThis, ::CELLIST * ptr);
 // stpl-orphan: a COMDAT copy in TSExplicitList<CELLIST, -572662307> that no member owns
 void __thiscall Destructor2(TSExplicitList<::CELLIST, -572662307>* pThis);
-// stpl-orphan: a COMDAT copy in TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET> that no member owns
-void __thiscall Destructor2(TSExplicitList<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>* pThis);
+// stpl-orphan: a COMDAT copy in TSExplicitList<TSHashObjectChunk<CELLIST, HASHKEY_NONE>, 16> that no member owns
+void __thiscall Destructor2(TSExplicitList<TSHashObjectChunk<::CELLIST, HASHKEY_NONE>, 16>* pThis);
 // stpl-orphan: a COMDAT copy in TSExplicitList<CELLIST, -572662307> that no member owns
 void __thiscall Destructor3(TSExplicitList<::CELLIST, -572662307>* pThis);
 // stpl-orphan: a COMDAT copy in D2CMP::SRC::CelCmp::CELLIST that no member owns

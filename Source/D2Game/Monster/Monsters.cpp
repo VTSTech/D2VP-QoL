@@ -590,7 +590,7 @@ int GetMonLvlTxtCount() {
     return D2Common::ITEMS::Items::sgptDataTable->nTxtMonLvlSize;
 }
 
-D2MonUModTxt * __fastcall GetMonUModTxtLine(int nIndex) {
+D2_INLINE D2MonUModTxt * __fastcall GetMonUModTxtLine(int nIndex) {
     if (nIndex >= D2Common::ITEMS::Items::sgptDataTable->nTxtMonUmodSize) {
       return nullptr;
     }
@@ -629,7 +629,7 @@ enum {
 };
 
 // Marked inline: sSetElementalDamageFromLevel expands it, the umod handlers call this copy.
-int32_t __fastcall GetUmodConstant(int32_t nUmodId) {
+D2_INLINE int32_t __fastcall GetUmodConstant(int32_t nUmodId) {
     if (nUmodId < 0 || nUmodId >= D2Common::ITEMS::Items::sgptDataTable->nTxtMonUmodSize) {
       return 0;
     }
@@ -672,7 +672,7 @@ uint32_t __fastcall CheckMonsterType(D2UnitStrc * pUnit, uint16_t eMonsterType) 
 }
 
 // 1.14d mac: 001e3436
-void __fastcall SetMonsterDataFlags(D2UnitStrc * pUnit, uint16_t nFlagMask, int32_t nFlagValue) {
+D2_INLINE void __fastcall SetMonsterDataFlags(D2UnitStrc * pUnit, uint16_t nFlagMask, int32_t nFlagValue) {
     if (!(pUnit && UnitGetType(pUnit) == UNIT_MONSTER)) {
       return;
     }
@@ -1610,7 +1610,9 @@ int __fastcall MagicResist(D2UnitStrc * pUnit, int32_t nIndex, BOOL bUnknown) {
         }
       }
     }
+#if !(defined(_MSC_VER) && _MSC_VER < 1800)
     return 0;
+#endif
 }
 
 // 1.14d mac: 001e6570
@@ -3214,8 +3216,8 @@ void __fastcall SpawnWormOnDeath(::SGAMEDATA * pGame, D2UnitStrc * pUnit, uint32
 // MonUMod handler, only reached through g_MonsterUModHandlerTable row 41. While alive: MONSTERAI_TriggerMageThink, then event 7 in 75 frames.
 // 1.14d mac: 001e9466
 void __fastcall MonumodUpdateAlwaysRunAi(::SGAMEDATA * pGame, D2UnitStrc * pUnit, uint32_t nUModId, int32_t bUnique) {
-    BOOL bUnitDead = UnitIsDead(pUnit);
-    if (bUnitDead) {
+    BOOL BVar1 = UnitIsDead(pUnit);
+    if (BVar1) {
       return;
     }
 

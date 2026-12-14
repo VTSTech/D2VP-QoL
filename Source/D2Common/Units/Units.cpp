@@ -405,7 +405,7 @@ D2SkillStrc * __stdcall GetCurrentSkill(D2UnitStrc * pUnit) {
 // @sourcefile .\UNITS\Units.cpp
 // 1.14d mac: 0018e8e3
 D2UnitStrc * __stdcall AllocUnit(D2PoolManagerStrc * pMemory, eD2UnitType eUnitType) {
-    D2UnitDataMonsterStrc* pDataMonster;
+    D2UnitDataMonsterStrc* local_EAX_79;
     D2UnitStrc* pUnit = D2_NEW_POOL_AT(pMemory, D2UnitStrc, ".\\UNITS\\Units.cpp", 0x66e);
     memset(pUnit, 0, sizeof(D2UnitStrc));
     pUnit->eUnitType = eUnitType;
@@ -413,9 +413,9 @@ D2UnitStrc * __stdcall AllocUnit(D2PoolManagerStrc * pMemory, eD2UnitType eUnitT
     switch (eUnitType) {
       case UNIT_MONSTER:
         {
-          pDataMonster = D2_NEW_POOL_AT(pMemory, D2UnitDataMonsterStrc, ".\\UNITS\\Units.cpp", 0x67b);
-          pUnit->pUnitData.pUnitDataMonster = pDataMonster;
-          memset(pDataMonster, 0, sizeof(D2UnitDataMonsterStrc));
+          local_EAX_79 = D2_NEW_POOL_AT(pMemory, D2UnitDataMonsterStrc, ".\\UNITS\\Units.cpp", 0x67b);
+          pUnit->pUnitData.pUnitDataMonster = local_EAX_79;
+          memset(local_EAX_79, 0, sizeof(D2UnitDataMonsterStrc));
           break;
         }
     }
@@ -743,9 +743,9 @@ void __stdcall GetCoords(D2UnitStrc * pUnit, POINT * pPoint) {
       return;
     }
 
-    D2StaticPathStrc* pStaticPathData = pUnit->pPath.pStaticPath;
-    pPoint->x = pStaticPathData->nPosX;
-    pPoint->y = pStaticPathData->nPosY;
+    D2StaticPathStrc* pDVar1 = pUnit->pPath.pStaticPath;
+    pPoint->x = pDVar1->nPosX;
+    pPoint->y = pDVar1->nPosY;
 }
 
 void __stdcall GetScreenCoords(D2UnitStrc * pUnit, POINT * pPoint) {
@@ -765,9 +765,9 @@ void __stdcall GetScreenCoords(D2UnitStrc * pUnit, POINT * pPoint) {
       return;
     }
 
-    D2StaticPathStrc* pStaticPathData = pUnit->pPath.pStaticPath;
-    pPoint->x = pStaticPathData->nScreenX;
-    pPoint->y = pStaticPathData->nScreenY;
+    D2StaticPathStrc* pDVar1 = pUnit->pPath.pStaticPath;
+    pPoint->x = pDVar1->nScreenX;
+    pPoint->y = pDVar1->nScreenY;
 }
 
 void __fastcall SetTargetXYForWarp(D2UnitStrc * pUnit, int32_t nTargetX, int32_t nTargetY) {
@@ -1524,7 +1524,7 @@ static int32_t sGetDiminishedStat(D2UnitStrc * pUnit, int32_t nIndex) {
 // 1.14d mac: 00190750
 // Forced inline: UpdateAnimSpeed expands it at every site on both builds (the Mac calls it only from other
 // modules), under more dominating conditions than plain /Ob1 inline expands a two-branch clamp at.
-void __stdcall SetAnimationSpeed(D2UnitStrc * pUnit, int32_t nSpeed) {
+D2_FORCEINLINE_EXPORTED void __stdcall SetAnimationSpeed(D2UnitStrc * pUnit, int32_t nSpeed) {
     uint32_t nClampedSpeed = nSpeed <= 0 ? 0 : nSpeed;
     pUnit->nAnimSpeed = (int)nClampedSpeed < 0x7fff ? nClampedSpeed : 0x7fff;
 }
@@ -2168,7 +2168,7 @@ int32_t __stdcall GetDefense(D2UnitStrc * pUnit) {
     int32_t nItemArmorPct;
     eD2States eHolyShieldState;
     int nSkillLvl;
-    D2SkillsTxt* pSkillsTxt;
+    D2SkillsTxt* pDVar4;
     int32_t nHolyShieldEcx;
     int32_t nHolyShieldEdx;
     D2StatListExStrc* pStatListEx;
@@ -2185,12 +2185,12 @@ int32_t __stdcall GetDefense(D2UnitStrc * pUnit) {
         eSkill = Stats::StatsEx::GetBaseStatValue(pStatListEx, UNITSTAT_modifierlist_skill, 0);
         nSkillLvl = Stats::StatsEx::GetBaseStatValue(pStatListEx, UNITSTAT_modifierlist_level, 0);
         if ((int)eSkill > 0 && nSkillLvl > 0) {
-          pSkillsTxt = Skills::GetLine(eSkill);
-          if (pSkillsTxt) {
+          pDVar4 = Skills::GetLine(eSkill);
+          if (pDVar4) {
             pStatListEx = 0;
             INVENTORY::Inventory::GetEquippedShield(pUnit->pInventory, (D2UnitStrc**)&pStatListEx);
             if ((D2UnitStrc*)pStatListEx) {
-              nDexBonus += Skills::D2GetSkillCalc(pUnit, pSkillsTxt->calc[0], eSkill, nSkillLvl);
+              nDexBonus += Skills::D2GetSkillCalc(pUnit, pDVar4->calc[0], eSkill, nSkillLvl);
             }
           }
         }
@@ -2211,7 +2211,7 @@ int32_t __stdcall GetDefense(D2UnitStrc * pUnit) {
 }
 
 
-static int32_t GetToHitFactor(D2UnitStrc * pUnit) {
+static D2_INLINE int32_t GetToHitFactor(D2UnitStrc * pUnit) {
     if (GetTypeInline(pUnit) != UNIT_PLAYER) {
       return 0;
     }
@@ -3552,7 +3552,7 @@ void __stdcall AdvanceAnimFrame(D2UnitStrc * pUnit) {
     uint32_t nSeqMode;
     pUnit->nActionFrame = 0;
     if (pUnit->pAnimSeq) {
-      int32_t bUpdated;
+      int32_t iVar1;
       nSeqMode = pUnit->nSeqFrame;
       pUnit->eUnitFlags &= ~UNITFLAG_SQGFXCHANGE;
       nPrevFrame = pUnit->nSeqAnimSpeed + nSeqMode;
@@ -3562,8 +3562,8 @@ void __stdcall AdvanceAnimFrame(D2UnitStrc * pUnit) {
       }
 
       pUnit->nFrameCount -= pUnit->nSeqAnimSpeed;
-      bUpdated = sUpdateSequenceMode(pUnit, nSeqMode);
-      if (bUpdated) {
+      iVar1 = sUpdateSequenceMode(pUnit, nSeqMode);
+      if (iVar1) {
         pUnit->eUnitFlags |= UNITFLAG_SQGFXCHANGE;
         return;
       }

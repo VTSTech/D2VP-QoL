@@ -17,6 +17,8 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: vpres stretch channel (R112)
+#include "Source/Fog/Src/LogManager.h" // VP: vpres ladder log line
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -73,6 +75,119 @@ typedef HRESULT (__stdcall *D3DVB_Lock)(void * This, DWORD dwFlags, void * * lpl
 static BOOL g_bD3DCoreInitialized = 0; D2_STATIC_GUARD(g_bD3DCoreInitialized, "g_bD3DCoreInitialized");
 
 namespace D2Direct3D::Renderer {
+
+// VP-BEGIN [vpres d3d ladder R110-R115]: the resolution ladder support trio,
+// ported from the fork's Renderer/Direct3D.cpp monolith onto the upstream
+// per-TU split (the merge dropped the fork D3D content wholesale).
+// Vanilla Plus: mirror of D2GFX_GetWindowSizeByResolutionMode (D2gfx).
+// Duplicated locally because D2Direct3D must not import from D2Gfx
+// (D2Gfx is the host that loads the renderer DLLs).
+static void GetWindowSizeByResolutionMode(int nResolutionMode, int* nWidth, int* nHeight) {
+    switch (nResolutionMode) {
+      case 0:
+        *nWidth = 640;
+        *nHeight = 480;
+        return;
+      case 1:
+      case 2:
+        *nWidth = 800;
+        *nHeight = 600;
+        return;
+      case 3:
+        *nWidth = 1344;
+        *nHeight = 700;
+        return;
+      case 4:
+        *nWidth = 1280;
+        *nHeight = 720;
+        return;
+      case 5:
+        // Vanilla Plus [R112]: 1366x768 (0x556 x 0x300) - panel-standard
+        // 16:9 stop, see D2GFX case 5.
+        *nWidth = 0x556;
+        *nHeight = 0x300;
+        return;
+      case 6:
+        // Vanilla Plus [R115]: 1920x1080 (0x780 x 0x438) - the panel-
+        // standard big 16:9 stop, see D2GFX case 6.
+        *nWidth = 0x780;
+        *nHeight = 0x438;
+        return;
+      default:
+        *nWidth = 800;
+        *nHeight = 600;
+        return;
+    }
+}
+
+// Vanilla Plus [vpres d3d ladder v2 / R111]: is this exact display mode in
+// the driver's mode list? Twin of the client-side VPRES_IsDisplayModeListed
+// (D2Client::ClientModeInGame) - separate module, so it carries its own copy
+// (same shape as the 7-copy dims pair this tree already tolerates; shared
+// helper deferred to the shared-predicate round). Walks the primary display's
+// enumerated modes at 32 bpp - the same list the exclusive DD7
+// SetDisplayMode consumes on Vista+ (it rides ChangeDisplaySettings).
+static BOOL VPRES3D_IsDisplayModeListed(int nWidth, int nHeight) {
+    DEVMODEA sDevMode;
+    int nIndex = 0;
+    for (;;) {
+      memset(&sDevMode, 0, sizeof(DEVMODEA));
+      sDevMode.dmSize = sizeof(DEVMODEA);
+      if (!EnumDisplaySettingsA(nullptr, nIndex++, &sDevMode)) {
+        return 0;
+      }
+      if ((sDevMode.dmFields & (DM_PELSWIDTH | DM_PELSHEIGHT)) == (DM_PELSWIDTH | DM_PELSHEIGHT) &&
+          (int)sDevMode.dmPelsWidth == nWidth && (int)sDevMode.dmPelsHeight == nHeight &&
+          sDevMode.dmBitsPerPel == 32) {
+        return 1;
+      }
+    }
+}
+
+// Vanilla Plus [vpres stretch / R112]: hosted-stop present. TRUE = this call
+// presented (stretched Blt of the logical frame over the whole host mode);
+// FALSE = not hosted (or the Blt failed) and the caller must do the retail
+// Flip. The scene always renders into the top-left logical rect of the
+// host-sized flip chain (viewport stays logical, R111); when
+// InitDevice hosts, the D2gfx stretch channel carries the host size
+// and this routine stretch-blits the logical rect onto the primary - the
+// R111 black letterbox bands become a full-screen (slightly non-square)
+// stretched frame, which is what the owner asked for ("center and stretch
+// it to 1366x768 when 1344x700 is not valid"). A DD7 flip chain primary
+// accepts Blts in exclusive fullscreen (the 8-bit DDraw renderer has always
+// presented this way); if an exotic backend refuses the Blt we fall back to
+// the caller's Flip - the R111 letterboxed look, never a lost frame.
+// Trade-off vs Flip: no vblank sync on hosted stops (DDBLT_WAIT only) -
+// accepted for a compat path retail never exercised; true-exclusive stops
+// keep the retail Flip byte-identical.
+static BOOL VPRES3D_PresentHostedFrame() {
+    int nHostWidth = 0;
+    int nHostHeight = 0;
+    D2gfx::D2GFX::GetPresentationStretch(&nHostWidth, &nHostHeight);
+    if (!nHostWidth || !nHostHeight || !g_pD3DSurfaceBackbuffer || !D3DSurfaceSecondary) {
+      return 0;
+    }
+
+    RECT sSourceRect;
+    RECT sDestRect;
+    sSourceRect.left = 0;
+    sSourceRect.top = 0;
+    sSourceRect.right = RENDERER_nWindowWidth;
+    sSourceRect.bottom = RENDERER_nWindowHeight;
+    sDestRect.left = 0;
+    sDestRect.top = 0;
+    sDestRect.right = nHostWidth;
+    sDestRect.bottom = nHostHeight;
+    DWORD nBltResult = g_pD3DSurfaceBackbuffer->Blt(
+        &sDestRect, D3DSurfaceSecondary, &sSourceRect, 0x01000000 /* DDBLT_WAIT */, nullptr);
+    if (nBltResult) {
+      DirectD3DLogError("Hosted stretch Blt failed (falling back to flip)!", nBltResult);
+      return 0;
+    }
+    return 1;
+}
+// VP-END [vpres d3d ladder R110-R115]
+
 
 static BOOL __stdcall InitDevice(int nResolutionMode, HWND hWnd) {
     // Static local variables (originally global data)
@@ -370,12 +485,32 @@ static BOOL __stdcall InitDevice(int nResolutionMode, HWND hWnd) {
       RENDERER_nWindowWidth = 640;
       RENDERER_nWindowHeight = 480;
     } else {
-      RENDERER_nWindowWidth = 800;
-      RENDERER_nWindowHeight = 600;
+      // VP [vpres d3d ladder R110-R115]: the fork mode table replaces the
+      // 800x600 clamp - stops 3-6 are the wide UI ladder (1344x700, 1280x720,
+      // 1366x768 [R112], 1920x1080 [R115]).
+      int nModeWidth;
+      int nModeHeight;
+      GetWindowSizeByResolutionMode(nResolutionMode, &nModeWidth, &nModeHeight);
+      RENDERER_nWindowWidth = nModeWidth;
+      RENDERER_nWindowHeight = nModeHeight;
     }
+    // VP: modes 2/3/4/5/6 are the 800x600-class UI and must take the SAME
+    // fully-initialized device path as retail 800x600 - g_bPerspectiveMode = 1
+    // selects the floor/subtile/font texture caches in the cache allocator.
+    // (In the fork's goto-shaped retail base the skip path left those caches
+    // uninitialized and InitGroundTileCache divided by the then-zero
+    // gnD3DTextureCacheCount - field-tested 2026-10-30 as "black screen,
+    // sound still plays" at the new 1280x720 stop. Upstream's switch has no
+    // skip path, so listing the cases here is the whole fix.)
+    // [R112] mode 5 = 1366x768 joins the same 800x600-class UI class.
+    // [R115] mode 6 = 1920x1080 joins it too.
     switch (nResolutionMode) {
       case 0:
       case 2:
+      case 3:
+      case 4:
+      case 5:
+      case 6:
         g_bPerspectiveMode = 1;
         break;
       default:
@@ -388,7 +523,69 @@ static BOOL __stdcall InitDevice(int nResolutionMode, HWND hWnd) {
       DirectD3DLogError("SetCooperativeLevel failed!", nResult);
       goto fail;
     }
-    nResult = g_pDirectDraw7->SetDisplayMode(RENDERER_nWindowWidth, RENDERER_nWindowHeight, 32, 0, 0);
+
+    { // VP scope: locals must not be crossed by the later fail-gotos
+      // VP-BEGIN [vpres d3d ladder v2 / R111 + stretch R112]: decide the
+      // presentation from the driver's display-mode list BEFORE touching
+      // SetDisplayMode. Vista+ mode lists omit the dormant 1344x700 (a
+      // non-standard timing retail never shipped; 1280x720 is CEA-standard,
+      // which is why 720p never hit this), so the exclusive DD7 mode-set is
+      // rejected and D2Win's resize-failure path exits the process. The
+      // Win10/11 DDraw fullscreen emulation can also ACCEPT a mode it cannot
+      // actually set - fake success, no error to retry on - and its fallback
+      // (a borderless window at the logical size on the unchanged desktop) is
+      // exactly the "borderless window instead of fullscreen" field report.
+      // Probing first sidesteps both shapes: an unlisted stop goes straight to
+      // a listed host mode (a REAL mode set). The flip chain below is created
+      // without DDSD_WIDTH/HEIGHT, so it auto-sizes to the host display mode,
+      // while the viewport and every render coordinate stay logical
+      // RENDERER_nWindowWidth x RENDERER_nWindowHeight. Dims-agnostic: a
+      // hypothetical unlistable 1280x720 is hosted by the same two modes, and
+      // [R115] an unlistable 1920x1080 is hosted (and downscaled) by them too.
+      // Candidate set is agreed with the client-side probe
+      // (D2Client::ClientModeInGame::VPRES_ExclusiveRendererCanEnterStop), so
+      // a stop that survives that probe always finds its presentation here.
+      // R112, field round 3: hosted stops STRETCH the logical frame over the
+      // whole host mode - the scene still renders into the top-left logical
+      // rect, but the present is a stretched Blt of that rect onto the primary
+      // (VPRES3D_PresentHostedFrame) instead of a Flip, and D2Win's cursor
+      // capture scales raw host-space coords back into the logical frame via
+      // the D2gfx stretch channel armed here. True-exclusive stops arm
+      // nothing: retail Flip, 1:1 cursor.
+      static const int gnVPHostDisplayModes[2][2] = {
+          {0x556, 0x300}, // 1366x768 - the panel-standard 16:9 host
+          {0x550, 0x300}, // 1360x768 - CEA-864 alternative host
+      };
+      int nHostWidth = 0;
+      int nHostHeight = 0;
+      if (!VPRES3D_IsDisplayModeListed(RENDERER_nWindowWidth, RENDERER_nWindowHeight)) {
+        int nHostTry;
+        for (nHostTry = 0; nHostTry < 2; nHostTry++) {
+          if (VPRES3D_IsDisplayModeListed(gnVPHostDisplayModes[nHostTry][0], gnVPHostDisplayModes[nHostTry][1])) {
+            nHostWidth = gnVPHostDisplayModes[nHostTry][0];
+            nHostHeight = gnVPHostDisplayModes[nHostTry][1];
+            break;
+          }
+        }
+        if (nHostWidth) {
+          Fog::Src::LogManager::LogFileWriteStringToFile(
+              "[vanilla-plus vpres] stop %dx%d is not in the display mode list: hosting fullscreen at %dx%d (frame stretched to host)",
+              RENDERER_nWindowWidth, RENDERER_nWindowHeight, nHostWidth, nHostHeight);
+        }
+      }
+
+      // VP [vpres stretch / R112]: arm the D2gfx stretch channel to the host
+      // size before the mode-set (a failure path must never leave a stale arm;
+      // ReleaseDevice clears it again). Not hosted -> (0, 0) = retail present.
+      D2gfx::D2GFX::SetPresentationStretch(nHostWidth, nHostHeight);
+      if (nHostWidth) {
+        nResult = g_pDirectDraw7->SetDisplayMode(nHostWidth, nHostHeight, 32, 0, 0);
+      } else {
+        nResult = g_pDirectDraw7->SetDisplayMode(RENDERER_nWindowWidth, RENDERER_nWindowHeight, 32, 0, 0);
+      }
+      // VP-END [vpres d3d ladder v2 / R111 + stretch R112]
+    }
+
     if (nResult) {
       DirectD3DLogError("SetDisplayMode failed!", nResult);
       return 0;
@@ -516,15 +713,24 @@ fail:
 }
 
 int ClearAndFlip() {
-    HRESULT hResult;
+    HRESULT HVar2;
     ClearBackbuffer();
-    if (pD2GFXRenderedDataStrc->bVSync) {
-      hResult = g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
-      return hResult;
+    // VP [vpres stretch / R112]: hosted stops (driver lacks the exact mode,
+    // frame stretched over the listed host) present by the renderer's
+    // stretch-Blt instead of the retail Flip - see VPRES3D_PresentHostedFrame.
+    // FALSE falls through to the retail Flip, byte-identical on every
+    // true-exclusive stop.
+    if (VPRES3D_PresentHostedFrame()) {
+      return 1;
     }
 
-    hResult = g_pD3DSurfaceBackbuffer->Flip(nullptr, 9);
-    return hResult;
+    if (pD2GFXRenderedDataStrc->bVSync) {
+      HVar2 = g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
+      return HVar2;
+    }
+
+    HVar2 = g_pD3DSurfaceBackbuffer->Flip(nullptr, 9);
+    return HVar2;
 }
 
 // @sourcefile .\Src\d3dCore.cpp
@@ -558,12 +764,17 @@ BOOL __fastcall RendererCreateWindow(HWND hWnd, int nResolutionMode) {
       return 1;
     }
 
-    BOOL bResult = InitDevice(nResolutionMode, hWnd);
-    if (!bResult) {
+    BOOL BVar2 = InitDevice(nResolutionMode, hWnd);
+    if (!BVar2) {
       return 0;
     }
 
     ClearBackbuffer();
+    // VP [vpres stretch / R112]: hosted stops stretch-present the cleared
+    // frame; true-exclusive stops keep the retail Flip.
+    if (VPRES3D_PresentHostedFrame()) {
+      return 1;
+    }
     if (pD2GFXRenderedDataStrc->bVSync) {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
     } else {
@@ -658,12 +869,18 @@ BOOL __fastcall ResizeWindow(HWND hWnd, BOOL bForceResize) {
 
     ReleaseDevice();
     gnGlideWindowHandle = (HWND)0x0;
-    BOOL bResult = InitDevice(bForceResize, hWnd);
-    if (!bResult) {
+    BOOL BVar2 = InitDevice(bForceResize, hWnd);
+    if (!BVar2) {
       return 0;
     }
 
     ClearBackbuffer();
+    // VP [vpres stretch / R112]: same hosted guard as CreateWindow - the
+    // mode switch just re-ran InitDevice, so the arm matches the new stop
+    // (hosted -> stretch, true-exclusive -> retail Flip).
+    if (VPRES3D_PresentHostedFrame()) {
+      return 1;
+    }
     if (pD2GFXRenderedDataStrc->bVSync) {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
     } else {
@@ -711,7 +928,7 @@ BOOL ReleaseThunk() {
 }
 
 BOOL __fastcall InitPerspective(D2GfxSettingsStrc * pSettings, ::D2GfxHelperStrc * pHelpers) {
-    DWORD dwResult;
+    DWORD DVar1;
     uint8_t ddDeviceIdentifier[2128];
     IDirectDraw1* lpDD = 0;
     if (g_bD3DCoreInitialized) {
@@ -721,34 +938,34 @@ BOOL __fastcall InitPerspective(D2GfxSettingsStrc * pSettings, ::D2GfxHelperStrc
     if (gnD3DTextureCapFlags & Fog::BitBuffer::gadwBitMasks[0]) {
       pD2GFXRenderedDataStrc = pSettings;
       D2GfxRendereInitFunctionsStrc = pHelpers;
-      dwResult = DirectDrawCreate(0, &lpDD, nullptr);
+      DVar1 = DirectDrawCreate(0, &lpDD, nullptr);
     } else {
       pD2GFXRenderedDataStrc = pSettings;
       D2GfxRendereInitFunctionsStrc = pHelpers;
-      dwResult = DirectDrawCreate(&gsD3DAdapterGuid, &lpDD, nullptr);
+      DVar1 = DirectDrawCreate(&gsD3DAdapterGuid, &lpDD, nullptr);
     }
-    if (dwResult) {
-      DirectD3DLogError("DirectDrawCreate failed!", dwResult);
+    if (DVar1) {
+      DirectD3DLogError("DirectDrawCreate failed!", DVar1);
       return 0;
     }
 
-    dwResult = lpDD->QueryInterface((IID*)&IID_IDirectDraw7, (LPVOID*)&g_pDirectDraw7);
-    if (dwResult) {
-      DirectD3DLogError("Failed to get DirectDraw4 interface!", dwResult);
+    DVar1 = lpDD->QueryInterface((IID*)&IID_IDirectDraw7, (LPVOID*)&g_pDirectDraw7);
+    if (DVar1) {
+      DirectD3DLogError("Failed to get DirectDraw4 interface!", DVar1);
       return 0;
     }
 
     lpDD->Release();
     lpDD = 0;
-    dwResult = g_pDirectDraw7->QueryInterface((IID*)&D3DGuid, (LPVOID*)&g_pDirect3D7);
-    if (dwResult) {
-      DirectD3DLogError("Failed to get D3D interface!", dwResult);
+    DVar1 = g_pDirectDraw7->QueryInterface((IID*)&D3DGuid, (LPVOID*)&g_pDirect3D7);
+    if (DVar1) {
+      DirectD3DLogError("Failed to get D3D interface!", DVar1);
       return 0;
     }
 
-    dwResult = g_pDirectDraw7->GetDeviceIdentifier(ddDeviceIdentifier, 0);
-    if (dwResult) {
-      DirectD3DLogError("Failed to get device identifier interface!", dwResult);
+    DVar1 = g_pDirectDraw7->GetDeviceIdentifier(ddDeviceIdentifier, 0);
+    if (DVar1) {
+      DirectD3DLogError("Failed to get device identifier interface!", DVar1);
     }
 
     atexit((void (__cdecl *)())(BOOL (*)())Renderer::ReleaseThunk);

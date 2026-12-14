@@ -25,10 +25,10 @@ int * __stdcall TileProjectAllocSlot(void * pTileProject, char * szFilename) {
       exit(-1);
     }
 
-    D2TileLibraryHeaderStrc* pTileLibHeader;
+    D2TileLibraryHeaderStrc* pDVar1;
     for (i = 0; i < 0x20; i++) {
       if (!((D2TileLibraryHashStrc**)pTileProject)[i]) {
-        pTileLibHeader = SRC::TileProjects::Alloc((D2TileLibraryHashStrc**)pTileProject + i, szFilename);
+        pDVar1 = SRC::TileProjects::Alloc((D2TileLibraryHashStrc**)pTileProject + i, szFilename);
         break;
       }
     }
@@ -37,7 +37,7 @@ int * __stdcall TileProjectAllocSlot(void * pTileProject, char * szFilename) {
       exit(-1);
     }
 
-    return &pTileLibHeader->nVersion;
+    return &pDVar1->nVersion;
 }
 
 void __stdcall TileProjectFreeSlot(D2TileLibraryHashStrc * * ppProjectSlots, D2TileLibraryHeaderStrc * pTileLibrary) {

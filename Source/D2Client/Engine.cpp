@@ -106,7 +106,7 @@ void __fastcall LoaderSetScreenResolutionMode(BOOL bConnectionLost) {
 
 // Loads the popup and OK/cancel button images and the act palette; LoaderFreePopupImages undoes it.
 // 0045fb40 is the out-of-line copy, with no callers; the three popup loops expand it, and the Mac calls it.
-void __stdcall LoaderLoadPopupImages() {
+D2_INLINE void __stdcall LoaderLoadPopupImages() {
     IMG_popupok_DiscPrompt = (D2ArchiveStrc*)Core::Archive::ImageLoadDC6Ex("Data\\Global\\UI\\Bigmenu\\popupok", 0);
     IMG_popupok_ConnLost = (D2ArchiveStrc*)Core::Archive::ImageLoadDC6Ex("Data\\Global\\UI\\Bigmenu\\popupok", 0);
     IMG_okcancelbtn = (D2ArchiveStrc*)Core::Archive::ImageLoadDC6Ex("Data\\Global\\UI\\Menu\\okcancelbtn", 0);
@@ -676,15 +676,15 @@ void __fastcall UpdateUnitLightRadius(D2UnitStrc * pUnit, int32_t nRadiusBonus) 
     if (eUnitType == UNIT_PLAYER) {
       nLightRadius = 0xd;
     } else {
-      int32_t nMaxLightRadius;
+      int32_t bVar1;
       pMonStats2 = D2Common::DATATBLS::MonsterTbls::MonStatsGetMonStats2(UnitGetClass(pUnit));
       if (!pMonStats2) {
         return;
       }
 
-      nMaxLightRadius = D2Common::Monsters::MONSTERS::GetMaxLightRadiusFromEquipment(pUnit);
-      nLightRadius = (uint32_t)nMaxLightRadius;
-      if (nMaxLightRadius < pMonStats2->byLight) {
+      bVar1 = D2Common::Monsters::MONSTERS::GetMaxLightRadiusFromEquipment(pUnit);
+      nLightRadius = (uint32_t)bVar1;
+      if (bVar1 < pMonStats2->byLight) {
         nLightRadius = (uint32_t)pMonStats2->byLight;
       }
     }

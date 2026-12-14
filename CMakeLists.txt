@@ -1,4 +1,4 @@
-# Redivivus - Diablo II 1.14d Game.exe recovered as source that builds.
+# D2VP - Diablo II 1.14d Game.exe recovered as source that builds.
 #
 #   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
 #   cmake --build build -j
@@ -11,7 +11,7 @@
 # The tree is one library per module (project.json "modules", read through the
 # generated Source/modules.cmake): each Blizzard module under Source/<Module>/ (Storm
 # too), crashy under 3rdparty/, the shared headers in Source/D2Headers/, and the
-# project's own support code in Redivivus/. The executable links every library
+# project's own support code in D2VP/. The executable links every library
 # whole, in the 1.14d link order. A wrong-direction include between modules is
 # reported in build/module-gates.tsv; in a module marked strict it is an error.
 #
@@ -21,14 +21,14 @@
 # through CMakePresets.json (docs/building-msvc.md).
 
 cmake_minimum_required(VERSION 3.24)
-project(Redivivus LANGUAGES C CXX)
-# GNU assembly (Redivivus/d2_link_support.s); an MSVC build defines its one symbol in C++.
+project(D2VP LANGUAGES C CXX)
+# GNU assembly (D2VP/d2_link_support.s); an MSVC build defines its one symbol in C++.
 if(NOT MSVC)
     enable_language(ASM)
 endif()
 
 option(REDIVIVUS_COVERAGE
-    "Instrument every unit for source coverage (clang: -fprofile-instr-generate -fcoverage-mapping; gcc: --coverage). Redivivus/tools/coverage.sh runs the tests and reports per module. Not for release." OFF)
+    "Instrument every unit for source coverage (clang: -fprofile-instr-generate -fcoverage-mapping; gcc: --coverage). D2VP/tools/coverage.sh runs the tests and reports per module. Not for release." OFF)
 if(REDIVIVUS_COVERAGE)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
@@ -36,64 +36,6 @@ if(REDIVIVUS_COVERAGE)
     else()
         add_compile_options(--coverage)
         add_link_options(--coverage)
-    endif()
-endif()
-# A checked build: one switch for every run-time check the release leaves out.
-#   loud           mingw-w64 GCC: 0xFE-filled locals, stack canaries, array index checks and
-#                  guard zones between globals that report at the defect (Redivivus/d2_loud.cpp)
-#   loud-playable  loud without the stack canaries, whose slot sort breaks a frame run Ghidra
-#                  still splits
-#   asan           clang: AddressSanitizer and UndefinedBehaviorSanitizer on every unit and test
-#                  program (Redivivus/tools/sanitize.sh runs the tests under them)
-#   ubsan          clang: UndefinedBehaviorSanitizer alone
-set(REDIVIVUS_CHECKED "OFF" CACHE STRING
-    "Checked build, never a release: OFF, loud, loud-playable (mingw-w64), asan or ubsan (clang)")
-set(D2_CHECKED_VALUES OFF loud loud-playable asan ubsan)
-set_property(CACHE REDIVIVUS_CHECKED PROPERTY STRINGS ${D2_CHECKED_VALUES})
-if(NOT REDIVIVUS_CHECKED IN_LIST D2_CHECKED_VALUES)
-    message(FATAL_ERROR "REDIVIVUS_CHECKED=${REDIVIVUS_CHECKED}: expected OFF, loud, loud-playable, asan or ubsan")
-endif()
-foreach(_old REDIVIVUS_LOUD REDIVIVUS_LOUD_STACK_PROTECTOR REDIVIVUS_SANITIZE)
-    if(DEFINED CACHE{${_old}})
-        if(${_old} AND NOT _old STREQUAL "REDIVIVUS_LOUD_STACK_PROTECTOR")
-            message(FATAL_ERROR "${_old} is gone: configure with -DREDIVIVUS_CHECKED=loud, loud-playable, asan or ubsan")
-        endif()
-        unset(${_old} CACHE)
-    endif()
-endforeach()
-set(D2_LOUD OFF)
-set(D2_LOUD_CANARIES OFF)
-set(D2_SANITIZE "")
-if(REDIVIVUS_CHECKED STREQUAL "loud")
-    set(D2_LOUD ON)
-    set(D2_LOUD_CANARIES ON)
-elseif(REDIVIVUS_CHECKED STREQUAL "loud-playable")
-    set(D2_LOUD ON)
-elseif(REDIVIVUS_CHECKED STREQUAL "asan")
-    set(D2_SANITIZE "address,undefined")
-elseif(REDIVIVUS_CHECKED STREQUAL "ubsan")
-    set(D2_SANITIZE "undefined")
-endif()
-if(D2_LOUD AND NOT (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU"))
-    message(FATAL_ERROR "REDIVIVUS_CHECKED=${REDIVIVUS_CHECKED} uses GCC's sanitizers and guard sections: build it with mingw-w64 (cmake/mingw-i686.cmake)")
-endif()
-if(D2_SANITIZE AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    message(FATAL_ERROR "REDIVIVUS_CHECKED=${REDIVIVUS_CHECKED} is a clang build (cmake/mac-appleclang.cmake, cmake/linux-clang.cmake)")
-endif()
-if(D2_SANITIZE)
-    # Every report is logged and the run goes on (the runtime's halt_on_error decides).
-    # alignment is off: the tree keeps the MSVC x86 layout, packed records included, and an
-    # unaligned load is no defect on x86 or arm64. Redivivus/tools/sanitize-ignore.txt names
-    # the functions whose reads past an object 1.14d makes too (a word-at-a-time scan).
-    set(D2_SANITIZE_FLAGS -fsanitize=${D2_SANITIZE} -fno-omit-frame-pointer
-        -fsanitize-recover=all -fno-sanitize=alignment
-        -fsanitize-ignorelist=${CMAKE_SOURCE_DIR}/Redivivus/tools/sanitize-ignore.txt)
-    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:${D2_SANITIZE_FLAGS}>")
-    add_link_options("-fsanitize=${D2_SANITIZE}")
-    if(D2_SANITIZE MATCHES "address")
-        # Fog's pools carve many blocks from one allocation, where AddressSanitizer sees no
-        # bounds between them: take every Fog block from malloc instead (Fog/Memory.cpp).
-        add_compile_definitions(REDIVIVUS_SANITIZE_MALLOC=1)
     endif()
 endif()
 
@@ -114,15 +56,15 @@ if(D2_LINUX_MODERN)
 endif()
 
 if(NOT WIN32 OR NOT (CMAKE_SIZEOF_VOID_P EQUAL 4 OR CMAKE_SIZEOF_VOID_P EQUAL 8))
-    message(FATAL_ERROR "Redivivus targets 32-bit Windows. Configure with "
+    message(FATAL_ERROR "D2VP targets 32-bit Windows. Configure with "
         "-DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake (or a native i686 mingw-w64 g++).")
 endif()
 # The 64-bit build (cmake/mingw-x86_64.cmake) is an experiment beside the target:
-# it selects the shims in Redivivus/x64/ in place of the three licensed 32-bit DLLs
+# it selects the shims in D2VP/x64/ in place of the three licensed 32-bit DLLs
 # and leaves the 32-bit build untouched. Nothing in it is a release.
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(D2_ARCH_X64 ON)
-    message(STATUS "64-bit build: Bink, Smacker and IJL come from Redivivus/x64/ (FFmpeg at run time)")
+    message(STATUS "64-bit build: Bink, Smacker and IJL come from D2VP/x64/ (FFmpeg at run time)")
 else()
     set(D2_ARCH_X64 OFF)
 endif()
@@ -139,10 +81,18 @@ endif()
 
 option(REDIVIVUS_MODULE_LIBRARIES
     "One static library per module, linked whole in the original order. OFF compiles the tree into the executable directly." ON)
+option(REDIVIVUS_PERMISSIVE
+    "Add -fpermissive. Opt-in only: the gate is that every TU compiles strict." OFF)
 option(REDIVIVUS_DEV
     "Development build: per-call tracing and the in-process control channel, which listens on an unauthenticated TCP port." OFF)
+option(REDIVIVUS_LOUD
+    "Loud build: 0xFE-filled locals, stack canaries, array index checks and guard zones between globals that report at the defect (D2VP/d2_loud.cpp). Not for release." OFF)
+option(REDIVIVUS_LOUD_STACK_PROTECTOR
+    "With REDIVIVUS_LOUD: also -fstack-protector-strong (fatal on a smashed canary). OFF gives the playable loud build." ON)
 option(REDIVIVUS_OPENGL
     "Link the D2OpenGL renderer into the game as video mode 5 (-opengl), defining D2_RENDERER_OPENGL=1. Not part of the 1.14d Windows build." OFF)
+option(REDIVIVUS_X64_LOWMEM_SMOKE
+    "64-bit smoke test only: link d2 and d2host without large-address awareness, high-entropy VA or ASLR at a low image base, so every address stays below 2 GB and a pointer the code still truncates to 32 bits survives. Never a release setting." OFF)
 option(REDIVIVUS_SERVER
     "Build the dedicated server (d2host.exe) from the server modules, every unit compiled with D2_TARGET_SERVER=1. The game executable leaves the default target in such a build directory." OFF)
 option(REDIVIVUS_TELNETD
@@ -153,9 +103,12 @@ set(REDIVIVUS_LAUNCHER_ICON "" CACHE FILEPATH
     "An .ico file to give the rebuilt Diablo II.exe as icon group 101 (the original's icon is not in the tree). Empty: no icon.")
 option(REDIVIVUS_TOOLS
     "Also build Blizzard's Mopaq-API as the 2003 patcher links it (tools/MoPaq), the 2024 MPQ tools (tools/MoPaq2024: their Mopaq-API, mopaq, modump, mocheck, moextract, mounpaq, mpqcmp, mpqcrc) and Signature (tools/Signature), the Diablo II installer INSTALL.EXE and uninstaller DIIUnin.exe (tools/DiabInst) and the Battle.net patcher BNUpdate.exe and Prepatch stub (tools/Battle.net/Patcher), linked against the tree's own 1.14d Storm (tools/compat), and compile the classic Mac OS installer (tools/StarInstaller, object files only). Nothing of the game build changes either way." OFF)
+# [vanilla-plus] lean-build option (see the if(REDIVIVUS_LEAN) use on d2_flags below)
+option(REDIVIVUS_LEAN
+    "Lean build: drop -g. Code generation is identical (-O0 either way) and d2exe.map addresses do not move, but objects and the exe shrink to a fraction, and compiling and linking are much faster. What is lost: d2_crash symbolises stack traces from the running image's own DWARF, so a lean crash report prints module+0xOFFSET to resolve against d2exe.map - exactly what the stripped d2s artifact CI ships does. OFF = charter default fat exe." OFF)
 
 set(D2_ROOT "${CMAKE_SOURCE_DIR}")
-set(D2_SUPPORT "${D2_ROOT}/Redivivus")
+set(D2_SUPPORT "${D2_ROOT}/D2VP")
 set(D2_PLATFORM_HEADER "${D2_ROOT}/Source/D2Headers/d2_platform.h")
 include("${D2_ROOT}/Source/modules.cmake")
 # The module table is project.json "modules"; modules.cmake is generated from it.
@@ -170,64 +123,82 @@ file(GLOB_RECURSE D2_SOURCES CONFIGURE_DEPENDS
     LIST_DIRECTORIES false
     "${D2_ROOT}/Source/*.cpp"
     "${D2_ROOT}/3rdparty/*.cpp"
-    "${D2_ROOT}/Redivivus/*.cpp"
-    "${D2_ROOT}/Redivivus/*.s")
+    "${D2_ROOT}/D2VP/*.cpp"
+    "${D2_ROOT}/D2VP/*.s")
 file(GLOB D2_ROOT_SOURCES CONFIGURE_DEPENDS LIST_DIRECTORIES false "${D2_ROOT}/*.cpp")
 list(APPEND D2_SOURCES ${D2_ROOT_SOURCES})
 file(GLOB_RECURSE D2_HEADERS CONFIGURE_DEPENDS
     LIST_DIRECTORIES false
     "${D2_ROOT}/Source/*.h"
     "${D2_ROOT}/3rdparty/*.h"
-    "${D2_ROOT}/Redivivus/*.h")
+    "${D2_ROOT}/D2VP/*.h")
+# [vanilla-plus] included before the filter lines below so the literal-prefix
+# list helpers exist by the time they are called: upstream's list(FILTER ...
+# REGEX "^${D2_ROOT}/...") forms compile the raw path into a regex, which fails
+# CMake regex compilation ("Nested *?+.") when the checkout lives under a
+# metacharacter name, e.g. F:\Coding\Code\C++\ - the fork hit this first and
+# went literal (see sources.cmake).
+include("${CMAKE_SOURCE_DIR}/vanilla-plus/cmake/sources.cmake")
 foreach(list D2_SOURCES D2_HEADERS)
     # Vendored C library, built as its own target below; its headers (config.h,
     # internal.h) must not land on the game's include path.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/3rdparty/libbacktrace/")
+    # [vanilla-plus] literal-prefix excludes, not list(FILTER REGEX): see the
+    # include comment above.
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/3rdparty/libbacktrace/")
     # Mac link dependencies (zlib, blast, MoreFiles, the link stubs): built by cmake/mac.cmake only,
     # and the modern build's (modernstubs) by cmake/mac-modern.cmake only.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/3rdparty/(zlib|blast|MoreFiles|macstubs|modernstubs)/")
-    # Node packages hold no game code.
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/3rdparty/zlib/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/3rdparty/blast/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/3rdparty/MoreFiles/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/3rdparty/macstubs/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/3rdparty/modernstubs/")
+    # Node packages hold no game code. (No ${D2_ROOT} interpolation: a fixed
+    # regex is safe on any checkout path.)
     list(FILTER ${list} EXCLUDE REGEX "/node_modules/")
-    list(FILTER ${list} EXCLUDE REGEX "^${CMAKE_BINARY_DIR}/")
-    # The 64-bit shims are their own target below, never part of the Redivivus module.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Redivivus/x64/")
+    d2_list_exclude_prefix(${list} "${CMAKE_BINARY_DIR}/")
+    # The 64-bit shims are their own target below, never part of the D2VP module.
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/D2VP/x64/")
     # D2Server (the 1.00 game-server host) is its own object library below, never part
     # of the game executable.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Source/D2Server/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/D2Server/")
     # TelnetD (the 1.07 beta telnet console DLL) is its own DLL below, never part of the
     # game executable.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Source/TelnetD/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/TelnetD/")
     # D2VideoTest (the 1.13d video test, D2VidTst.exe) is its own executable below.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Source/D2VideoTest/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/D2VideoTest/")
     # Launcher (Diablo II.exe, the stub that starts Game.exe) is its own executable below.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Source/Launcher/")
-    # The dedicated-server host (Redivivus/Server) is its own executable below.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Redivivus/Server/")
-    # Our own tools (Redivivus/tools: scripts, and the difftest host with its trampoline,
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/Launcher/")
+    # The dedicated-server host (D2VP/Server) is its own executable below.
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/D2VP/Server/")
+    # Our own tools (D2VP/tools: scripts, and the difftest host with its trampoline,
     # which run.sh builds itself) belong to no build.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Redivivus/tools/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/D2VP/tools/")
     # D2OpenGL and the MacSpecific texture manager it builds on are the Mac 1.14d
     # renderer, their own object library below; the rest of MacSpecific (the Mac shell)
     # is Mac-only, built by cmake/mac.cmake, and so is Source/StormMac (Storm's Mac
     # project). Their directories stay off the include path too: they include by
     # tree-relative path, and their globals.h would shadow.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/Source/(D2OpenGL|MacSpecific|StormMac)/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/D2OpenGL/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/MacSpecific/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/StormMac/")
     # D2Rave and D2Uni are the classic Mac PowerPC renderers (RAVE, and DrawSprocket with
-    # QuickDraw), and Redivivus/Platform holds the stub headers they are checked against:
+    # QuickDraw), and D2VP/Platform holds the stub headers they are checked against:
     # none belongs to any build here. cmake/check-macppc.sh syntax-checks them.
-    list(FILTER ${list} EXCLUDE REGEX "^${D2_ROOT}/(Source/D2Rave|Source/D2Uni|Redivivus/Platform)/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/D2Rave/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/Source/D2Uni/")
+    d2_list_exclude_prefix(${list} "${D2_ROOT}/D2VP/Platform/")
 endforeach()
 if(D2_ARCH_X64 OR MSVC)
     # GNU i686 assembly: the stub the 64-bit build defines in C++ instead
-    # (Redivivus/x64/d2_crt_x64.cpp), and an MSVC build in d2_crt_impl.cpp.
-    list(FILTER D2_SOURCES EXCLUDE REGEX "/Redivivus/d2_link_support\\.s$")
+    # (D2VP/x64/d2_crt_x64.cpp), and an MSVC build in d2_crt_impl.cpp.
+    list(FILTER D2_SOURCES EXCLUDE REGEX "/D2VP/d2_link_support\\.s$")
 endif()
 list(SORT D2_SOURCES)
 
 if(NOT REDIVIVUS_DEV)
     list(REMOVE_ITEM D2_SOURCES "${D2_SUPPORT}/d2_control.cpp")
 endif()
-if(NOT D2_LOUD)
+if(NOT REDIVIVUS_LOUD)
     list(REMOVE_ITEM D2_SOURCES "${D2_SUPPORT}/d2_loud.cpp")
 endif()
 
@@ -246,7 +217,7 @@ list(REMOVE_DUPLICATES D2_INCLUDE_DIRS)
 # Compile flags - identical to link.sh, shared by every library.
 #   -w               warnings off, so real type holes surface as errors
 #   -fms-extensions  the decompilation's MSVC-isms
-#   -include ...     d2_platform.h carries the MSVC ABI model; Redivivus/d2_hand.h
+#   -include ...     d2_platform.h carries the MSVC ABI model; D2VP/d2_hand.h
 #                    the hand-written declarations. Few TUs include them, so
 #                    both are forced in ahead of every source.
 # SHELL: keeps each -include paired with its file; CMake de-duplicates plain
@@ -264,21 +235,37 @@ target_include_directories(d2_flags INTERFACE ${D2_INCLUDE_DIRS})
 if(MSVC)
     include("${D2_ROOT}/cmake/msvc.cmake")
 else()
+    # [vanilla-plus] LEAN drops -g (codegen identical at -O0; see the option above) -
+    # re-planted onto upstream's d2_flags target at the twelfth sync.
+    # [vanilla-plus] SHELL: content is emitted verbatim - the quoting pass CMake
+    # applies to plain arguments (which is what makes every other path here
+    # space-safe) does not run on it, so the forced-include paths carry their own
+    # quotes; a checkout under a folder with spaces (F:\GAMES\Diablo II\) would
+    # otherwise split the option mid-path at every TU.
     target_compile_options(d2_flags INTERFACE
-        "$<${CXX_ONLY}:-g;-w;-fms-extensions;-fwrapv>"
-        "$<${CXX_ONLY}:SHELL:-include ${D2_PLATFORM_HEADER}>"
+        "$<${CXX_ONLY}:$<$<NOT:$<BOOL:${REDIVIVUS_LEAN}>>:-g>;-w;-fms-extensions;-fwrapv>"
+        "$<${CXX_ONLY}:SHELL:-include \"${D2_PLATFORM_HEADER}\">"
         "$<${CXX_ONLY}:-fmacro-prefix-map=${D2_ROOT}/=>")
     if(EXISTS "${D2_SUPPORT}/d2_hand.h")
         target_compile_options(d2_flags INTERFACE
-            "$<${CXX_ONLY}:SHELL:-include ${D2_SUPPORT}/d2_hand.h>")
+            "$<${CXX_ONLY}:SHELL:-include \"${D2_SUPPORT}/d2_hand.h\">")
+    endif()
+    if(REDIVIVUS_PERMISSIVE)
+        target_compile_options(d2_flags INTERFACE "$<${CXX_ONLY}:-fpermissive>")
     endif()
 endif()
 if(REDIVIVUS_DEV)
     target_compile_definitions(d2_flags INTERFACE REDIVIVUS_DEV)
 endif()
-# The product. The operating system and the architecture are detected from the compiler
-# (Source/D2Headers/D2Arch.h, through d2_platform.h). Exactly one of D2_TARGET_CLIENT and
-# D2_TARGET_SERVER is defined; REDIVIVUS_SERVER (below) selects the server.
+# The target axes (Source/D2Headers/D2Arch.h), from the toolchain: the operating system,
+# the architecture, and the product. Exactly one of D2_TARGET_CLIENT and D2_TARGET_SERVER
+# is defined; REDIVIVUS_SERVER (below) selects the server.
+target_compile_definitions(d2_flags INTERFACE D2_OS_WIN=1)
+if(D2_ARCH_X64)
+    target_compile_definitions(d2_flags INTERFACE D2_ARCH_X64=1)
+else()
+    target_compile_definitions(d2_flags INTERFACE D2_ARCH_X86=1)
+endif()
 if(NOT REDIVIVUS_SERVER)
     target_compile_definitions(d2_flags INTERFACE D2_TARGET_CLIENT=1)
 endif()
@@ -291,9 +278,10 @@ endif()
 # The loud build: every game TU gets the checks, the code that reports them does
 # not - a bounds check inside its own handler would recurse, and the crash report
 # must keep working on a smashed stack. See docs/runtime-testing.md, "The loud build".
-if(D2_LOUD)
-    # loud-playable: the two non-fatal checks without the canaries.
-    if(D2_LOUD_CANARIES)
+if(REDIVIVUS_LOUD)
+    # REDIVIVUS_LOUD_STACK_PROTECTOR=OFF is the playable variant: the two non-fatal checks
+    # without the canaries, whose slot sort breaks a frame run Ghidra still splits.
+    if(REDIVIVUS_LOUD_STACK_PROTECTOR)
         set(D2_LOUD_FLAGS
             -ftrivial-auto-var-init=pattern -fstack-protector-strong -fsanitize=bounds-strict)
     else()
@@ -303,7 +291,7 @@ if(D2_LOUD)
     # source order, and an all-zero initializer stays in .data beside its guard.
     list(APPEND D2_LOUD_FLAGS -DREDIVIVUS_LOUD_GUARDS -fno-toplevel-reorder -fno-zero-initialized-in-bss)
     foreach(src IN LISTS D2_SOURCES)
-        if(src MATCHES "\\.cpp$" AND NOT src MATCHES "/Redivivus/d2_(loud|crash)\\.cpp$")
+        if(src MATCHES "\\.cpp$" AND NOT src MATCHES "/D2VP/d2_(loud|crash)\\.cpp$")
             set_property(SOURCE "${src}" APPEND PROPERTY COMPILE_OPTIONS ${D2_LOUD_FLAGS})
         endif()
     endforeach()
@@ -337,7 +325,9 @@ if(REDIVIVUS_MODULE_LIBRARIES)
             continue()
         endif()
         set(srcs ${D2_UNCLAIMED})
-        list(FILTER srcs INCLUDE REGEX "^${dir}/")
+        # [vanilla-plus] literal-prefix keep, not list(FILTER REGEX): see the
+        # sources.cmake include comment above.
+        d2_list_keep_prefix(srcs "${dir}/")
         # Its units in the 1.14d link's order (D2_MODULE_<m>_UNITS, project.json
         # "unitOrder"), any unit the list does not name after them in path order: the
         # archive's members follow the list, and the executable links them whole in
@@ -441,7 +431,7 @@ endif()
 #   cmake --build build --target TelnetD
 # ---------------------------------------------------------------------------
 if(REDIVIVUS_TELNETD)
-    if(NOT TARGET Storm OR NOT TARGET d2_root OR NOT TARGET Redivivus OR MSVC OR D2_ARCH_X64)
+    if(NOT TARGET Storm OR NOT TARGET d2_root OR NOT TARGET D2VP OR MSVC OR D2_ARCH_X64)
         message(FATAL_ERROR "REDIVIVUS_TELNETD needs the 32-bit mingw build with module "
             "libraries (cmake/mingw-i686.cmake, REDIVIVUS_MODULE_LIBRARIES=ON).")
     endif()
@@ -453,8 +443,8 @@ if(REDIVIVUS_TELNETD)
         "${D2_ROOT}/Source/TelnetD/Session.cpp"
         "${D2_ROOT}/Source/TelnetD/TelnetD.def")
     # Storm's string and table data lives in Source/globals (d2_root), and the MSVC runtime
-    # helpers its code calls (_eh_vector_*_iterator_) in Redivivus/d2_crt_impl.cpp.
-    target_link_libraries(TelnetD PRIVATE d2_flags Storm d2_root Redivivus ws2_32 mswsock advapi32)
+    # helpers its code calls (_eh_vector_*_iterator_) in D2VP/d2_crt_impl.cpp.
+    target_link_libraries(TelnetD PRIVATE d2_flags Storm d2_root D2VP ws2_32 mswsock advapi32)
     set_target_properties(TelnetD PROPERTIES PREFIX "" OUTPUT_NAME "TelnetD")
     target_link_options(TelnetD PRIVATE -static -Wl,--gc-sections)
 endif()
@@ -503,7 +493,7 @@ if(D2VIDEOTEST_SOURCES AND WIN32 AND REDIVIVUS_MODULE_LIBRARIES AND NOT MSVC
         D2_SEES_Fog D2_SEES_Storm D2_SEES_D2Hell D2_SEES_D2Headers)
     set_target_properties(d2videotest PROPERTIES OUTPUT_NAME D2VidTst)
     # The tree's libraries reach each other in both directions; one group, rescanned.
-    set(_d2vt_group Fog Storm crashy D2Lang D2Hell Redivivus d2_root libbacktrace)
+    set(_d2vt_group Fog Storm crashy D2Lang D2Hell D2VP d2_root libbacktrace)
     string(JOIN "," _d2vt_group ${_d2vt_group})
     target_link_libraries(d2videotest PRIVATE "$<LINK_GROUP:RESCAN,${_d2vt_group}>"
         kernel32 user32 gdi32 advapi32 shell32 ole32 winmm ws2_32 version imagehlp psapi
@@ -553,7 +543,7 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/module-gates.tsv" "${CMAKE_BINARY
 add_custom_target(module_gates ALL DEPENDS "${CMAKE_BINARY_DIR}/module-gates.tsv")
 
 # ---------------------------------------------------------------------------
-# Crash reports (Redivivus/d2_crash.cpp) symbolise the stack from this build's own
+# Crash reports (D2VP/d2_crash.cpp) symbolise the stack from this build's own
 # DWARF with libbacktrace, vendored as C. The report names the build, so the git
 # describe of the tree is baked in at configure time; only d2_crash.cpp sees it,
 # so a new commit recompiles that one file.
@@ -587,17 +577,17 @@ if(NOT REDIVIVUS_BUILD_ID)
         set(REDIVIVUS_BUILD_ID "unknown")
     endif()
 endif()
-if(D2_LOUD AND D2_LOUD_CANARIES)
+if(REDIVIVUS_LOUD AND REDIVIVUS_LOUD_STACK_PROTECTOR)
     string(APPEND REDIVIVUS_BUILD_ID "-loud")
-elseif(D2_LOUD)
+elseif(REDIVIVUS_LOUD)
     string(APPEND REDIVIVUS_BUILD_ID "-loudnosp")
 endif()
 set_source_files_properties("${D2_SUPPORT}/d2_crash.cpp" PROPERTIES
     COMPILE_DEFINITIONS "REDIVIVUS_BUILD_ID=\"${REDIVIVUS_BUILD_ID}\"")
-if(D2_LOUD)
+if(REDIVIVUS_LOUD)
     set_source_files_properties("${D2_SUPPORT}/d2_loud.cpp" PROPERTIES
         COMPILE_DEFINITIONS "REDIVIVUS_BUILD_ID=\"${REDIVIVUS_BUILD_ID}\"")
-    if(NOT D2_LOUD_CANARIES)
+    if(NOT REDIVIVUS_LOUD_STACK_PROTECTOR)
         set_property(SOURCE "${D2_SUPPORT}/d2_loud.cpp" APPEND PROPERTY
             COMPILE_DEFINITIONS REDIVIVUS_LOUD_NOSP)
     endif()
@@ -609,10 +599,18 @@ endif()
 # shim performs a real C++ throw, so libstdc++ is needed regardless.
 # ---------------------------------------------------------------------------
 set_target_properties(d2 PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME d2)
+# [d2vp-versioninfo] VERSIONINFO resource: CheckRevision reads VS_FIXEDFILEINFO from the
+# running exe; without it CheckRevision() fails on Battle.net and the client aborts at
+# "Checking Versions". CMake hands .rc sources to windres with the MinGW toolchain.
+target_sources(d2 PRIVATE "${D2_ROOT}/Source/D2VP-Version.rc")
 if(MSVC)
     target_link_options(d2 PRIVATE ${D2_MSVC_LINK_OPTIONS})
 else()
-    target_link_options(d2 PRIVATE -static -static-libgcc -static-libstdc++)
+    # [vanilla-plus] d2exe.map: link-time text dump only - it does not change code
+    # layout, so addresses in the exe stay identical with and without it. It lets
+    # any crash address (module+0xOFFSET from a d2crash report, or a VEH bootlog
+    # line) be resolved to its function by grepping the map.
+    target_link_options(d2 PRIVATE -static -static-libgcc -static-libstdc++ -Wl,-Map,d2exe.map)
 endif()
 
 target_link_libraries(d2 PRIVATE
@@ -626,7 +624,7 @@ target_link_libraries(d2 PRIVATE
 # for real rather than against stubs.
 set(D2_IMPLIB_DEFS "${D2_ROOT}/3rdparty/implibs")
 if(D2_ARCH_X64)
-    # No 64-bit binkw32/smackw32/ijl11 exists. Redivivus/x64/ provides the same
+    # No 64-bit binkw32/smackw32/ijl11 exists. D2VP/x64/ provides the same
     # entry points: Bink and Smacker decode through FFmpeg's DLLs, loaded at run
     # time (LoadLibrary, no import), IJL writes the JPEG with stb_image_write. The
     # FFmpeg headers are a compile-time dependency only; point at the include/ of
@@ -706,8 +704,8 @@ endif()
 
 # ---------------------------------------------------------------------------
 # The dedicated server: the server library (redivivus_server, a C API in
-# Redivivus/Server/include/redivivus/server.h; cmake/server-library.cmake) built from the
-# modules a game server runs and Redivivus/Server, and d2host.exe, the default host on it
+# D2VP/Server/include/redivivus/server.h; cmake/server-library.cmake) built from the
+# modules a game server runs and D2VP/Server, and d2host.exe, the default host on it
 # (ServerHost.h is the seam to the engine; exactly one server row is linked). Every
 # unit of the build directory gets D2_TARGET_SERVER=1, so code can tell the two targets
 # apart with a positive test; the game executable built beside it would carry that too,
@@ -718,6 +716,23 @@ endif()
 # The libraries link as an ordinary rescanned group, not whole: only what the server
 # reaches is pulled in, so client code the server never calls stays out.
 # ---------------------------------------------------------------------------
+if(REDIVIVUS_X64_LOWMEM_SMOKE)
+    if(NOT D2_ARCH_X64)
+        message(FATAL_ERROR "REDIVIVUS_X64_LOWMEM_SMOKE is for the 64-bit build only")
+    endif()
+    if(MSVC)
+        set(D2_X64_LOWMEM_LINK /LARGEADDRESSAWARE:NO /HIGHENTROPYVA:NO /DYNAMICBASE:NO /BASE:0x400000)
+        target_link_options(d2 PRIVATE ${D2_X64_LOWMEM_LINK})
+    else()
+        # GNU ld has no --disable-large-address-aware for PE32+; the flag is cleared after the link.
+        set(D2_X64_LOWMEM_LINK -Wl,--disable-high-entropy-va -Wl,--disable-dynamicbase
+            -Wl,--image-base=0x400000)
+        target_link_options(d2 PRIVATE ${D2_X64_LOWMEM_LINK})
+        add_custom_command(TARGET d2 POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" "-DPE=$<TARGET_FILE:d2>" -P "${D2_ROOT}/cmake/pe-clear-laa.cmake")
+    endif()
+endif()
+
 if(REDIVIVUS_SERVER)
     if(NOT REDIVIVUS_MODULE_LIBRARIES)
         message(FATAL_ERROR "REDIVIVUS_SERVER needs REDIVIVUS_MODULE_LIBRARIES=ON")
@@ -734,18 +749,18 @@ if(REDIVIVUS_SERVER)
     endforeach()
 
     # The project's support code, compiled into the executable so its constructors run,
-    # minus the game's static-init list: the server has its own in Redivivus/Server. The
+    # minus the game's static-init list: the server has its own in D2VP/Server. The
     # tracer only traces in a development build and probes D2gfx state; outside one the
-    # server leaves it out and holds its packet counters in Redivivus/Server.
-    get_target_property(D2_SERVER_SUPPORT_SOURCES Redivivus SOURCES)
-    list(FILTER D2_SERVER_SUPPORT_SOURCES EXCLUDE REGEX "/Redivivus/d2_static_init\\.cpp$")
+    # server leaves it out and holds its packet counters in D2VP/Server.
+    get_target_property(D2_SERVER_SUPPORT_SOURCES D2VP SOURCES)
+    list(FILTER D2_SERVER_SUPPORT_SOURCES EXCLUDE REGEX "/D2VP/d2_static_init\\.cpp$")
     if(NOT REDIVIVUS_DEV)
-        list(FILTER D2_SERVER_SUPPORT_SOURCES EXCLUDE REGEX "/Redivivus/d2_trace\\.cpp$")
+        list(FILTER D2_SERVER_SUPPORT_SOURCES EXCLUDE REGEX "/D2VP/d2_trace\\.cpp$")
     endif()
     # A host kept outside the tree (a test host that serves players, say) takes the place
     # of the default server row; it implements ServerHost.h like ServerHost.cpp does.
     set(REDIVIVUS_SERVER_HOST "" CACHE FILEPATH
-        "Source linked in place of Redivivus/Server/ServerHost.cpp (empty: the default server row)")
+        "Source linked in place of D2VP/Server/ServerHost.cpp (empty: the default server row)")
     set(D2_SERVER_WIN32_LIBS
         kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32
         winmm ws2_32 version comctl32 imm32 uuid wintrust crypt32)
@@ -778,6 +793,10 @@ if(REDIVIVUS_SERVER)
         set(D2_SERVER_LIB_SYSTEM_LIBS ${D2_SERVER_WIN32_LIBS})
         set(D2_SERVER_LIB_SETUP d2_server_lib_setup)
         include("${D2_ROOT}/cmake/server-library.cmake")
+        if(REDIVIVUS_X64_LOWMEM_SMOKE)
+            target_link_options(d2host PRIVATE ${D2_X64_LOWMEM_LINK})
+            add_custom_command(TARGET d2host POST_BUILD COMMAND ${D2_X64_LOWMEM_POST} "$<TARGET_FILE:d2host>")
+        endif()
     endif()
 endif()
 
@@ -792,3 +811,8 @@ if(REDIVIVUS_TOOLS)
     add_subdirectory(tools/StarInstaller)
     add_subdirectory(tools/Battle.net/Patcher)
 endif()
+
+# [R218 -> RETIRED sync12] d2vpstash.dll, the D2GS realm hook DLL, is gone:
+# the open-source server (d2host, this same tree) compiles the shared stash in
+# directly, so nothing needs to hook the D2GS process. VanillaPlusStash.cpp
+# stays in the D2Game module for the in-game client side.

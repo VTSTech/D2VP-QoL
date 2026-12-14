@@ -22,6 +22,7 @@
 #include "Source/D2Common/Units/Units.twin.inline.h"
 #include "Source/D2Common/Units/Units.inline.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [unlock-fps-interp R151] origin glide
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -832,7 +833,21 @@ void __fastcall DrawUnitAtRotatedAngle(D2UnitStrc * pUnit, uint32_t nGamma, int3
 
     D2Common::PATH::DynamicPath::SetDirectionAndNewDirection(pDynamicPath, nRotatedDir % 64);
     if (D2gfx::D2GFX::IsPerspectiveActive()) {
-      D2gfx::D2GFX::PerspecitveScalePosition(D2Common::Units::GetPrecisionX(pUnit), D2Common::Units::GetPrecisionY(pUnit), 0x60, &nScreenX, &nScreenY, 0);
+      // VP-BEGIN [unlock-fps-interp R151, issue #38]: the local player's
+      // skill-trail anchor rides the gliding warp origin (mirror of the
+      // Wall2 R150 cancel): the input must be (P_cur - origin) so the
+      // anchor sits at the warp anchor instead of seesawing a full step
+      // per tick. Off/interp off/still: 0 delta, retail.
+      int nVpOrigRotX = D2Common::Units::GetPrecisionX(pUnit);
+      int nVpOrigRotY = D2Common::Units::GetPrecisionY(pUnit);
+      if (pUnit && pUnit == UNIT::Player::GetPlayerUnitUI()) {
+        int nVpOriginDx = 0;
+        int nVpOriginDy = 0;
+        UNLOCKFPS_GetPlayerRenderOffsetOrigin(&nVpOriginDx, &nVpOriginDy);
+        nVpOrigRotX += nVpOriginDx;
+        nVpOrigRotY += nVpOriginDy;
+      }
+      D2gfx::D2GFX::PerspecitveScalePosition(nVpOrigRotX, nVpOrigRotY, 0x60, &nScreenX, &nScreenY, 0);
       nScreenX += UI::Path::DrawGetWorldOffsetX();
       nScreenY += UI::Path::DrawGetWorldOffsetY();
     } else {

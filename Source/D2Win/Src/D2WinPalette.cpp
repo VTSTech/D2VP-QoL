@@ -118,7 +118,7 @@ void __fastcall SetPaletteIndex(int32_t bEnableGammaShift) {
 }
 
 // 1.14d mac: 0004c3f8
-uint8_t __stdcall GetColorFromCurrentPallete(uint8_t nRed, uint8_t nGreen, uint8_t nBlue) {
+D2_INLINE uint8_t __stdcall GetColorFromCurrentPallete(uint8_t nRed, uint8_t nGreen, uint8_t nBlue) {
     return D2CMP::Draw::FindNearestPaletteIndex(MostLikelyCurrentPalletePtr, 0x100, nRed, nGreen, nBlue);
 }
 
@@ -217,5 +217,13 @@ int __stdcall LoadPalette(char * szDatFile, char * szPl2File) {
 void __fastcall SetCompactLineSpacing(BOOL bCompactLineSpacingMode) {
     D2WinTextBox::gbCompactLineSpacingMode = bCompactLineSpacingMode;
 }
+
+// VP-BEGIN [fix-27]: the pl2 UI-transpose buffer went TU-private in upstream's
+// 962f88d5 per-TU restructure; see RENDERER_D3D_FlushTransposedTextureNodes
+// (Direct3D.cpp, vanilla-plus fix 27).
+uint8_t * VP_GetTransposeBase() {
+    return gPaletteTransposeBase;
+}
+// VP-END [fix-27]
 
 } // namespace D2Win::Src::D2WinPalette

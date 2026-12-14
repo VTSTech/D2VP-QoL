@@ -4,9 +4,6 @@
 #if defined(D2_MODULE_LIBRARIES) && defined(D2_MODULE_STRICT) && !defined(D2_GATE_FROM_ROOT) && !defined(D2_SEES_D2CMP)
 #error "D2CMP header included by a module that may not use D2CMP (original DLL import graph; see module-gates.tsv)"
 #endif
-#if defined(D2_MODULE_LIBRARIES) && defined(D2_MODULE_STRICT) && !defined(D2_GATE_FROM_ROOT) && !defined(D2_MODULE_D2CMP) && !defined(D2_LOADS_D2CMP)
-#error "internal D2CMP header included from another module; include D2CMP's public header (see module-gates.tsv)"
-#endif
 
 #include <cstdint>
 #include <cstddef>
@@ -35,7 +32,7 @@ int32_t __stdcall TileProjectForEachTileEntry(pfnTileEntryEnum pfnCallback, void
 // Returns the tile library whose pTiles array holds pTargetEntry, or NULL.
 struct D2TileLibraryHeaderStrc * __stdcall TileProjectFindLibraryOfTile(struct D2TileLibraryEntryStrc * pTargetEntry);
 void __fastcall PaletteLoadFromFile(char * szPaletteName, int32_t nPaletteSet);
-int __fastcall FindLowestSetBitThunk(int dwMask);
+int __fastcall FindLowestSetBitThunk(int param_1);
 uint32_t __stdcall PaletteGetColorShiftIndex(int32_t nIndex, uint32_t dwMask);
 #endif // D2_MODULE_D2CMP
 

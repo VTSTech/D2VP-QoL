@@ -153,15 +153,15 @@ static D2AnimDataRecordStrc * sAnimDataGetRecordByNameHash(LPSTR szCofName) {
 // Called by SetAnimData and composit rendering code.
 // 1.14d mac: 00139df0
 D2AnimDataRecordStrc * __fastcall AnimDataGetAnimDataForUnit(D2UnitStrc * pUnit, uint32_t nClassId, uint32_t nCofMode, uint32_t nWeaponClass, D2InventoryStrc * pInventory) {
-    D2AnimDataStrc* pAnimData;
+    D2AnimDataStrc* pDVar1;
     char szCofName[8];
     int32_t nCofNameLen = 0;
     memset(szCofName, 0, sizeof(szCofName));
     COMPOSIT::Composit::BuildCofPath(pUnit, nClassId, nCofMode, nWeaponClass, pInventory, szCofName, &nCofNameLen, 0, 1);
     D2AnimDataRecordStrc* pRecord = sAnimDataGetRecordByNameHash(szCofName);
     if (!pRecord) {
-      pAnimData = DataTbls::AnimTblsGet();
-      pRecord = &pAnimData->pDefaultRecord;
+      pDVar1 = DataTbls::AnimTblsGet();
+      pRecord = &pDVar1->pDefaultRecord;
     }
 
     return pRecord;

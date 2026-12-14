@@ -837,7 +837,7 @@ int32_t __fastcall FindPathAStar2(D2PathTypeArg * pPathTypeArg) {
 }
 
 // Alternate simple distance heuristic between two packed coordinates. Same formula as GetSimpleDistancePacked but used by the secondary A* pathfinder (PathTypeFunc_01).
-uint16_t __stdcall GetSimpleDistancePacked2(uint32_t nPackedPos, uint32_t nPackedTarget) {
+D2_INLINE uint16_t __stdcall GetSimpleDistancePacked2(uint32_t nPackedPos, uint32_t nPackedTarget) {
     int nAbsDX = (uint16_t)nPackedPos - (uint16_t)nPackedTarget;
     if (nAbsDX < 0) {
       nAbsDX = -nAbsDX;
@@ -974,7 +974,7 @@ static void PropagateDown(D2DrlgPathSearchCtxStrc * pSearchCtx, D2DrlgPathNodeSt
 }
 
 // Allocates a new path node from the pre-allocated node pool (max 200 nodes). Returns NULL if the pool is exhausted. Each node is 0x38 bytes and is zero-initialized.
-D2DrlgPathNodeStrc * __fastcall GetPathNode(D2DrlgPathSearchCtxStrc * nPathCtx) {
+D2_INLINE D2DrlgPathNodeStrc * __fastcall GetPathNode(D2DrlgPathSearchCtxStrc * nPathCtx) {
     int nPoolIndex = nPathCtx->nPoolCount;
     if (nPoolIndex == 200) {
       return nullptr;
@@ -1181,46 +1181,46 @@ static int32_t sCheckSurroundingCollisions(D2PathTypeArg * pPathTypeArg) {
     uint32_t nX = (uint32_t)pPathTypeArg->tTargetCoord.nX;
     D2RoomStrc* pRoom = pPathTypeArg->pRoom;
     int32_t nType = pPathTypeArg->nCollisionPattern;
-    int32_t nTemp = pPathTypeArg->nCollisionMask;
+    int32_t iVar2 = pPathTypeArg->nCollisionMask;
     uint32_t nY = (uint32_t)pPathTypeArg->tTargetCoord.nY;
-    int32_t nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX - 2, nY - 2, nType, nTemp);
-    if (!nBlocked) {
+    int32_t iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX - 2, nY - 2, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
     int nYPlus2 = nY + 2;
-    nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX - 2, nYPlus2, nType, nTemp);
-    if (!nBlocked) {
+    iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX - 2, nYPlus2, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
-    nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX + 2, nY - 2, nType, nTemp);
-    if (!nBlocked) {
+    iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX + 2, nY - 2, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
-    nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX + 2, nYPlus2, nType, nTemp);
-    if (!nBlocked) {
+    iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX + 2, nYPlus2, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
-    nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX - 2, nY, nType, nTemp);
-    if (!nBlocked) {
+    iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX - 2, nY, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
-    nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX, nY - 2, nType, nTemp);
-    if (!nBlocked) {
+    iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX, nY - 2, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
-    nBlocked = Collision::CheckCollisionBlockPlayerType(pRoom, nX + 2, nY, nType, nTemp);
-    if (!nBlocked) {
+    iVar1 = Collision::CheckCollisionBlockPlayerType(pRoom, nX + 2, nY, nType, iVar2);
+    if (!iVar1) {
       return 1;
     }
 
-    nTemp = Collision::CheckCollisionBlockPlayerType(pRoom, nX, nYPlus2, nType, nTemp);
-    return (uint32_t)!nTemp;
+    iVar2 = Collision::CheckCollisionBlockPlayerType(pRoom, nX, nYPlus2, nType, iVar2);
+    return (uint32_t)!iVar2;
 }
 
 // Fallback A* used when the greedy directional search does not reach the destination and the squared distance is under 0x145. The whole search state is ONE 0x32EC-byte frame object whose base is handed to every helper, which then reach the rest by byte offset: GetPathNode takes the pool count at base+0x2FC4 and node n at base+0x404+n*0x38; Insert and PopBestNodeFromOpenList use the closed buckets at base+0x200 and the sorted head at base+0x400; PropagateDown uses the queue at base+0x2FC8 and its count at base+0x32E8. Split into separate locals the helpers wrote nodes over unrelated stack and read the list head out of garbage, which faulted on every player move long enough to need the A* fallback and on NPC paths.

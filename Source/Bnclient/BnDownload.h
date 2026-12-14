@@ -76,6 +76,9 @@ namespace Bnclient::BnDownload {
 void __stdcall SetCancelFlag();
 uint32_t __stdcall HasActiveDownloads();
 int32_t __fastcall PerformCheckRevision(uint32_t * pdwVersionOut, uint32_t * pdwChecksumOut, uint8_t * pbResultOut);
+// VP [bn-patchwait-bypass-skip R196]: TRUE while the R190 CheckRevision bypass flag is set -
+// net_sid.cpp's 0x51 patch-filename wait uses this to skip the MPQ-less stall.
+int32_t __fastcall CheckRevisionBypassActive();
 void __fastcall UpdateProgressPercent(uint32_t dwUnused, int32_t nBytesDone, uint32_t nTotalSize);
 void __fastcall ResetState(uint32_t nResetValue);
 int __stdcall GetProgress();

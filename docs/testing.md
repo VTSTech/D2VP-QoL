@@ -25,33 +25,6 @@ cmake --build build-i686 --target redivivus_engine_test redivivus_drlg_test
 ctest --test-dir build-i686 --output-on-failure
 ```
 
-### Under the sanitizers
-
-`REDIVIVUS_CHECKED` selects the one checked build a build directory makes; none is a release.
-
-|Value|Compiler|What it adds|
-|-|-|-|
-|`OFF`|any|nothing (the default)|
-|`loud`|mingw-w64 GCC|0xFE-filled locals, stack canaries, array index checks and guard zones between globals, each reported at the defect (`Redivivus/d2_loud.cpp`)|
-|`loud-playable`|mingw-w64 GCC|`loud` without the stack canaries, so a long session keeps running|
-|`asan`|clang|AddressSanitizer and UndefinedBehaviorSanitizer on every unit and test program|
-|`ubsan`|clang|UndefinedBehaviorSanitizer alone|
-
-A `-DREDIVIVUS_CHECKED=asan` build instruments every unit and test program. Fog's pools then take every block from malloc (`REDIVIVUS_SANITIZE_MALLOC`), so
-AddressSanitizer sees each block's bounds; the cases on the pools' slot layout skip. Storm's own
-heap (SMem) stays invisible to it. `Redivivus/tools/sanitize.sh <build>` runs the tests with every
-report logged and none fatal, and writes them to `<build>/sanitize/report.<pid>`; a clean run writes
-none. The reads 1.14d makes past an object itself are left out: `Redivivus/tools/sanitize-ignore.txt`
-(compile time), `ubsan.supp` and `asan.supp` (run time), each line with the asm address.
-
-```sh
-cmake -S . -B build-san -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mac-appleclang.cmake \
-      -DD2_XCODE="$(xcode-select -p)" -DREDIVIVUS_SERVER=ON -DREDIVIVUS_TEST_DATA_DIR=<MPQ dir> \
-      -DREDIVIVUS_CHECKED=asan
-cmake --build build-san --target d2_tests
-Redivivus/tools/sanitize.sh build-san
-```
-
 ## The engine tests
 
 `Redivivus/Server/test/engine` is one program with doctest cases ([3rdparty/doctest](../3rdparty/doctest)).
@@ -148,9 +121,7 @@ A change that alters the golden file has to show the original rolling the new li
 
 The golden file is only as good as the functions that rolled it. These figures show how much of
 that code is the original's machine code byte for byte (`asm_matching/msvc8/evidence/audit.tsv`).
-`asm_matching/msvc8/oracle closure` (oracle-zig's `closure`) measures it in two ways. Both live on
-the [`byte-match`](https://github.com/jaenster/redivivus/tree/byte-match) branch; the commands below run in a checkout of it, and the figures
-were measured there.
+`asm_matching/msvc8/oracle closure` (oracle-zig's `closure`) measures it in two ways.
 
 - What the cases ran: a build with `-DCMAKE_CXX_FLAGS="-finstrument-functions
   -DD2_ENGINE_TEST_CALLS=1"` records every function entered while the cases run

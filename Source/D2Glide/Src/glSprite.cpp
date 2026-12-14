@@ -17,6 +17,7 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: camera-zoom R156 zoom read-point
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -235,7 +236,52 @@ typedef void (__stdcall *fnBinkFrameCallback)();
 
 namespace D2Glide::Renderer::Glide {
 
+// VP-BEGIN [glide-perf f4]: cached no-op guards for per-primitive state
+// setters. grDitherMode(2) fires after every shadow quad / perspective sprite
+// and SetDrawMode re-asserts grDitherMode(0) per draw, so sprite-heavy frames
+// re-send unchanged modes across the wrapper boundary call after call. Cache
+// the last mode actually sent and only cross on change. Sentinel is -1, not
+// 0, because 0 is a LEGAL mode (GR_DITHER_DISABLE) and would swallow the
+// first set. If Glide3xVK resets the mode on grSstWinOpen (resolution
+// change) the cache can be stale for one set - self-heals on the next mode
+// change and is at worst a one-frame dither nuance. TU-private statics per
+// the upstream per-TU split.
+static void GlideSetDitherModeCached(int32_t nMode) {
+    static int gnGlideDitherModeCached = -1; D2_STATIC_GUARD(gnGlideDitherModeCached, "D2Glide::Renderer::Glide::GlideSetDitherModeCached::gnGlideDitherModeCached");
+    if (nMode != gnGlideDitherModeCached) {
+      gnGlideDitherModeCached = nMode;
+      (*GLIDEDLL_grDitherMode_4)(nMode);
+    }
+}
+// VP-END [glide-perf f4]
+
+
 // @sourcefile .\Src\glSprite.cpp
+
+// VP-BEGIN [camera-zoom R156]: the Glide zoom read-point - mirror of the D3D
+// helpers (Direct3D.cpp). Factor = the published 8.8 world scale while the
+// world-phase bracket (ViewDraw2) is open, retail 0x100 otherwise - UI
+// phase, panels, cursor and out-of-game scenes are exempt by construction.
+// TU-private statics: the fork monolith defined them once; the upstream
+// per-TU split needs a copy in each TU with zoom call sites.
+static uint32_t RENDERER_GLIDE_VPZoomFactor() {
+    if (!D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+      return 0x100;
+    }
+    return (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+}
+
+// Scales one screen-space point about the window anchor - the player's
+// retail screen spot (H/2 - 0x10, the anchor the top-down MouseOffsets math
+// and the position funnel agree on; plans/CAMERA-ZOOM-PLAN.md).
+static void RENDERER_GLIDE_VPZoomScalePoint(int * pX, int * pY, uint32_t nFactor) {
+    int nAnchorX = RENDERER_nWindowWidth / 2;
+    int nAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+    *pX = nAnchorX + (*pX - nAnchorX) * (int)nFactor / 0x100;
+    *pY = nAnchorY + (*pY - nAnchorY) * (int)nFactor / 0x100;
+}
+// VP-END [camera-zoom R156]
+
 void __stdcall FreeSpriteBuffers() {
     if (gpGlideSpriteBuffer) {
       D2_FREE_AT(gpGlideSpriteBuffer, ".\\Src\\glSprite.cpp", 0x74);
@@ -461,6 +507,13 @@ static int32_t __stdcall sUploadTextureToCache(BYTE * pPalette, uint8_t nOutline
 
     // codegen-chosen: the mode's slot through a pointer, except in the cache-hit test, which indexes it again
     D2GfxCellModeCacheStrc* pSlot = &pCellNode->aModes[nMode];
+    // [vanilla-plus fix 3] Sprite headers come from a non-zeroing pool, so a
+    // first-use header can carry pool garbage in the size-class slot. Treat
+    // an out-of-range class like an unset one (recompute below) and zero the
+    // slot so the recompute sticks, instead of skipping the upload forever.
+    if (pSlot->nSizeClass < 1 || 3 < pSlot->nSizeClass) {
+        pSlot->nSizeClass = 0;
+    }
     if (!pSlot->nSizeClass) {
         if (pTexInfo->nTexArea <= 0x1000) {
             pSlot->nSizeClass = 3;
@@ -478,6 +531,25 @@ static int32_t __stdcall sUploadTextureToCache(BYTE * pPalette, uint8_t nOutline
     GlTextureCacheStrc* pCache = &(&gGlideVertex0.aTextureCache[-1])[nSizeClass];
     if (gnGlideSpriteSecondaryTMUEnabled) {
         gnGlideTMUIndex = nSizeClass == 1;
+    }
+
+    // [vanilla-plus fix 2, jaenster/redivivus#5] A recycled sprite header can
+    // inherit a stale node index: the pixel-data free callback clears the
+    // node's header backpointer but never the header slots, and sprite
+    // headers come from a non-zeroing pool. Promoting a stale index splices
+    // a free-list node onto the active list without nUsedCount++
+    // (RemoveNodeByIndex walks the node's own links, which the free list
+    // shares), draining the cache early and halting the allocator with
+    // error 0xc1. Validate the slot against the node's own backpointer
+    // (pHashTable = the cel frame, nHashIndex = the mode slot); on mismatch
+    // drop the slot and allocate fresh. The legit palette-change re-upload
+    // (same sprite and node) still passes: its node backpointer/mode match
+    // by construction - the same layout the upload writes below.
+    if (pCellNode->aModes[nMode].nCacheNode) {
+        GlTextureCacheNodeStrc* pSlotNode = &pCache->pNodes[pCellNode->aModes[nMode].nCacheNode - 1];
+        if (pSlotNode->pHashTable != pCellNode || pSlotNode->nHashIndex != nMode) {
+            pSlot->nCacheNode = 0;
+        }
     }
 
     uint32_t dwTmuAddress;
@@ -594,6 +666,24 @@ static void __stdcall sDrawShadowQuad(int32_t nPosX, int32_t nPosY, GlideTexInfo
         nHeight = nHeight * gnGlidePerspectiveScale / 0x100;
     }
 
+    // VP-BEGIN [camera-zoom R156]: top-down world shadows - mirror of the D3D
+    // DrawShadowQuad block: scale the local sprite geometry and the anchor
+    // position about the window anchor. Perspective mode skips this: there
+    // the position arrives pre-scaled through the perspective funnel and
+    // retail's depth-size factor (gnGlidePerspectiveScale) is left untouched
+    // (v1: blob shadows keep retail size - plans/CAMERA-ZOOM-PLAN.md).
+    // (fork locals: nScreenXCenter -> nLeft, nScreenXBase -> nTop,
+    // nTexWidth -> nWidth, nTexHeight -> nHeight.)
+    uint32_t nVPZoomFactor = RENDERER_GLIDE_VPZoomFactor();
+    if (!bPerspectiveEnabled && nVPZoomFactor != 0x100) {
+      nLeft = nLeft * (int)nVPZoomFactor >> 8;
+      nTop = nTop * (int)nVPZoomFactor >> 8;
+      nWidth = nWidth * (int)nVPZoomFactor >> 8;
+      nHeight = nHeight * (int)nVPZoomFactor >> 8;
+      RENDERER_GLIDE_VPZoomScalePoint(&nPosX, &nPosY, nVPZoomFactor);
+    }
+    // VP-END [camera-zoom R156]
+
     int nX0 = nPosX + nLeft;
     int nY0 = nPosY + nTop;
     float fXA = (float)(nX0 - nHeight);
@@ -671,6 +761,23 @@ static void __stdcall sDrawPalettedQuad(int32_t nPosX, int32_t nPosY, uint32_t d
         nHeight = nHeight * gnGlidePerspectiveScale / 0x100;
     }
 
+    // VP-BEGIN [camera-zoom R156]: top-down world sprites - mirror of the D3D
+    // DrawPalettedQuad block: the four local geometry quantities ride the
+    // factor, the anchor position scales about the window anchor. Perspective
+    // mode skips this (position rides the funnels, retail depth-size factor
+    // untouched). UI-phase draws see factor 0x100 = no-op by construction.
+    // (fork locals: nQuadLeft -> nLeft, nQuadTop -> nTop, nParam3 -> nWidth,
+    // nTexHeight -> nHeight.)
+    uint32_t nVPZoomFactor = RENDERER_GLIDE_VPZoomFactor();
+    if (!bPerspectiveEnabled && nVPZoomFactor != 0x100) {
+      nLeft = nLeft * (int)nVPZoomFactor >> 8;
+      nTop = nTop * (int)nVPZoomFactor >> 8;
+      nWidth = nWidth * (int)nVPZoomFactor >> 8;
+      nHeight = nHeight * (int)nVPZoomFactor >> 8;
+      RENDERER_GLIDE_VPZoomScalePoint(&nPosX, &nPosY, nVPZoomFactor);
+    }
+    // VP-END [camera-zoom R156]
+
     int nX0 = nPosX + nLeft;
     float fX0 = (float)nX0;
     float fX1 = (float)(nX0 + nWidth);
@@ -699,14 +806,14 @@ static void __stdcall sDrawPalettedQuad(int32_t nPosX, int32_t nPosY, uint32_t d
     gGlideVertex0.aVertex[3].fS = fTexS1;
     gGlideVertex0.aVertex[3].fT = fTexT0;
     (*GLIDEDLL_grDrawVertexArrayContiguous_16)(5, 4, &gGlideVertex0, sizeof(gGlideVertex0.aVertex[0]));
-    (*GLIDEDLL_grDitherMode_4)(2);
+    GlideSetDitherModeCached(2);
 }
 
 static void sSetDrawMode(int32_t nDrawMode) {
     if (false) {
       default_case:
       SetAlphaBlendMode(4);
-      (*GLIDEDLL_grDitherMode_4)(0);
+      GlideSetDitherModeCached(0);
       if (!nDrawMode) {
         (*GLIDEDLL_grConstantColorValue_4)(0x40);
         return;
@@ -734,12 +841,12 @@ static void sSetDrawMode(int32_t nDrawMode) {
       case 3:
         SetAlphaBlendMode(2);
       (*GLIDEDLL_grConstantColorValue_4)(0xff);
-      (*GLIDEDLL_grDitherMode_4)(0);
+      GlideSetDitherModeCached(0);
       return;
       case 4:
         SetAlphaBlendMode(3);
       (*GLIDEDLL_grConstantColorValue_4)(0xff);
-      (*GLIDEDLL_grDitherMode_4)(0);
+      GlideSetDitherModeCached(0);
       return;
     }
 }
@@ -853,7 +960,7 @@ BOOL __fastcall DrawPerspectiveImage(D2GfxDataStrc * pData, int32_t nPosX, int32
       gGlideVertex0.aVertex[2].dwColor = gGlideVertex0.aVertex[0].dwColor;
       gGlideVertex0.aVertex[3].dwColor = gGlideVertex0.aVertex[0].dwColor;
       (*GLIDEDLL_grDrawVertexArrayContiguous_16)(5, 4, &gGlideVertex0, 0x1c);
-      (*GLIDEDLL_grDitherMode_4)(2);
+      GlideSetDitherModeCached(2);
       return TRUE;
     }
 
@@ -1091,7 +1198,7 @@ void __fastcall DrawImageFast(D2GfxDataStrc * pData, int32_t nPosX, int32_t nPos
     int32_t nUploadResult;
     GlideTexInfoStrc texSizeBuf;
     SetAlphaBlendMode(4);
-    (*GLIDEDLL_grDitherMode_4)(0);
+    GlideSetDitherModeCached(0);
     (*GLIDEDLL_grConstantColorValue_4)(0x40);
     int pSpriteMetadata = sGetSpriteMetadata(pData, &texSizeBuf);
     if (!pSpriteMetadata) {

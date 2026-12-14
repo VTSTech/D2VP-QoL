@@ -22,6 +22,7 @@ namespace D2CMP::Pallete {
 // Unoptimised in the original, the only such function of the file: every value goes through
 // the stack and the path literal is copied with REP MOVSD. The buffer is block-scoped, which
 // puts the cookie below the two scalars, and the assertion's constant condition survives.
+D2_VC8_OPTIMIZE("", off)
 // 1.14d mac: 001320db
 void __fastcall PaletteLoadFromFile(char * szPaletteName, int32_t nPaletteSet) {
     D2MPQFileStrc* pArchive;
@@ -44,6 +45,7 @@ void __fastcall PaletteLoadFromFile(char * szPaletteName, int32_t nPaletteSet) {
       }
     }
 }
+D2_VC8_OPTIMIZE_END
 
 // 1.14d mac: 0013204b
 void __stdcall PaletteInitItemPalettes() {
@@ -78,9 +80,9 @@ uint8_t * __stdcall PaletteGetItemPalette(int32_t nPaletteSet, int32_t nRow) {
     return nullptr;
 }
 
-int __fastcall FindLowestSetBitThunk(int dwMask) {
-    int32_t nLowestBit = D2Hell::D2MemFindLowestSetBit(dwMask);
-    return nLowestBit;
+int __fastcall FindLowestSetBitThunk(int param_1) {
+    int32_t iVar1 = D2Hell::D2MemFindLowestSetBit(param_1);
+    return iVar1;
 }
 
 uint32_t __stdcall PaletteGetColorShiftIndex(int32_t nIndex, uint32_t dwMask) {

@@ -160,26 +160,26 @@ void __stdcall AddTileToSet(D2TileCmpTileSetListStrc * pTileSetList, uint16_t wF
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0xa2);
       exit(-1);
     } else {
-      D2TileCmpTileSetStrc* pTileSet;
-      pTileSet = AllocTileSet();
-      if (!pTileSet) {
+      D2TileCmpTileSetStrc* pDVar1;
+      pDVar1 = AllocTileSet();
+      if (!pDVar1) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0xa6);
         exit(-1);
       }
 
-      pTileSet->pTileSetChain = pTileSetList->pTileSetHead;
+      pDVar1->pTileSetChain = pTileSetList->pTileSetHead;
       pTileSetList->nTileSetCount++;
-      pTileSetList->pTileSetHead = pTileSet;
-      pTileSet->wFlags = wFlags;
-      pTileSet->wRoofHeight = wRoofHeight;
-      pTileSet->nOrientation = nOrientation;
-      pTileSet->nMainIndex = nMainIndex;
-      pTileSet->nSubIndex = nSubIndex;
-      pTileSet->nRarity = nRarity;
-      pTileSet->nDirection = nDirection;
-      pTileSet->sTransparentColor = pTileSetList->dwColorKey;
-      pTileSet->nPixelFormatFlags = 2;
-      memcpy(pTileSet->abSubTileFlags, pSubTileFlags, sizeof(pTileSet->abSubTileFlags));
+      pTileSetList->pTileSetHead = pDVar1;
+      pDVar1->wFlags = wFlags;
+      pDVar1->wRoofHeight = wRoofHeight;
+      pDVar1->nOrientation = nOrientation;
+      pDVar1->nMainIndex = nMainIndex;
+      pDVar1->nSubIndex = nSubIndex;
+      pDVar1->nRarity = nRarity;
+      pDVar1->nDirection = nDirection;
+      pDVar1->sTransparentColor = pTileSetList->dwColorKey;
+      pDVar1->nPixelFormatFlags = 2;
+      memcpy(pDVar1->abSubTileFlags, pSubTileFlags, sizeof(pDVar1->abSubTileFlags));
       return;
     }
 }
@@ -328,8 +328,8 @@ static void __stdcall sExtractIsometricSubTile(D2TileCmpTileNodeStrc * pSubTile,
       iRow++;
     } while (iRow < 0xf);
 
-    BOOL bHasOpaquePixel = sCheckTilePatternRLE(sColorKey, (char*)pSubTilePixelBuf);
-    if (bHasOpaquePixel) {
+    BOOL BVar1 = sCheckTilePatternRLE(sColorKey, (char*)pSubTilePixelBuf);
+    if (BVar1) {
       pSubTile->wFlags |= 0x2001;
       pSubTile->pPixelBuf = pSubTilePixelBuf;
       pSubTile->wPixelSize = 0x600;
@@ -685,7 +685,7 @@ static int32_t __fastcall CalcCacheSize(D2TileLibraryHeaderStrc * pTileCmpHdr) {
       exit(-1);
     }
 
-    int nTotalBytes = pTileCmpHdr->nTiles * sizeof(D2TileLibraryEntryStrc) + sizeof(D2TileLibraryHeaderStrc);
+    int nTotalBytes = pTileCmpHdr->nTiles * sizeof(D2TileLibraryEntryStrc) + 0x114;
     for (int i = 0; i < pTileCmpHdr->nTiles; i++) {
       D2TileLibraryEntryStrc* pTile = &pTileCmpHdr->pTiles[i];
       nTotalBytes += pTile->nSubTiles * sizeof(D2GroundSubTileStrc);
@@ -729,8 +729,12 @@ void __thiscall DeserializeAndFixup(int32_t pThis, D2TileLibraryHeaderStrc * pTi
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x2dc);
       exit(-1);
     } else {
-      // The block is an in-memory image of the native records (0x114-byte header and 0x60-byte
-      // tiles on i686), each pointer an offset from the block; FixupPointersInPlace reads it back.
+#if D2_ARCH_X64 || D2_ARCH_ARM64
+      // Writes the whole-image form: the 0x114-byte DT1 header and 0x60-byte tile records with
+      // 32-bit offsets. FixupPointersInPlace reads that form on x86 only, so it is x86-only too.
+      Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), __LINE__);
+      exit(-1);
+#elif D2_ARCH_X86
       size_t nSize = CalcCacheSize(pTileSetData);
       if (!nSize) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x2e0);
@@ -769,6 +773,7 @@ void __thiscall DeserializeAndFixup(int32_t pThis, D2TileLibraryHeaderStrc * pTi
 
       pTileSetData->dwFlags |= 2;
       pDstHeader->dwFlags |= 6;
+#endif
     }
 }
 
@@ -797,8 +802,12 @@ void __stdcall FixupPointersInPlace(D2TileLibraryHeaderStrc * pTileCmpHdr, D2Til
       return;
     }
 
-    // The image DeserializeAndFixup writes, in the native record sizes; the file's own form goes
-    // through FixupMinimalPointers.
+#if D2_ARCH_X64 || D2_ARCH_ARM64
+    // The whole-image form keeps every subtile block inline behind 32-bit records; only the
+    // minimal form (FixupMinimalPointers, used by TileProjects::Alloc) is widened.
+    Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), __LINE__);
+    exit(-1);
+#elif D2_ARCH_X86
     pTileCmpHdr->pTiles = (D2TileLibraryEntryStrc*)((char*)pTileCmpHdr + (intptr_t)pTileCmpHdr->pTiles);
     if (szText) {
       strcpy(pTileCmpHdr->szLibraryName, szText);
@@ -814,6 +823,7 @@ void __stdcall FixupPointersInPlace(D2TileLibraryHeaderStrc * pTileCmpHdr, D2Til
 
     pTileCmpHdr->dwFlags = (pTileCmpHdr->dwFlags & ~2) | 4;
     *ppTileCmpHdrOut = pTileCmpHdr;
+#endif
 }
 
 #if D2_ARCH_X64 || D2_ARCH_ARM64

@@ -39,8 +39,8 @@ void __stdcall Init() {
 
 // @blizzard GetInstance (STORM.CPP)
 HMODULE __stdcall GetInstance() {
-    HMODULE hModule = GetModuleHandleA((LPCSTR)0x0);
-    return hModule;
+    HMODULE pHVar1 = GetModuleHandleA((LPCSTR)0x0);
+    return pHVar1;
 }
 
 BOOL __stdcall GetSystemOption(uint32_t nOptionId, uint32_t * pOutValue, uint32_t * pnBufferSize) {

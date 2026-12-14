@@ -229,13 +229,13 @@ int __stdcall SendChatMessageWide(uint16_t * wszText) {
 }
 
 int __fastcall Unknown1(uint32_t * pFlags, int nValue) {
-    uint32_t dwFlags = *pFlags & -28673 | nValue << 0xc;
-    *pFlags = dwFlags;
-    return dwFlags;
+    uint32_t uVar1 = *pFlags & -28673 | nValue << 0xc;
+    *pFlags = uVar1;
+    return uVar1;
 }
 
 // 1.14d mac: 002d7894
-char * __fastcall GetStringEnd(char * szText) {
+D2_INLINE char * __fastcall GetStringEnd(char * szText) {
     if (!szText) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0xad);
       exit(-1);
@@ -773,7 +773,7 @@ BOOL __stdcall OnPressWaitInLineCancel(D2ControlMsg * pControlMsg) {
 // True when the character's progress bits (0x1f00) open Nightmare: 0x500 for an expansion
 // character, 0x400 for a classic one. 00442a80 is the out-of-line copy, with no callers; the
 // game-list filters expand it, as the Mac does. Not file-static: the copy takes the status in ECX.
-BOOL __fastcall CanJoinNightmare(eD2PlayerStatus wPlayerStatus) {
+D2_INLINE BOOL __fastcall CanJoinNightmare(eD2PlayerStatus wPlayerStatus) {
     if (wPlayerStatus & PLAYERSTATUS_Expansion) {
       return (wPlayerStatus & 0x1f00u) >= 0x500;
     }
@@ -782,7 +782,7 @@ BOOL __fastcall CanJoinNightmare(eD2PlayerStatus wPlayerStatus) {
 
 // True when the character's progress bits (0x1f00) open Hell: 0xa00 for an expansion character,
 // 0x800 for a classic one. 00442ab0 is the out-of-line copy, with no callers.
-BOOL __fastcall CanJoinHell(eD2PlayerStatus wPlayerStatus) {
+D2_INLINE BOOL __fastcall CanJoinHell(eD2PlayerStatus wPlayerStatus) {
     if (wPlayerStatus & PLAYERSTATUS_Expansion) {
       return (wPlayerStatus & 0x1f00u) >= 0xa00;
     }
@@ -1549,8 +1549,8 @@ void __stdcall RequestGameList() {
 
 BOOL __stdcall SendGamePassword(DWORD dwParam1, DWORD dwParam2, char * szText) {
     D2Win::Src::D2WinTextBox::SetSelectedLine(gpOOGGameListTextBox, -1);
-    BOOL bPasswordSent = SendPasswordPacket(dwParam1, dwParam2, szText);
-    return bPasswordSent;
+    BOOL BVar1 = SendPasswordPacket(dwParam1, dwParam2, szText);
+    return BVar1;
 }
 
 // 1.14d mac: 002d806f
@@ -2212,8 +2212,8 @@ void __stdcall OpenCreateGameDialog() {
       return;
     }
 
-    BOOL bJoinSucceeded = D2MCPClient::McpConnect::GetIsMPCJoinSuccesfull();
-    if (bJoinSucceeded) {
+    BOOL BVar1 = D2MCPClient::McpConnect::GetIsMPCJoinSuccesfull();
+    if (BVar1) {
       UIMenuWaitInLine();
       return;
     }

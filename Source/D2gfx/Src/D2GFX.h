@@ -355,6 +355,10 @@ void __stdcall SetGamma(DWORD dwGamma);
 BOOL __stdcall CheckGamma();
 void __stdcall EnableVSync();
 void __stdcall DisableFixAspect();
+// VP-BEGIN: presentation stretch host size (see D2GFX.cpp)
+void __stdcall SetPresentationStretch(int nHostWidth, int nHostHeight);
+void __stdcall GetPresentationStretch(int * pHostWidth, int * pHostHeight);
+// VP-END
 DWORD * __stdcall GetRenderStatistics();
 void __fastcall SetOverlayMode(DWORD dwMode);
 BOOL __fastcall SetOption(int32_t nOption, intptr_t nValue);
@@ -425,7 +429,7 @@ BOOL __stdcall DrawShadowTile(struct D2TileLibraryEntryStrc * pTile, int32_t nPo
 #if !defined(D2_MODULE_LIBRARIES) || defined(D2_MODULE_D2gfx)
 void __stdcall RenderingToggleCurrentEngineFlags();
 void ResetViewportThunk();
-int __stdcall Unknown1(int nArg1, int nArg2, int nArg3);
+int __stdcall Unknown1(int param_1, int param_2, int param_3);
 eD2RendererMode __stdcall GetWindowed();
 BOOL __stdcall GetBlendedShadows();
 void __stdcall HideOSCursor();
@@ -456,4 +460,10 @@ void StaticInitWindowClassName();
 void StaticInitGpszWindowTitle();
 #endif // D2_MODULE_D2gfx
 
+// [VP sync12] camera-zoom publish points (the fork's CAMERA-ZOOM feature,
+// plans/CAMERA-ZOOM-PLAN.md) - the real block from the ref clone.
+void __stdcall SetCameraZoomFactor(int32_t nFactor8Dot8);
+int32_t __stdcall GetCameraZoomFactor();
+void __stdcall SetCameraZoomWorldPass(int32_t bActive);
+int32_t __stdcall GetCameraZoomWorldPass();
 } // namespace D2gfx::D2GFX

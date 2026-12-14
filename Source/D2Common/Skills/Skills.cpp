@@ -435,12 +435,12 @@ D2SkillStrc * __fastcall GetSkillByIdAndOwner(D2UnitStrc * pUnit, eD2Skills eSki
 }
 
 // GetSkillByIdAndOwner's inline twin for the call sites that expand it (the Mac build calls GetSkillByIdAndOwner there).
-static D2SkillStrc * GetSkillByIdAndOwnerInline(D2UnitStrc * pUnit, eD2Skills eSkill, int32_t nOwnerGUID) {
+static D2_INLINE D2SkillStrc * GetSkillByIdAndOwnerInline(D2UnitStrc * pUnit, eD2Skills eSkill, int32_t nOwnerGUID) {
     return FindSkillByIdAndOwner(pUnit, eSkill, nOwnerGUID);
 }
 
 // 1.14d mac: 00186035
-D2SkillStrc * __fastcall GetSkillByEnum(D2UnitStrc * pUnit, eD2Skills eSkill) {
+D2_INLINE D2SkillStrc * __fastcall GetSkillByEnum(D2UnitStrc * pUnit, eD2Skills eSkill) {
     D2SkillStrc* pSkill = sGetSkill(pUnit, eSkill);
     return pSkill;
 }
@@ -782,16 +782,16 @@ static BOOL __stdcall sCheckWeaponRequirements(D2UnitStrc * pUnit, D2SkillStrc *
       }
     }
 
-    int32_t nResult = sCheckItemTypeRequirement(pRightItem, pUnit, &psSkillFields->skill, 0);
-    if (nResult) {
-      nResult = sCheckItemTypeRequirement(pUnit, pRightItem, &psSkillFields->skill, 1);
-      return nResult;
+    int32_t iVar1 = sCheckItemTypeRequirement(pRightItem, pUnit, &psSkillFields->skill, 0);
+    if (iVar1) {
+      iVar1 = sCheckItemTypeRequirement(pUnit, pRightItem, &psSkillFields->skill, 1);
+      return iVar1;
     }
 
-    nResult = sCheckItemTypeRequirement(pRightItem, pUnit, &psSkillFields->skill, 1);
-    if (nResult) {
-      nResult = sCheckItemTypeRequirement(pUnit, pRightItem, &psSkillFields->skill, 0);
-      return nResult;
+    iVar1 = sCheckItemTypeRequirement(pRightItem, pUnit, &psSkillFields->skill, 1);
+    if (iVar1) {
+      iVar1 = sCheckItemTypeRequirement(pUnit, pRightItem, &psSkillFields->skill, 0);
+      return iVar1;
     }
 
     return 0;
@@ -2769,8 +2769,8 @@ int __fastcall EvalSkillDescCalcCurrentLevel(eD2Skills eSkill, uint8_t byCalcTyp
       }
     }
 
-    uint32_t nValue = EvalDescCalcValue(*ppUnit, byCalcType, eSkill, nSkillLevel);
-    return nValue;
+    uint32_t uVar1 = EvalDescCalcValue(*ppUnit, byCalcType, eSkill, nSkillLevel);
+    return uVar1;
 }
 
 // 1.14d mac: 00186359
@@ -2905,11 +2905,11 @@ static void __stdcall sRemoveSkill(D2UnitStrc * pUnitStrc, eD2Skills eSkill, BOO
 
     pSlotSkill = 0;
     while ((int)pSkillToRemove->pRecord->skill != eSkill || pSkillToRemove->nOwnerGUID != -1) {
-      D2SkillStrc** ppNext;
-      ppNext = &pSkillToRemove->pNext;
+      D2SkillStrc** ppDVar1;
+      ppDVar1 = &pSkillToRemove->pNext;
       pSlotSkill = pSkillToRemove;
-      pSkillToRemove = *ppNext;
-      if (!*ppNext) {
+      pSkillToRemove = *ppDVar1;
+      if (!*ppDVar1) {
         UpdatePassiveSkillStats(pUnitStrc, eSkill);
         return;
       }
@@ -3006,7 +3006,7 @@ D2SkillStrc * __stdcall AllocSkill(D2UnitStrc * pUnit, eD2Skills eSkill) {
 }
 
 // 1.14d mac: 00186f78
-void __stdcall AddSkill(D2UnitStrc * pUnit, eD2Skills eSkill, int32_t nSkillLevel, int32_t bRemoveAtZero, char * szFile, int32_t nLine) {
+D2_INLINE void __stdcall AddSkill(D2UnitStrc * pUnit, eD2Skills eSkill, int32_t nSkillLevel, int32_t bRemoveAtZero, char * szFile, int32_t nLine) {
     D2SkillStrc* pSkill;
     if (!nSkillLevel) {
       if (bRemoveAtZero) {
@@ -3376,8 +3376,8 @@ int32_t __stdcall CanUseSkill(D2UnitStrc * pUnit, D2SkillStrc * pSkill) {
       return 1;
     }
 
-    int nResult = sCheckRestriction(pUnit, pSkill);
-    if (!nResult) {
+    int iVar1 = sCheckRestriction(pUnit, pSkill);
+    if (!iVar1) {
       return 4;
     }
 

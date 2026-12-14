@@ -6,9 +6,19 @@
 
 #pragma once
 
-// The target axes (operating system, architecture, the layer beneath the game off Windows),
-// detected from the compiler's own macros.
-#include "D2Arch.h"
+// The Mac axes beside D2_OS_MAC (macOS behaviour, both Mac builds): D2_MAC_CARBON is the
+// original 1.14d build's Carbon, Win32Mac and StormMac layer (cmake/mac.cmake defines it),
+// D2_BACKEND_POSIX the Win32Posix layer. Both are 0 unless the toolchain sets them; see
+// Source/StormMac/README.md. Not on Windows: a new macro VC8 sees shifts its symbol numbering
+// (D2Arch.h), and an undefined name is 0 in #if there anyway.
+#if !defined(_WIN32)
+#  ifndef D2_MAC_CARBON
+#    define D2_MAC_CARBON 0
+#  endif
+#  ifndef D2_BACKEND_POSIX
+#    define D2_BACKEND_POSIX 0
+#  endif
+#endif
 
 // Visual C++ 2015 and later as cl.exe (clang-cl takes the GCC spellings as they are):
 // the two GCC spellings the generator emits that cl has no syntax for.
@@ -38,19 +48,17 @@ extern "C" void* _AddressOfReturnAddress(void);
 #  define __builtin_frame_address(level) ((void*)((char*)_AddressOfReturnAddress() - sizeof(void*)))
 #  define __builtin_alloca _alloca
 #endif
-// GCC off Windows (cmake/linux-gcc.cmake): clang takes the Microsoft calling-convention keywords
-// on every target and ignores them where they mean nothing; GCC has no such keywords. On x86_64
-// and arm64 there is one convention, so they are spelled as nothing.
-#if defined(__GNUC__) && !defined(__clang__) && !defined(_WIN32) && !defined(__i386__)
-#  define __cdecl
-#  define __stdcall
-#  define __fastcall
-#  define __thiscall
-#endif
 // The tree declares `typedef int _EXCEPTION_DISPOSITION` (d2_enums.h); the CRT's excpt.h
 // declares an enum of that tag. The CRT's is renamed while the system headers are read.
-#if defined(_MSC_VER) && _MSC_VER >= 1900
+#if defined(_MSC_VER) && _MSC_VER >= 1900 || defined(__MINGW32__)
 #  define _EXCEPTION_DISPOSITION d2_crt_EXCEPTION_DISPOSITION
+#endif
+// [VP sync12] mingw-w64 >= 12's SDK-aligned excpt.h/winnt.h declare real
+// _EXCEPTION_DISPOSITION and ADDRESS_MODE enums (v11 declared neither) - the
+// same rename trick, mingw-only, undef'd before d2_enums.h below so the
+// tree's own forms own the names afterwards.
+#if defined(__MINGW32__)
+#  define ADDRESS_MODE d2_crt_ADDRESS_MODE
 #endif
 // GCC ignores __attribute__((packed)) on a struct with a field of a type that is not
 // a C++98 POD (a user-declared constructor is enough, D2PathPointStrc has one) and lays
@@ -850,11 +858,73 @@ template <class TSeed> static D2_SEED_ROLL_INLINE uint32_t D2_SeedRollLimited(TS
 #endif
 #endif
 
+// A function the original marks inline although other files call it too. VC8 (/Ob1) expands it
+// where its heuristics allow and, before /Zc:inline existed, always emits the out-of-line copy the
+// other files link against. GCC, clang and later MSVC emit an inline function only where it is
+// used out of line, so for them it is a plain function.
+#ifndef D2_INLINE
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#define D2_INLINE inline
+#else
+#define D2_INLINE
+#endif
+#endif
+
+// D2_HARDENED: defined in every build but the VC8 byte-match one. It guards fixes the shipped
+// code lacks (zeroing a packet's unwritten bytes before it goes on the wire, bounding a read
+// to the bytes received), so the oracle still compiles the original and every other build
+// gets the fix. Left undefined under VC8, not defined as 0: a new macro VC8 sees shifts
+// symbol numbering (D2Arch.h), and an undefined name is 0 in #if.
+#if !(defined(_MSC_VER) && _MSC_VER < 1800)
+#define D2_HARDENED 1
+#endif
+
+// A member specialization VC8 must know cannot throw, so its callers keep fewer EH states, as
+// the original's do. Other compilers require the template's own exception specification.
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#define D2_VC8_NOTHROW throw()
+#else
+#define D2_VC8_NOTHROW
+#endif
+
+// A function VC8 must know touches no memory but through its pointer arguments, so a caller keeps
+// a value it reads back through one of them in a register, as the original's callers do.
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#define D2_VC8_NOALIAS __declspec(noalias)
+#else
+#define D2_VC8_NOALIAS
+#endif
+
+// One function's code generation as VC8 built it where its module's flags (the oracle's
+// flags.tsv) do not give it: D2_VC8_OPTIMIZE(list, on|off) ahead of the function and
+// D2_VC8_OPTIMIZE_END after it, as #pragma optimize takes them: "y" frame-pointer omission
+// (/Oy), "s" or "t" favour size or speed, "g" global optimisations, ("", off) none (/Od).
+// A pragma cannot turn off /GS, /EH or /Ob for one function; that needs a file of its own
+// and a `tu` row in flags.tsv. Other compilers: nothing.
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#define D2_VC8_OPTIMIZE(list, onoff) __pragma(optimize(list, onoff))
+#define D2_VC8_OPTIMIZE_END __pragma(optimize("", on))
+#else
+#define D2_VC8_OPTIMIZE(list, onoff)
+#define D2_VC8_OPTIMIZE_END
+#endif
+
 // An 8-byte aligned local: VC8 realigns the frame (and esp, -8) and addresses the frame through ESP.
 #if defined(_MSC_VER)
 #define D2_ALIGN8 __declspec(align(8))
 #else
 #define D2_ALIGN8 __attribute__((aligned(8)))
+#endif
+
+// D2_FORCEINLINE for a function other modules call through its export: VC8 expands it at every site
+// in its own file and still emits the out-of-line copy the export needs. Elsewhere a plain function,
+// for the same reason as D2_INLINE.
+#ifndef D2_FORCEINLINE_EXPORTED
+#if defined(_MSC_VER) && _MSC_VER < 1800
+#define D2_FORCEINLINE_EXPORTED __forceinline
+#else
+#define D2_FORCEINLINE_EXPORTED
+#endif
 #endif
 
 // A shift count as x86 takes it: SHL/SHR/SAR by CL use its low five bits. The decompiler
@@ -1154,6 +1224,7 @@ __declspec(noinline) __declspec(noreturn) inline void __stdcall AtlThrowImpl(HRE
 #endif
 }  // namespace ATL
 #define AtlThrow ATL::AtlThrowImpl
+extern "C" uint32_t CRT_ReturnValue(uint32_t dwValue);
 extern "C" void* __stdcall SmackOpen(const char* szName, uint32_t dwFlags, uint32_t dwExtraBuf);
 extern "C" void __stdcall SmackClose(void* pSmack);
 extern "C" int32_t __stdcall SmackDoFrame(void* pSmack);
@@ -1183,10 +1254,15 @@ extern "C" void* D2_SetSeTranslator(void* pfnTranslator);
 static inline void* _set_se_translator(void* pfnTranslator) { return D2_SetSeTranslator(pfnTranslator); }
 #endif
 extern "C" int _except_handler3(struct _EXCEPTION_RECORD* pExceptionRecord, EH3_EXCEPTION_REGISTRATION* pRegistration, CONTEXT* pContext, void* pDispatcherContext);
-extern "C" int ___init_ctype(threadlocinfo* _LocInfo);
-extern "C" int ___init_monetary(threadlocinfo* _LocInfo);
-extern "C" int ___init_numeric(threadlocinfo* _LocInfo);
-extern "C" int ___init_time(threadlocinfo* _LocInfo);
+// [VP sync12] the old CRT's locale record. mingw-w64 <= 11 declared
+// `threadlocinfo` themselves; v12 dropped the name (only `pthreadlocinfo`
+// survives), so these declarations go through an opaque tag of our own instead
+// of any system-provided typedef. The functions are never called in-tree.
+struct threadlocaleinfostruct;
+extern "C" int ___init_ctype(struct threadlocaleinfostruct* _LocInfo);
+extern "C" int ___init_monetary(struct threadlocaleinfostruct* _LocInfo);
+extern "C" int ___init_numeric(struct threadlocaleinfostruct* _LocInfo);
+extern "C" int ___init_time(struct threadlocaleinfostruct* _LocInfo);
 extern "C" HRESULT __stdcall DirectDrawCreate(GUID* lpGUID, struct IDirectDraw1** lplpDD, struct IUnknown* pUnkOuter);
 extern "C" int32_t __stdcall DirectSoundCreate(const GUID* pcGuidDevice, struct IDirectSound** ppDS, struct IUnknown* pUnkOuter);
 extern "C" int32_t __stdcall DirectSoundEnumerateA(BOOL (__stdcall* pCallback)(int, char*, char*, DWORD), void* pContext);
@@ -1216,6 +1292,10 @@ typedef char D2Row_char_32[32];
 typedef uint8_t D2Row_uint8_t_32768[32768];
 
 // Shared enum constants (SOUND_NONE, UNIT_PLAYER, SKILL_Attack, etc.)
+#if defined(__MINGW32__)
+#  undef _EXCEPTION_DISPOSITION
+#  undef ADDRESS_MODE
+#endif
 #include "Source/D2Headers/d2_enums.h"
 
 #if !defined(_WIN32) && D2_BACKEND_POSIX

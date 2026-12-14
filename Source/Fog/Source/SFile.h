@@ -104,6 +104,8 @@ int __fastcall GetBlizzardAppDataPath(char * szOutPath, uint32_t nMaxLen);
 BOOL __stdcall GetUseDirectCommand();
 #if !(!defined(_WIN32) && (D2_MAC_CARBON || D2_BACKEND_POSIX))  // the non-Windows side runs on a Win32 layer: Win32Mac or Win32Posix
 int __fastcall GetAndCreateSavePath(char * pBuffer, uint32_t nSize);
+// [vanilla-plus portable-save] flush the 2 s portable_save gate cache (the Options toggle calls this)
+void __stdcall PORTABLESAVE_FlushConfig();
 #else
 // The Mac binary has no GetAndCreateSavePath (it reads the Windows registry and shell folders): its
 // callers call FOG_GetSavePath (1.14d mac 002ef76c), which builds the install path + "Save/" itself.
@@ -121,8 +123,8 @@ int __fastcall EnsurePathEndsWithBackslash(char * szText1, uint32_t nMaxLen);
 int __fastcall MoveDirectoryRecursive(LPCSTR szSrcRoot, LPCSTR szDstRoot);
 uint32_t * __fastcall Unknown1(uint32_t * pData);
 char * __fastcall Unknown2(char * pPathStorage);
-int __fastcall Unknown3(int nBase);
-int __fastcall Unknown4(intptr_t pBase);
+int __fastcall Unknown3(int param_1);
+int __fastcall Unknown4(intptr_t param_1);
 int32_t __thiscall CalcBufferOffset(int32_t pThis, int32_t nBufferOffset);
 char * ErrorManagerSprintfToBuffer(char * szText1, char * szText2, ...);
 char * ErrorManagerSnprintfTerminated(char * szText1, size_t nSize, char * szText2, ...);

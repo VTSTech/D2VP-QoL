@@ -17,6 +17,7 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: camera-zoom R155 zoom read-point
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -26,6 +27,20 @@ static int gnPerspectiveScaleY = 0; D2_STATIC_GUARD(gnPerspectiveScaleY, "gnPers
 static int gnPerspectiveScaleZ = 0; D2_STATIC_GUARD(gnPerspectiveScaleZ, "gnPerspectiveScaleZ");
 
 namespace D2Direct3D::Renderer {
+
+// VP-BEGIN [camera-zoom R155]: the D3D zoom read-point. Factor = the
+// published 8.8 world scale while the world-phase bracket (ViewDraw2) is
+// open, retail 0x100 otherwise - UI phase, panels, cursor and out-of-game
+// scenes are exempt by construction. plans/CAMERA-ZOOM-PLAN.md.
+// TU-private statics: the fork monolith defined them once; the upstream
+// per-TU split needs a copy in each TU with zoom call sites.
+static uint32_t RENDERER_D3D_VPZoomFactor() {
+    if (!D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+      return 0x100;
+    }
+    return (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+}
+// VP-END [camera-zoom R155]
 
 void __stdcall InitPerspectiveTransformTable() {
     int nZ = -0x1000;
@@ -66,6 +81,22 @@ void __fastcall AdjustPerspectivePosition(int nPosX, int nPosY, int nBais, int *
     uint32_t nZDivisionScale = g_aPerspectiveZDivisionTable[((nDepth * 0x376 + nHeight * 0x200) >> 0x14) - 0x1000 & 0x1fff];
     *pXAdjust = ((int)((nRotatedY - nRotatedX) * nZDivisionScale * 0x2d4) >> 0x14) + RENDERER_nWindowWidth / 2;
     *pYAdjust = ((int)((nHeight * 0x376 - nDepth * 0x200 >> 10) * nZDivisionScale) >> 0x14) - 0x20 + RENDERER_nWindowHeight / 2;
+    // VP-BEGIN [camera-zoom R155]: scale the projected screen offsets about
+    // this funnel's own anchor (W/2, H/2 - 0x20). Every perspective layer
+    // projects through here during the world pass - floor/roof light grids,
+    // wall/shadow/ground fans, unit sprite quads (DrawPerspectiveImage),
+    // shadows and weather - so positions AND fan/quad geometry scale in one
+    // place. World-phase gated: the same funnel also serves input-side math
+    // outside the bracket (hit rects), which stays retail for the cursor
+    // inverse to map into.
+    uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+    if (nVPZoomFactor != 0x100) {
+      int nVPAnchorX = RENDERER_nWindowWidth / 2;
+      int nVPAnchorY = RENDERER_nWindowHeight / 2 - 0x20;
+      *pXAdjust = nVPAnchorX + (*pXAdjust - nVPAnchorX) * (int)nVPZoomFactor / 0x100;
+      *pYAdjust = nVPAnchorY + (*pYAdjust - nVPAnchorY) * (int)nVPZoomFactor / 0x100;
+    }
+    // VP-END [camera-zoom R155]
 }
 
 void __fastcall PerspectiveScalePosition(int nPosX, int nPosY, int nAngle, int * pXAdjust, int * pYAdjust, BOOL bOrder) {
@@ -81,8 +112,32 @@ void __fastcall PerspectiveScalePosition(int nPosX, int nPosY, int nAngle, int *
     const int nScaleDelta = nYAdjust - ((nRawYOffset + 0x37400) * g_aPerspectiveZDivisionTable[nZTableIndex - 0xf80 & 0x1fff] >> 0x14);
     if (bOrder) {
       g_aSmackerSurfaceArray = nScaleDelta * 0x4cc >> 10;
+      // VP-BEGIN [camera-zoom R155]: scale this funnel's output about its own
+      // anchor (W/2, H/2 - 0x10) - the unit-position funnel the input side's
+      // hit-rect math mirrors. Retail's depth sprite-size factor
+      // (g_aSmackerSurfaceArray) is deliberately NOT zoomed: it is read
+      // outside the world bracket too (stale between frames), so folding the
+      // factor in would leak the zoom onto UI quads. v1: depth-shrink quads
+      // keep retail size, positions scale (plans/CAMERA-ZOOM-PLAN.md).
+      uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+      if (nVPZoomFactor != 0x100) {
+        int nVPAnchorX = RENDERER_nWindowWidth / 2;
+        int nVPAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+        *pXAdjust = nVPAnchorX + (*pXAdjust - nVPAnchorX) * (int)nVPZoomFactor / 0x100;
+        *pYAdjust = nVPAnchorY + (*pYAdjust - nVPAnchorY) * (int)nVPZoomFactor / 0x100;
+      }
+      // VP-END [camera-zoom R155]
     } else {
       g_aSmackerSurfaceArray = nScaleDelta * 0x466 >> 10;
+      // VP-BEGIN [camera-zoom R155]: mirror of the bOrder branch above.
+      uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+      if (nVPZoomFactor != 0x100) {
+        int nVPAnchorX = RENDERER_nWindowWidth / 2;
+        int nVPAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+        *pXAdjust = nVPAnchorX + (*pXAdjust - nVPAnchorX) * (int)nVPZoomFactor / 0x100;
+        *pYAdjust = nVPAnchorY + (*pYAdjust - nVPAnchorY) * (int)nVPZoomFactor / 0x100;
+      }
+      // VP-END [camera-zoom R155]
     }
 }
 

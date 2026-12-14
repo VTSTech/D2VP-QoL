@@ -55,8 +55,8 @@ BOOL __fastcall DrawEx(::D2WinTimer * pTimer) {
       exit(-1);
     }
 
-    uint32_t dwState = pTimer->sControl.dwState;
-    if (Fog::BitBuffer::gadwBitMasks[2] & dwState && Fog::BitBuffer::gadwBitMasks[0] & dwState) {
+    uint32_t uVar1 = pTimer->sControl.dwState;
+    if (Fog::BitBuffer::gadwBitMasks[2] & uVar1 && Fog::BitBuffer::gadwBitMasks[0] & uVar1) {
       dwTickCount = GetTickCount();
       if (dwTickCount / 1000 - (uint32_t)pTimer->nCreationTickCount / 1000 > (uint32_t)pTimer->nTimeoutInSeconds) {
         sMsg.pControl = &pTimer->sControl;
@@ -85,13 +85,13 @@ int __fastcall UpdateRepeating(::D2WinTimer * pTimer) {
 
     uint32_t dwState = pTimer->sControl.dwState;
     if (Fog::BitBuffer::gadwBitMasks[2] & dwState && Fog::BitBuffer::gadwBitMasks[0] & dwState) {
-      OnPress pfnOnPress;
+      OnPress pOVar1;
       dwTickCount = GetTickCount();
       if (dwTickCount >= gnTimerNextFireTick) {
-        pfnOnPress = pTimer->sControl.fpOnPress;
+        pOVar1 = pTimer->sControl.fpOnPress;
         pCallbackArg.pControl = &pTimer->sControl;
-        if (pfnOnPress) {
-          (*pfnOnPress)(&pCallbackArg);
+        if (pOVar1) {
+          (*pOVar1)(&pCallbackArg);
         }
 
         gnTimerNextFireTick = pTimer->nTimeoutInSeconds + dwTickCount;

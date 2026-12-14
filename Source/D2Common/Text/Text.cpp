@@ -319,12 +319,12 @@ void __stdcall SortMessageList(D2SCmdPresetTalkMessageListStrc * pGSPacketSrv0x2
     }
 
     D2SCmdPresetTalkMessageStrc* pCurEntry = pGSPacketSrv0x27_Text->pMessage;
-    uint16_t* pSortBuf = (uint16_t*)D2_ALLOC_POOL_AT(pGSPacketSrv0x27_Text->pMemory, (uint32_t)(uint16_t)pGSPacketSrv0x27_Text->nCount * (uint32_t)sizeof(D2SCmdPresetTalkMessageStrc), ".\\Text\\Text.cpp", 0x16c);
+    uint16_t* pSortBuf = (uint16_t*)D2_ALLOC_POOL_AT(pGSPacketSrv0x27_Text->pMemory, (uint32_t)(uint16_t)pGSPacketSrv0x27_Text->nCount * 0xc, ".\\Text\\Text.cpp", 0x16c);
     uint16_t* pBufSlot = pSortBuf;
     for (; pCurEntry; pCurEntry = pCurEntry->pPrev) {
       *pBufSlot = pCurEntry->nMessage;
       *(int*)(pBufSlot + 2) = pCurEntry->nType;
-      pBufSlot += sizeof(D2SCmdPresetTalkMessageStrc) / sizeof(uint16_t);
+      pBufSlot += 6;
     }
 
     SortMessages(pGSPacketSrv0x27_Text->nCount, pSortBuf, CompareMessagesByCode);
@@ -337,7 +337,7 @@ void __stdcall SortMessageList(D2SCmdPresetTalkMessageListStrc * pGSPacketSrv0x2
         pCurEntry->nType = *(int*)(pBufSlot + 2);
         pCurEntry = pCurEntry->pPrev;
         iEntry++;
-        pBufSlot += sizeof(D2SCmdPresetTalkMessageStrc) / sizeof(uint16_t);
+        pBufSlot += 6;
       } while (iEntry < (int)(uint32_t)(uint16_t)pGSPacketSrv0x27_Text->nCount);
     }
 

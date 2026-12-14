@@ -524,9 +524,6 @@ error:
 }
 #endif
 
-// The module walk and the symbol load read the Windows module list; only the Windows crash
-// path (below) calls them, and their static guard bytes would keep them in a POSIX link.
-#if defined(_WIN32)
 static D2FogModuleNodeStrc * __stdcall sEnumAndLogModules(HANDLE hProcess, uint32_t dwProcessId) {
     D2FogModuleNodeStrc* pModuleListHead = EnumModulesToolhelp32(dwProcessId);
     if (!pModuleListHead) {
@@ -539,9 +536,8 @@ static D2FogModuleNodeStrc * __stdcall sEnumAndLogModules(HANDLE hProcess, uint3
 
     return pModuleListHead;
 }
-#endif
 
-D2FogModuleNodeStrc * __fastcall FindModuleContainingAddress(uintptr_t nAddress, D2FogModuleNodeStrc * pModuleList) {
+D2_INLINE D2FogModuleNodeStrc * __fastcall FindModuleContainingAddress(uintptr_t nAddress, D2FogModuleNodeStrc * pModuleList) {
     for (D2FogModuleNodeStrc* pModule = pModuleList; pModule; pModule = pModule->pNext) {
       if (nAddress >= (uintptr_t)pModule->dwBaseAddress && nAddress < (uintptr_t)(pModule->dwBaseAddress + pModule->dwSize)) {
         return pModule;
@@ -639,7 +635,6 @@ void __fastcall DumpAnnotatedStackMemory(HANDLE hSymHandle, CONTEXT * pContext, 
 }
 #endif
 
-#if defined(_WIN32)
 static D2FogModuleNodeStrc * __stdcall sLoadSymbolsForAllModules(HANDLE hProcess, uint32_t dwProcessId) {
     // Static local variables (originally global data)
     static uint32_t gnSymbolLoadState; D2_STATIC_GUARD_BSS(gnSymbolLoadState, "Fog::Debug::sLoadSymbolsForAllModules::gnSymbolLoadState");
@@ -680,7 +675,6 @@ static D2FogModuleNodeStrc * __stdcall sLoadSymbolsForAllModules(HANDLE hProcess
 
     return pModuleListHead;
 }
-#endif
 
 // 1.14d mac: 002ef35f
 BOOL __fastcall FileToolsGetExecutableFolderPath(LPSTR lpFilename, DWORD nSize) {
@@ -822,7 +816,7 @@ int __stdcall s_DoSymInitialize() {
     static char szDbgSymbolSearchPath[4096] = {0}; D2_STATIC_GUARD(szDbgSymbolSearchPath, "Fog::Debug::s_DoSymInitialize::szDbgSymbolSearchPath");
 
     HANDLE hProcess;
-    BOOL bSymInit;
+    BOOL BVar1;
     DWORD dwProcessId;
     D2FogModuleNodeStrc* pModuleNode;
     D2FogModuleNodeStrc* pNextModule;
@@ -836,8 +830,8 @@ int __stdcall s_DoSymInitialize() {
         }
 
         hProcess = GetCurrentProcess();
-        bSymInit = (*pSymInitialize)(hProcess, szDbgSymbolSearchPath, 0);
-        if (!bSymInit) {
+        BVar1 = (*pSymInitialize)(hProcess, szDbgSymbolSearchPath, 0);
+        if (!BVar1) {
           dwProcessId = GetLastError();
           Src::LogManager::TraceToModuleLog("", "s_DoSymInitialize(): err = %lu", dwProcessId);
           (*pSymCleanup)(hProcess);

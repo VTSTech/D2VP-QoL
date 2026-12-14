@@ -114,12 +114,12 @@ inline void * __fastcall GetPtrByBlockPtr(D2FogHeapBlockHdrStrc * pBlockHdr) {
       return nullptr;
     }
 
-    D2FogHeapBlockHdrStrc* pData = pBlockHdr + 1;
+    D2FogHeapBlockHdrStrc* pDVar1 = pBlockHdr + 1;
     if (pBlockHdr->byFlags & 4) {
-      pData = *(D2FogHeapBlockHdrStrc**)pData;
+      pDVar1 = *(D2FogHeapBlockHdrStrc**)pDVar1;
     }
 
-    return pData;
+    return pDVar1;
 }
 
 uint32_t __stdcall ExtractBucketIndex(uint32_t nHeapId) {

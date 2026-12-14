@@ -42,11 +42,9 @@ set_target_properties(d2_mac_objs PROPERTIES
 target_include_directories(d2_mac_objs PRIVATE
     "${CMAKE_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/Source/D2Headers")
-# The client. The target axes (Mac OS X, i386, the Carbon layer) are detected by
-# Source/D2Headers/D2Arch.h, forced ahead of every unit: the Mac-only code does not read d2_platform.h.
-target_compile_definitions(d2_mac_objs PRIVATE D2_TARGET_CLIENT=1)
+# The target axes (Source/D2Headers/D2Arch.h): Mac OS X, i386, the client.
+target_compile_definitions(d2_mac_objs PRIVATE D2_OS_MAC=1 D2_MAC_CARBON=1 D2_ARCH_X86=1 D2_TARGET_CLIENT=1)
 target_compile_options(d2_mac_objs PRIVATE
-    "SHELL:-include ${CMAKE_SOURCE_DIR}/Source/D2Headers/D2Arch.h"
     -Os -fstack-protector -fpascal-strings
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++11 -stdlib=libc++>
     -Werror=implicit-function-declaration)
@@ -89,7 +87,7 @@ list(FILTER D2_MAC_SHARED_SOURCES EXCLUDE REGEX
 # StormMac/SOURCE also holds the Mac binary's SBig.cpp, SCOMP.CPP and SEVT.CPP, and the binary has one
 # copy of each: its __FILE__ strings are ".../StormMac/Storm Mac/SOURCE/SBig.cpp" (SBigNew), "SCOMP.CPP" and
 # "SEVT.CPP", no Storm/Source path, and their functions are StormMac's (0000a629..0000bf46 SBig,
-# 0000eb42.. SCOMP, ..00011f70 SEVT; asm_matching/mac/coverage.tsv on the byte-match branch). The same-named Source/Storm units are the
+# 0000eb42.. SCOMP, ..00011f70 SEVT; asm_matching/mac/coverage.tsv). The same-named Source/Storm units are the
 # Windows build's. StormRoot.cpp's one function, SMsgBreakHandlerChain, is StormMac's SMSG.CPP (00018cdb).
 # Storm's third-party code: the Mac SCOMP.CPP decompresses PKWARE implode with blast.c (00039fdf..0003a591),
 # so PKWARE's implode.cpp/explode.cpp are not in the binary; its zlib is inflate only (adler32, crc32,
@@ -128,7 +126,7 @@ add_library(d2_mac_shared_objs OBJECT EXCLUDE_FROM_ALL ${D2_MAC_SHARED_SOURCES})
 set_target_properties(d2_mac_shared_objs PROPERTIES
     CXX_COMPILER_LAUNCHER "${D2_NODE};${CMAKE_SOURCE_DIR}/cmake/mac-cxx.ts")
 target_include_directories(d2_mac_shared_objs PRIVATE ${D2_MAC_SHARED_INCLUDE_DIRS})
-target_compile_definitions(d2_mac_shared_objs PRIVATE D2_TARGET_CLIENT=1)
+target_compile_definitions(d2_mac_shared_objs PRIVATE D2_OS_MAC=1 D2_MAC_CARBON=1 D2_ARCH_X86=1 D2_TARGET_CLIENT=1)
 # d2_platform.h is forced ahead of every shared unit, as in the Windows build.
 target_compile_options(d2_mac_shared_objs PRIVATE
     -Os -fstack-protector -fpascal-strings
@@ -141,7 +139,7 @@ target_compile_options(d2_mac_shared_objs PRIVATE
 #              from zlib's contrib, Apple's MoreFiles IterateDirectory), vendored unmodified under
 #              3rdparty/ (each directory has a PROVENANCE), and link stubs for the two proprietary
 #              libraries (Bink, Intel JPEG) and for Blizzard's crashy, whose source is not public
-#              (3rdparty/macstubs). Outside `all`; asm_matching/mac/link-probe.ts (byte-match branch) links it in.
+#              (3rdparty/macstubs). Outside `all`; asm_matching/mac/link-probe.ts links it in.
 #              The Windows build never sees any of it (CMakeLists.txt excludes these directories).
 set(D2_3RDPARTY "${CMAKE_SOURCE_DIR}/3rdparty")
 add_library(d2_mac_link_deps OBJECT EXCLUDE_FROM_ALL

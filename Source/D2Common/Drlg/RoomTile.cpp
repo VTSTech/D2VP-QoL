@@ -98,7 +98,7 @@ namespace D2Common::Drlg {
 // Propagates tile animation data from one room's tile list to another. Copies animation frame data from the source room's tiles to the destination room's tiles. From DrlgAnim.cpp.
 // 1.14d mac: 0014de4c
 void __fastcall PropagateAnimationData(D2RoomExStrc * pRoomExSrc, D2RoomExStrc * pRoomExDst) {
-    D2DrlgAnimTileGridStrc* pAnimTile;
+    D2DrlgAnimTileGridStrc* pDVar1;
     int i;
     D2DrlgTileGridStrc* pRoomTiles;
     if (!pRoomExDst) {
@@ -118,8 +118,8 @@ void __fastcall PropagateAnimationData(D2RoomExStrc * pRoomExSrc, D2RoomExStrc *
     for (i = 0; i < pRoomExDst->nDrlgRoomsExNearCount; i++) {
       pRoomTiles = pRoomExDst->ppDrlgRoomsExNear[i]->pRoomTiles;
       if (pRoomTiles) {
-        for (pAnimTile = pRoomTiles->pAnimTiles; pAnimTile; pAnimTile = pAnimTile->pNext) {
-          pAnimTile->nCurrentFrame = nCurrentFrame;
+        for (pDVar1 = pRoomTiles->pAnimTiles; pDVar1; pDVar1 = pDVar1->pNext) {
+          pDVar1->nCurrentFrame = nCurrentFrame;
         }
       }
     }
@@ -227,7 +227,7 @@ static void __stdcall sCreatesPresets(D2DrlgTileDataStrc * pTileData, int nWorld
 }
 
 // All three call sites (0066dce9 in CreateWallTileData, 0066e776 and 0066e92e in sUpdateTileType) do MOV ECX,ESI with ESI holding the room. nWorldX and nWorldY are forwarded to CreatesPresets.
-static void __stdcall sSetWallTileFlags(D2RoomExStrc * pRoomEx, D2DrlgTileDataStrc * pTileData, uint32_t nRawTileFlags, int nTileType, int nWorldX, int nWorldY) {
+static D2_INLINE void __stdcall sSetWallTileFlags(D2RoomExStrc * pRoomEx, D2DrlgTileDataStrc * pTileData, uint32_t nRawTileFlags, int nTileType, int nWorldX, int nWorldY) {
     if (pRoomEx && (nTileType == 9 || nTileType == 8)) {
       sCreatesPresets(pTileData, nWorldX, 0, pRoomEx, nRawTileFlags, nWorldY);
     }
@@ -269,11 +269,11 @@ static void __stdcall sSetWallTileFlags(D2RoomExStrc * pRoomEx, D2DrlgTileDataSt
       pTileData->nFlags |= 0x2000;
     }
 
-    uint32_t uTileValue = D2CMP::DUNGEON::Dungeon::TileProjectGetTileCount(pTileData->pTileLibraryEntry);
-    if (uTileValue & 1) {
+    uint32_t uVar1 = D2CMP::DUNGEON::Dungeon::TileProjectGetTileCount(pTileData->pTileLibraryEntry);
+    if (uVar1 & 1) {
       pTileData->nFlags |= 4;
     }
-    if (!(uTileValue & 4)) {
+    if (!(uVar1 & 4)) {
       return;
     }
 
@@ -283,14 +283,14 @@ static void __stdcall sSetWallTileFlags(D2RoomExStrc * pRoomEx, D2DrlgTileDataSt
 // Converts a minimap tile position to the screen position of the tile's top corner: one row down,
 // through CoordsMiniMapToScreen, then 40 pixels down. Unreferenced out-of-line copy at 0066d800;
 // sWorldToTileScreenPos expands it.
-void __fastcall MiniMapToTileScreen(int * pX, int * pY) {
+D2_INLINE void __fastcall MiniMapToTileScreen(int * pX, int * pY) {
     ++*pY;
     Transform::CoordsMiniMapToScreen(pX, pY);
     *pY += 0x28;
 }
 
 // Converts world tile coordinates to screen position and room-relative offsets. Output: the tile's screen position (screenY+40) and its position relative to the room origin. Calls CoordsMiniMapToScreen for isometric transform.
-static void __stdcall sWorldToTileScreenPos(D2DrlgTileDataStrc * pTileData, D2RoomExStrc * pRoomEx, int nWorldX, int nWorldY) {
+static D2_INLINE void __stdcall sWorldToTileScreenPos(D2DrlgTileDataStrc * pTileData, D2RoomExStrc * pRoomEx, int nWorldX, int nWorldY) {
     pTileData->nPosX = nWorldX - pRoomEx->sCoords.WorldPosition.x;
     pTileData->nPosY = nWorldY - pRoomEx->sCoords.WorldPosition.y;
     MiniMapToTileScreen(&nWorldX, &nWorldY);
@@ -351,7 +351,7 @@ void __fastcall FillTileData(D2RoomExStrc * pRoomEx, D2DrlgTileDataStrc * pTileD
 
 // Allocates from floor tile array, links into floor list, calls FillTileData.
 // 1.14d mac: 001619aa
-D2DrlgTileDataStrc * __fastcall CreateFloorTileData(D2RoomExStrc * pRoomEx, D2DrlgTileDataStrc * * ppTileHead, int nPosX, int nPosY, uint32_t nGridFlags, D2TileLibraryEntryStrc * pTileLibEntry) {
+D2_INLINE D2DrlgTileDataStrc * __fastcall CreateFloorTileData(D2RoomExStrc * pRoomEx, D2DrlgTileDataStrc * * ppTileHead, int nPosX, int nPosY, uint32_t nGridFlags, D2TileLibraryEntryStrc * pTileLibEntry) {
     D2DrlgTileGridStrc* pTileGrid = pRoomEx->pRoomTiles;
     D2DrlgTileDataStrc* pTileData = pTileGrid->sRoomTiles.pFloorTiles + pTileGrid->nFloors;
     if (ppTileHead) {
@@ -1098,8 +1098,8 @@ int __fastcall GetRoomShadowCount(D2RoomStrc * pRoom) {
       return 0;
     }
 
-    D2RoomExStrc* pRoomEx = DUNGEON::Dungeon::GetRoomExFromRoom(pRoom);
-    return pRoomEx->pRoomTiles->nShadows;
+    D2RoomExStrc* pDVar1 = DUNGEON::Dungeon::GetRoomExFromRoom(pRoom);
+    return pDVar1->pRoomTiles->nShadows;
 }
 
 // NOTE: Callee-saved register params inferred (medium confidence): pPoolManagerStrc (EDI): D2PoolManagerStrc*
@@ -1347,7 +1347,7 @@ static BOOL __stdcall sMatchSubTileTypes(int32_t nRoomX, int32_t nRoomY, D2DrlgW
 
 // Iterates all substitution groups in a DRLG level-sub file and attempts to place each group's tile pattern on the outdoor room grid. Act 1: sweeps interior grid positions, applies overlap-checked tiles directly. Act 2: matches tile types and applies a randomly selected variant (using pSubTxt probability and the room seed) at each matching grid cell. Writes tile data via ApplyLvlSubTileData.
 void __stdcall CheckAll(D2DrlgWallLayerGridsStrc * pWallLayerGrids, D2LvlSubTxt * pSubTxt) {
-    D2SeedStrc sSeed;
+    D2SeedStrc DVar2;
     BOOL bOverlapOk;
     int nMaxX;
     uint32_t nVariantIdx;
@@ -1355,8 +1355,8 @@ void __stdcall CheckAll(D2DrlgWallLayerGridsStrc * pWallLayerGrids, D2LvlSubTxt 
     int* pGroupEntry;
     int32_t nColIter;
     int nRowIter;
-    D2RoomExStrc* pRoomExWall = pWallLayerGrids->pRoomEx;
-    D2PoolManagerStrc* pMemory = pRoomExWall->pLevel->pDrlg->pMemoryPool;
+    D2RoomExStrc* pDVar1 = pWallLayerGrids->pRoomEx;
+    D2PoolManagerStrc* pMemory = pDVar1->pLevel->pDrlg->pMemoryPool;
     D2DrlgFileStrc* pFile = pSubTxt->pDrlgFile;
     int local_28_groupOffset = 0;
     if (pFile->nSubstGroups <= 0) {
@@ -1366,8 +1366,8 @@ void __stdcall CheckAll(D2DrlgWallLayerGridsStrc * pWallLayerGrids, D2LvlSubTxt 
     do {
       int nMaxY;
       pGroupEntry = &pFile->pSubstGroups[local_28_groupOffset].tBox.nPosX;
-      nMaxX = pRoomExWall->sCoords.WorldSize.x - pGroupEntry[2] + 1;
-      nMaxY = pRoomExWall->sCoords.WorldSize.y - pGroupEntry[3] + 1;
+      nMaxX = pDVar1->sCoords.WorldSize.x - pGroupEntry[2] + 1;
+      nMaxY = pDVar1->sCoords.WorldSize.y - pGroupEntry[3] + 1;
       if (nMaxX > 0 && nMaxY > 0) {
         switch (pFile->nAct) {
           case 1:
@@ -1385,11 +1385,11 @@ void __stdcall CheckAll(D2DrlgWallLayerGridsStrc * pWallLayerGrids, D2LvlSubTxt 
               for (nColIter = 0; nColIter < nMaxX; nColIter++) {
                 bOverlapOk = sMatchSubTileTypes(nColIter, nRowIter, pWallLayerGrids, pSubTxt, pGroupEntry);
                 if (bOverlapOk) {
-                  sSeed = D2_SEED_NEXT(pRoomExWall->sSeed);
-                  pRoomExWall->sSeed = sSeed;
-                  if (pSubTxt->Prob[pWallLayerGrids->nSubTypeIndex] < (int)(sSeed.nSeedLow % 100)) {
+                  DVar2 = D2_SEED_NEXT(pDVar1->sSeed);
+                  pDVar1->sSeed = DVar2;
+                  if (pSubTxt->Prob[pWallLayerGrids->nSubTypeIndex] < (int)(DVar2.nSeedLow % 100)) {
                     nVariantIdx = pGroupEntry[5];
-                    nVariantIdx = D2_SeedRollLimited(&pRoomExWall->sSeed, nVariantIdx);
+                    nVariantIdx = D2_SeedRollLimited(&pDVar1->sSeed, nVariantIdx);
                     ApplyLvlSubTileData(pMemory, nColIter, nRowIter, pWallLayerGrids, pGroupEntry, pSubTxt, (pGroupEntry[2] + 1) * (nVariantIdx + 1));
                   }
                 }

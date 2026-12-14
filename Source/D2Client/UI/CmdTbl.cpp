@@ -690,9 +690,9 @@ void __stdcall ToggleRunMode() {
 
 // 1.14d mac: 000a0d12
 void __stdcall ToggleAlwaysRun() {
-    BOOL bAlwaysRun = GAME::Game::GetGlobalAlwaysRun();
-    BOOL bNotAlwaysRun = !bAlwaysRun;
-    GAME::Game::SetGlobalAlwaysRun(bNotAlwaysRun);
+    BOOL BVar1 = GAME::Game::GetGlobalAlwaysRun();
+    BOOL bNotBVar1 = !BVar1;
+    GAME::Game::SetGlobalAlwaysRun(bNotBVar1);
 }
 
 // 1.14d mac: 000a0d32
@@ -1799,7 +1799,7 @@ uint16_t * __fastcall GetKeyNameForCommand(int32_t nCmdIndex, int32_t nSlot) {
 // 1.14d mac: 000a2ad0
 uint16_t * __fastcall GetKeyDescForCommand(int32_t nCmdIndex, int32_t nSlot) {
     uint16_t wKeyCode;
-    uint16_t* pwszKeyDesc;
+    uint16_t* pWVar1;
     int nIndex;
     nIndex = 0;
     PD2KeyBindSlot pBinding;
@@ -1813,102 +1813,102 @@ uint16_t * __fastcall GetKeyDescForCommand(int32_t nCmdIndex, int32_t nSlot) {
         {
           switch (wKeyCode) {
             case 0x100:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf15);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf15);
+            return pWVar1;
             case 0x101:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf16);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf16);
+            return pWVar1;
             case 0x102:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf17);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf17);
+            return pWVar1;
             case 0x103:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf18);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf18);
+            return pWVar1;
             case 0x104:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf19);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf19);
+            return pWVar1;
             case 0x11:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf30);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf30);
+            return pWVar1;
             case 0x21:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf34);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf34);
+            return pWVar1;
             case 0x22:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf35);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf35);
+            return pWVar1;
             case 0x1b:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf1e);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf1e);
+            return pWVar1;
             case 0x90:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf2b);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf2b);
+            return pWVar1;
             case 8:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf2c);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf2c);
+            return pWVar1;
             case 0x10:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf2f);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf2f);
+            return pWVar1;
             case 0x60:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf3b);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf3b);
+            return pWVar1;
             case 0x61:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf3c);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf3c);
+            return pWVar1;
             case 0x62:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf3d);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf3d);
+            return pWVar1;
             case 99:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf3e);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf3e);
+            return pWVar1;
             case 100:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf3f);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf3f);
+            return pWVar1;
             case 0x65:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf40);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf40);
+            return pWVar1;
             case 0x66:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf41);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf41);
+            return pWVar1;
             case 0x67:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf42);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf42);
+            return pWVar1;
             case 0x68:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf43);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf43);
+            return pWVar1;
             case 0x69:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf44);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf44);
+            return pWVar1;
             case 0x6a:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf45);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf45);
+            return pWVar1;
             case 0x6b:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf46);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf46);
+            return pWVar1;
             case 0x6c:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf48);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf48);
+            return pWVar1;
             case 0x6d:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf47);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf47);
+            return pWVar1;
             case 0x6f:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf49);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf49);
+            return pWVar1;
             case 0x91:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf4a);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf4a);
+            return pWVar1;
             case 0x2c:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf37);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf37);
+            return pWVar1;
             case 0x2d:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf38);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf38);
+            return pWVar1;
             case 0x2e:
-              pwszKeyDesc = D2Lang::StrTable::strtable::GetLocaleString(0xf39);
-            return pwszKeyDesc;
+              pWVar1 = D2Lang::StrTable::strtable::GetLocaleString(0xf39);
+            return pWVar1;
           }
         }
-        pwszKeyDesc = GetKeyNameForCommand(nCmdIndex, nSlot);
-        return pwszKeyDesc;
+        pWVar1 = GetKeyNameForCommand(nCmdIndex, nSlot);
+        return pWVar1;
       }
     }
 

@@ -164,14 +164,11 @@ char * __fastcall SMemFormat64BitWithSeparators(char * szText, uint32_t nWidth, 
     }
 
     char* pOut = szText;
-    // The shipped loop (00411587) runs once more and copies szTempBuf[-1], which in its frame is
-    // the high byte of the clamped width, always 0: stop before it and write that 0 instead.
-    while (pWrite > szTempBuf) {
+    while (pWrite >= szTempBuf) {
       pWrite--;
       *pOut = *pWrite;
       pOut++;
     }
-    *pOut++ = '\0';
 
     *pOut = '\0';
     return szText;

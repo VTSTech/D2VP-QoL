@@ -158,109 +158,109 @@ void OGL_DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pContext, char n
     // Separate locals let the compiler reorder them, so the run is one struct.
     struct __frame0_t {
       DWORD dwFileSize;
-      uint8_t* pFileData;
+      uint8_t* local_770;
       uint8_t abImgBuf[1028];
       uint32_t nImgBpp;
       uint32_t nImgHeight;
     };
     static_assert(sizeof(void*) != 4 || sizeof(__frame0_t) == 1044, "frame group __frame0_t must reproduce the Ghidra frame layout");
     __frame0_t __frame0;
-    uint32_t* pTexBuffer1;
+    uint32_t* puVar3;
     uint32_t bFileLoadOk;
-    void* pErrorAddr;
+    void* pvVar5;
     size_t nRowStride;
-    int nSrcOffset;
+    int iVar6;
     uint8_t* pPalDst;
-    int nDstOffset;
+    int iVar9;
     uint32_t nImgWidth;
-    short int tFSSpec[36];
+    short int local_35c[36];
     uint8_t byPalette0[2];
-    uint8_t abPalette[766];
-    uint8_t* pStackGuard = (uint8_t*)PTR____stack_chk_guard_003961fc;
-    int nStackGuard = *(int*)PTR____stack_chk_guard_003961fc;
+    uint8_t local_312[766];
+    uint8_t* puVar1 = (uint8_t*)PTR____stack_chk_guard_003961fc;
+    int local_14 = *(int*)PTR____stack_chk_guard_003961fc;
     Storm::Source::SMem::SMemZero(PTR_00552b7c, 0x8000);
-    uint32_t* pTexBuffer0 = PTR_00552b80;
-    int nValue = 0;
+    uint32_t* puVar2 = PTR_00552b80;
+    int iVar8 = 0;
     do {
-      memset_pattern16((void*)((uint8_t*)pTexBuffer0 + nValue), &DAT_00334bc0, 0x400);
-      pTexBuffer1 = PTR_00552b84;
-      nValue += 0x400;
-    } while (nValue != 0x10000);
+      memset_pattern16((void*)((uint8_t*)puVar2 + iVar8), &DAT_00334bc0, 0x400);
+      puVar3 = PTR_00552b84;
+      iVar8 += 0x400;
+    } while (iVar8 != 0x10000);
 
-    nValue = 0;
-    GLuint* pTexture = (GLuint*)&DAT_00552b88;
-    uint32_t** ppTexBuffer = &PTR_00552b80;
+    iVar8 = 0;
+    GLuint* pGVar7 = (GLuint*)&DAT_00552b88;
+    uint32_t** ppuVar10 = &PTR_00552b80;
     do {
-      memset_pattern16((void*)((uint8_t*)pTexBuffer1 + nValue), &DAT_00334bc0, 0x400);
-      nValue += 0x400;
-    } while (nValue != 0x10000);
+      memset_pattern16((void*)((uint8_t*)puVar3 + iVar8), &DAT_00334bc0, 0x400);
+      iVar8 += 0x400;
+    } while (iVar8 != 0x10000);
 
-    nValue = 2;
+    iVar8 = 2;
     do {
-      glBindTexture(0xde1, *pTexture);
-      glTexImage2D(0xde1, 0, 0x8057, 0x100, 0x40, 0, 0x1908, 0x1401, *ppTexBuffer);
-      ppTexBuffer++;
-      pTexture++;
-      nValue--;
-    } while (nValue);
+      glBindTexture(0xde1, *pGVar7);
+      glTexImage2D(0xde1, 0, 0x8057, 0x100, 0x40, 0, 0x1908, 0x1401, *ppuVar10);
+      ppuVar10++;
+      pGVar7++;
+      iVar8--;
+    } while (iVar8);
 
     pContext->eMode = nMode;
     if (nMode == 'p') {
-      __frame0.pFileData = 0;
+      __frame0.local_770 = 0;
       __frame0.dwFileSize = 0;
-      bFileLoadOk = Storm::Source::SFile::SFileLoadFileEx(nullptr, szSmacker, (void**)&__frame0.pFileData, &__frame0.dwFileSize, 0, 3, 0);
+      bFileLoadOk = Storm::Source::SFile::SFileLoadFileEx(nullptr, szSmacker, (void**)&__frame0.local_770, &__frame0.dwFileSize, 0, 3, 0);
       if (!bFileLoadOk) {
-        pErrorAddr = Fog::Src::ErrorManager::GetInstructionPointer();
-        fp_fatal("Unrecoverable internal error %08x line %d", pErrorAddr, 0xd8);
+        pvVar5 = Fog::Src::ErrorManager::GetInstructionPointer();
+        fp_fatal("Unrecoverable internal error %08x line %d", pvVar5, 0xd8);
       }
-      if (!__frame0.pFileData) {
-        pErrorAddr = Fog::Src::ErrorManager::GetInstructionPointer();
-        fp_fatal("Unrecoverable internal error %08x line %d", pErrorAddr, 0xd9);
+      if (!__frame0.local_770) {
+        pvVar5 = Fog::Src::ErrorManager::GetInstructionPointer();
+        fp_fatal("Unrecoverable internal error %08x line %d", pvVar5, 0xd9);
       }
-      if (bFileLoadOk && __frame0.pFileData) {
-        nValue = Storm::Source::SBMP::SBmpDecodeImage(2, __frame0.pFileData, __frame0.dwFileSize, (void*)__frame0.abImgBuf, PTR_00552b7c, 0x6db0, &nImgWidth, &__frame0.nImgHeight, &__frame0.nImgBpp);
-        Storm::Source::SMem::SMemFree(__frame0.pFileData, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/oglSmack.cpp", 0xec, 0);
-        if (nValue && nImgWidth == 0x1d4 && __frame0.nImgHeight == 0x3c && __frame0.nImgBpp == 8) {
-          nValue = 0x3b;
+      if (bFileLoadOk && __frame0.local_770) {
+        iVar8 = Storm::Source::SBMP::SBmpDecodeImage(2, __frame0.local_770, __frame0.dwFileSize, (void*)__frame0.abImgBuf, PTR_00552b7c, 0x6db0, &nImgWidth, &__frame0.nImgHeight, &__frame0.nImgBpp);
+        Storm::Source::SMem::SMemFree(__frame0.local_770, "/Users/bclemetson/dev/diablo2/Diablo2/Source/DiabloAll/../D2OpenGL/Src/oglSmack.cpp", 0xec, 0);
+        if (iVar8 && nImgWidth == 0x1d4 && __frame0.nImgHeight == 0x3c && __frame0.nImgBpp == 8) {
+          iVar8 = 0x3b;
           nRowStride = 0x1d4;
-          nDstOffset = 0x7600;
+          iVar9 = 0x7600;
           while (true) {
-            nSrcOffset = nRowStride * nValue;
-            nValue--;
-            memmove(PTR_00552b7c + nDstOffset, PTR_00552b7c + nSrcOffset, nRowStride);
-            if (nValue < 1) {
+            iVar6 = nRowStride * iVar8;
+            iVar8--;
+            memmove(PTR_00552b7c + iVar9, PTR_00552b7c + iVar6, nRowStride);
+            if (iVar8 < 1) {
               break;
             }
 
-            nDstOffset += -0x200;
+            iVar9 += -0x200;
             nRowStride = nImgWidth;
           }
 
-          nValue = 0;
-          pPalDst = abPalette;
+          iVar8 = 0;
+          pPalDst = local_312;
           do {
-            pPalDst[-2] = __frame0.abImgBuf[nValue * 4];
-            pPalDst[-1] = __frame0.abImgBuf[nValue * 4 + 1];
-            *pPalDst = __frame0.abImgBuf[nValue * 4 + 2];
+            pPalDst[-2] = __frame0.abImgBuf[iVar8 * 4];
+            pPalDst[-1] = __frame0.abImgBuf[iVar8 * 4 + 1];
+            *pPalDst = __frame0.abImgBuf[iVar8 * 4 + 2];
             pPalDst += 3;
-            nValue++;
-          } while (nValue != 0x100);
+            iVar8++;
+          } while (iVar8 != 0x100);
 
           OGLSMACK_ConvertIndexedToRGBA(PTR_00552b7c, PTR_00552b80, byPalette0);
           OGLSMACK_ConvertIndexedToRGBA(PTR_00552b7c + 0x100, PTR_00552b84, byPalette0);
-          nValue = 2;
-          ppTexBuffer = &PTR_00552b80;
-          pTexture = (GLuint*)&DAT_00552b88;
+          iVar8 = 2;
+          ppuVar10 = &PTR_00552b80;
+          pGVar7 = (GLuint*)&DAT_00552b88;
           do {
-            glBindTexture(0xde1, *pTexture);
+            glBindTexture(0xde1, *pGVar7);
             oglCore::OGL_SetTextureFilter(2);
-            glTexSubImage2D(0xde1, 0, 0, 0, 0x100, 0x40, 0x1908, 0x1401, *ppTexBuffer);
-            pTexture++;
-            ppTexBuffer++;
-            nValue--;
-          } while (nValue);
+            glTexSubImage2D(0xde1, 0, 0, 0, 0x100, 0x40, 0x1908, 0x1401, *ppuVar10);
+            pGVar7++;
+            ppuVar10++;
+            iVar8--;
+          } while (iVar8);
 
-          if (*(int*)pStackGuard == nStackGuard) {
+          if (*(int*)puVar1 == local_14) {
             return;
           }
 
@@ -269,9 +269,9 @@ void OGL_DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pContext, char n
         }
       }
     } else {
-      short int nResult;
+      short int sVar4;
       if (nMode != 's' || pContext->hSmack) {
-        if (*(int*)pStackGuard == nStackGuard) {
+        if (*(int*)puVar1 == local_14) {
           return;
         }
 
@@ -279,8 +279,8 @@ void OGL_DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pContext, char n
         return;
       }
 
-      nResult = FilepathToFSSpec(tFSSpec, (uint32_t*)szSmacker, 0);
-      if (!nResult) {
+      sVar4 = FilepathToFSSpec(local_35c, (uint32_t*)szSmacker, 0);
+      if (!sVar4) {
         pContext->hSmack = 0;
       }
     }
@@ -289,7 +289,7 @@ void OGL_DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pContext, char n
     }
 
     pContext->eMode = '\0';
-    if (*(int*)pStackGuard == nStackGuard) {
+    if (*(int*)puVar1 == local_14) {
       return;
     }
 
@@ -312,24 +312,24 @@ void OGL_PlayerSmacker(D2SmackerContextStrc * pContext) {
       return;
     }
 
-    int nY = pContext->nY;
+    int iVar1 = pContext->nY;
     oglCore::OGL_SetColorCombine(1);
     oglCore::OGL_SetBlendMode(1);
     glColor4ubv(&DAT_00334bb4);
-    int* pnScreenHeight = (&INT_005e9e28);
-    int nX = pContext->nX;
-    DAT_00552b90 = (float)nX;
-    DAT_00552b94 = (GLfloat)(INT_005e9e28 - (nY - 0x40));
-    DAT_00552b9c = (GLfloat)(INT_005e9e28 - nY);
+    int* piVar3 = (&INT_005e9e28);
+    int iVar2 = pContext->nX;
+    DAT_00552b90 = (float)iVar2;
+    DAT_00552b94 = (GLfloat)(INT_005e9e28 - (iVar1 - 0x40));
+    DAT_00552b9c = (GLfloat)(INT_005e9e28 - iVar1);
     DAT_00552ba0 = 0.9375;
-    float fRightX = (float)(nX + 0x100);
+    float fVar4 = (float)(iVar2 + 0x100);
     DAT_00552bac = 1.0;
     DAT_00552bb0 = 0.9375;
     DAT_00552bbc = 1.0;
     DAT_00552b98 = DAT_00552b90;
-    DAT_00552ba4 = fRightX;
+    DAT_00552ba4 = fVar4;
     DAT_00552ba8 = DAT_00552b9c;
-    DAT_00552bb4 = fRightX;
+    DAT_00552bb4 = fVar4;
     DAT_00552bb8 = DAT_00552b94;
     glBindTexture(0xde1, DAT_00552b88);
     glBegin(6);
@@ -342,15 +342,15 @@ void OGL_PlayerSmacker(D2SmackerContextStrc * pContext) {
     glTexCoord2f(DAT_00552bbc, 0.0);
     glVertex2f(DAT_00552bb4, DAT_00552bb8);
     glEnd();
-    DAT_00552b94 = (GLfloat)(*pnScreenHeight - (nY - 0x40));
-    DAT_00552b9c = (GLfloat)(*pnScreenHeight - nY);
+    DAT_00552b94 = (GLfloat)(*piVar3 - (iVar1 - 0x40));
+    DAT_00552b9c = (GLfloat)(*piVar3 - iVar1);
     DAT_00552ba0 = 0.9375;
-    DAT_00552ba4 = (float)(nX + 0x1d4);
+    DAT_00552ba4 = (float)(iVar2 + 0x1d4);
     DAT_00552bac = 0.828125;
     DAT_00552bb0 = 0.9375;
     DAT_00552bbc = 0.828125;
-    DAT_00552b90 = fRightX;
-    DAT_00552b98 = fRightX;
+    DAT_00552b90 = fVar4;
+    DAT_00552b98 = fVar4;
     DAT_00552ba8 = DAT_00552b9c;
     DAT_00552bb4 = DAT_00552ba4;
     DAT_00552bb8 = DAT_00552b94;

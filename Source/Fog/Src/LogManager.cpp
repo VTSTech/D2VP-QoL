@@ -712,8 +712,8 @@ void __stdcall UnwindDestructor() {
 
 }
 
-int __fastcall Unknown1(int nBase) {
-    return nBase + 8;
+int __fastcall Unknown1(int param_1) {
+    return param_1 + 8;
 }
 
 // Element ctor/dtor for the eh-vector iterator over aTaskQueueCriticalSections.
@@ -1070,24 +1070,24 @@ void * __fastcall TSLinkNext(StormLinkStrc * pLink) {
 }
 
 void __fastcall LinkedListUnlinkSelf(StormLinkStrc * pNode) {
-    StormLinkStrc** ppPrevSlot;
-    StormLinkStrc* pPrevLink = pNode->pPrevLink;
-    if (!pPrevLink) {
+    StormLinkStrc** piVar3;
+    StormLinkStrc* pSVar1 = pNode->pPrevLink;
+    if (!pSVar1) {
       return;
     }
 
-    ppPrevSlot = (StormLinkStrc**)D2_StormNextLink(pNode, -1);
-    *ppPrevSlot = pPrevLink;
+    piVar3 = (StormLinkStrc**)D2_StormNextLink(pNode, -1);
+    *piVar3 = pSVar1;
     pNode->pPrevLink->pNext = pNode->pNext;
     pNode->pPrevLink = 0;
     pNode->pNext = 0;
 }
 
 intptr_t __fastcall TSListInitTerminator(StormLinkedListStrc * pList) {
-    StormLinkStrc* pHeadLink = &pList->head;
-    pHeadLink->pPrevLink = pHeadLink;
-    pList->head.pNext = ~(uintptr_t)pHeadLink;
-    return ~(uintptr_t)pHeadLink;
+    StormLinkStrc* pSVar1 = &pList->head;
+    pSVar1->pPrevLink = pSVar1;
+    pList->head.pNext = ~(uintptr_t)pSVar1;
+    return ~(uintptr_t)pSVar1;
 }
 
 // 1.14d mac: 002efd72
@@ -1527,9 +1527,7 @@ void __fastcall EnqueueFormattedLogMessage(char * szText, int32_t nPriority, int
     pMessage->bTimestamp = nPriority == 1;
     GetLocalTime(&pMessage->tTime);
 
-    // The text follows the record header LogToFile reads (D2LogRecordStrc, 0x24 on i686: LEA
-    // EAX,[EDI+0x24] at 00410469). LogMessage is padded to 8 on a 64-bit build, the packed header is not.
-    char* pText = (char*)pMessage + sizeof(D2LogRecordStrc);
+    char* pText = (char*)(pMessage + 1);
     Storm::Source::SSTR::SStrCopy(pText, szText, nPayloadSize);
     pText += Storm::Source::SSTR::SStrLen(pText) + 1;
     Storm::Source::SSTR::SStrCopy(pText, szFormatted, nPayloadSize);

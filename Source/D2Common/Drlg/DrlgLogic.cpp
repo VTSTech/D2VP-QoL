@@ -40,15 +40,8 @@ namespace D2Common::Drlg::DrlgGrid {
 // 1.14d mac: 0014f4a2
 void __fastcall FloodFillGridCoords(D2DrlgCoordIndexCtxStrc * pFloodFillContext, int nX, int nY, int nDirection) {
     // Static local variables (originally global data)
-    // One run of .data from 006eee14: the direction deltas (uint[8]), a zero dword, then the fill
-    // flags as uint[5][5] at 006eee38, read [depth][nDirection + 1]. The first call passes
-    // nDirection -1, and depth -1 (gnDrlgGridMaxDepth) indexes back into the dword and the deltas
-    // before the table, as the asm's [edx*4+0x6eee3c] does: kept as one array so those reads stay
-    // inside it on every build.
-    static uint32_t gaFloodFillData[34] = {
-    0x1, 0x0, 0x0, 0x1, 0xffffffff, 0x0, 0x0, 0xffffffff,
-    0x0,
-    0x17,
+    static int gaFloodFillDirDeltaX[8] = { 0x1, 0x0, 0x0, 0x1, -0x1, 0x0, 0x0, -0x1 }; D2_STATIC_GUARD(gaFloodFillDirDeltaX, "D2Common::Drlg::DrlgGrid::FloodFillGridCoords::gaFloodFillDirDeltaX");
+    static uint32_t gdwDrlgGridCellCount[25] = {
     0x0,
     0x5,
     0x15,
@@ -72,10 +65,9 @@ void __fastcall FloodFillGridCoords(D2DrlgCoordIndexCtxStrc * pFloodFillContext,
     0x1f,
     0x1f,
     0x1f,
-    0x1f
-}; D2_STATIC_GUARD(gaFloodFillData, "D2Common::Drlg::DrlgGrid::FloodFillGridCoords::gaFloodFillData");
-    const int32_t* const gaFloodFillDirDeltaX = (const int32_t*)gaFloodFillData;
-    const uint32_t* const gdwDrlgGridCellCount = &gaFloodFillData[9];
+    0x1f,
+    0x0
+}; D2_STATIC_GUARD(gdwDrlgGridCellCount, "D2Common::Drlg::DrlgGrid::FloodFillGridCoords::gdwDrlgGridCellCount");
     static int gnDrlgGridMaxDepth[20] = {
     -0x1,
     0x0,
@@ -122,7 +114,7 @@ void __fastcall FloodFillGridCoords(D2DrlgCoordIndexCtxStrc * pFloodFillContext,
       nOrientFlags = GetGridFlags(pFloodFillContext->pOrientGrid, nX, nY);
     }
 
-    uint32_t dwFillFlags = gdwDrlgGridCellCount[nDirection + 1 + gnDrlgGridMaxDepth[nOrientFlags] * 5];
+    uint32_t dwFillFlags = gdwDrlgGridCellCount[nDirection + gnDrlgGridMaxDepth[nOrientFlags] * 5];
     if (dwFillFlags & 1) {
       AlterGridFlag(pFloodFillContext->pCoordGrid, nX, nY, pFloodFillContext->dwCoordFlags, 0);
     }
@@ -470,7 +462,7 @@ void __fastcall AllocDrlgCoordList(D2RoomExStrc * pRoomEx) {
 
 // pRoomEx in ESI, nY in ECX, nX in EDX: returns pCoord for a single-entry coord list (eFlags bit 0), otherwise the sCoordIndexGrid cell at the room-relative position. Halts (DrlgLogic.cpp line 668, ptLogicalRoomInfo) when the list is missing.
 // Unreferenced in 1.14d (entry: aligned start after padding); was undefined code hidden by a CALL_RETURN override on its halt call. Lines from docs/data/win-assert-oracle.tsv.
-static D2RoomCoordListStrc * __stdcall GetRoomCoordListAt(D2RoomExStrc * pRoomEx, int nX, int nY) {
+static D2_INLINE D2RoomCoordListStrc * __stdcall GetRoomCoordListAt(D2RoomExStrc * pRoomEx, int nX, int nY) {
     if (!pRoomEx->pDrlgCoordList) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 668);
       exit(-1);

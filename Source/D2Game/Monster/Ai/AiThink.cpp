@@ -280,15 +280,15 @@ void __fastcall ThinkIdle(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2AiParamStrc
 // 1.14d mac: 001a43bd
 D2UnitStrc * __fastcall FindClosestAllyOfSameType(int nUnusedCtx, D2UnitStrc * pUnit, D2UnitStrc * pCandidate, D2MonsterAiParameterStruct * ppBestResult) {
     int32_t nBaseIdCandidate;
-    BOOL bIsDead;
+    BOOL BVar1;
     uint32_t pDistSqAsPtr;
     if (pCandidate && UnitGetType(pCandidate) == UNIT_MONSTER && pUnit != pCandidate) {
       int32_t nBaseIdUnit;
       nBaseIdUnit = D2Common::DATATBLS::MonsterTbls::MonStatsGetBaseId(pUnit);
       nBaseIdCandidate = D2Common::DATATBLS::MonsterTbls::MonStatsGetBaseId(pCandidate);
       if (nBaseIdUnit == nBaseIdCandidate) {
-        bIsDead = D2Common::Monsters::MONSTERS::CheckIfMonsterIsDead(pCandidate);
-        if (!bIsDead) {
+        BVar1 = D2Common::Monsters::MONSTERS::CheckIfMonsterIsDead(pCandidate);
+        if (!BVar1) {
           pDistSqAsPtr = GetDistanceBetween(pUnit, pCandidate);
           if ((int)pDistSqAsPtr < (int)ppBestResult->nBestDistance) {
             ppBestResult->pBestUnit = pCandidate;

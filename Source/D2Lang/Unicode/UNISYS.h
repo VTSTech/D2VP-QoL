@@ -40,6 +40,41 @@ int32_t __fastcall CompareWideStringsNNoCase(const UnicodeChar * pwszText1, cons
 uint16_t * __thiscall FindWideChar(uint16_t * pThis, uint16_t wCharToFind);
 uint16_t * __fastcall toUnicode(uint16_t * wszText1, uint16_t * wszText2);
 uint16_t * __fastcall AppendWideStringN(uint16_t * pwszDst, uint16_t * pwszSrc, int32_t nMaxChars);
+// [VP sync12 mirror] bounded char -> wchar copy (the fork's
+// STRING_CopyCharToWCharWithSetMaxSize; Windows-tree-only upstream of this
+// name). Copies up to nMaxChars chars + terminator. The terminator is
+// LOAD-BEARING: the fork's UNISYS.cpp original always NUL-terminates
+// (truncated -> overwrite the last copied char; full -> append), and the
+// outlined-text/stat-screen drawers read to NUL - without it, stack garbage
+// after the copied chars rendered as stray glyphs (the round-9 "0 at the end
+// of labels / %% at the end of values" field report).
+inline void __fastcall STRING_CopyCharToWCharWithSetMaxSize(uint16_t * pwszDst, const char * szSrc, int32_t nMaxChars) {
+    int32_t i = 0;
+    if (nMaxChars > 0) {
+        while (i < nMaxChars) {
+            if (szSrc[i] == '\0') {
+                break;
+            }
+
+            pwszDst[i] = (uint16_t)(unsigned char)szSrc[i];
+            i++;
+        }
+    }
+
+    if (szSrc[i] != '\0') {
+        pwszDst[i - 1] = L'\0';
+        return;
+    }
+
+    pwszDst[i] = L'\0';
+}
+// [VP sync12 mirror] append a wide string at the end of another (the fork's
+// UNISYS::AppendToBuffer).
+inline void __fastcall AppendToBuffer(uint16_t * pwszDst, const uint16_t * pwszSrc) {
+    while (*pwszDst) ++pwszDst;
+    while (*pwszSrc) *pwszDst++ = *pwszSrc++;
+    *pwszDst = L'\0';
+}
 uint16_t * __fastcall strncpy(uint16_t * pDestination, uint16_t * wszChar, size_t nSizeMaybe);
 uint16_t * __fastcall strcpy(uint16_t * wDestination, uint16_t * wSource);
 int32_t __fastcall strlen(uint16_t * wszString);

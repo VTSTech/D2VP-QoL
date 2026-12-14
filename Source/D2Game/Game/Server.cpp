@@ -164,12 +164,12 @@ void __thiscall LeaveCriticalSectionThunk(LPCRITICAL_SECTION pCriticalSection, i
     LeaveCriticalSection(pCriticalSection);
 }
 
-int __fastcall Unknown5(int nValue) {
-    return (uint32_t)nValue >> 0xc & 7;
+int __fastcall Unknown5(int param_1) {
+    return (uint32_t)param_1 >> 0xc & 7;
 }
 
-int __fastcall Unknown6(int nValue) {
-    return nValue + 0xd0;
+int __fastcall Unknown6(int param_1) {
+    return param_1 + 0xd0;
 }
 
 void SrvLog(int32_t nLogCategory, char * szText, ...) {
@@ -972,10 +972,10 @@ void HandleAnyIncomingPacket() {
 static void __stdcall QServerCleanupUnitChain(D2UnitStrc * * pUnitHead, ::SGAMEDATA * pGame) {
     D2UnitStrc* pUnit = pUnitHead[0x1d];
     while (pUnit) {
-      D2UnitStrc* pNextUnit;
-      pNextUnit = pUnit->pRoomNext;
+      D2UnitStrc* pDVar1;
+      pDVar1 = pUnit->pRoomNext;
       UNIT::SUnitInactive::SaveOrFreeUnit(pGame, pUnit);
-      pUnit = pNextUnit;
+      pUnit = pDVar1;
     }
 }
 
@@ -2012,15 +2012,15 @@ int32_t __stdcall QServerCountExpansionGames() {
     int32_t nCount = 0;
     uint32_t* pTokenEntry = gaQServerGameTokens;
     do {
-      ::SGAMEDATA* pGame;
+      ::SGAMEDATA* pSVar1;
       uint32_t nToken = *pTokenEntry;
       if (nToken && nToken != 0xffffffff) {
-        pGame = QServerFindAndLockGame(nToken);
-        if (pGame) {
-          if (pGame->bExpansion) {
+        pSVar1 = QServerFindAndLockGame(nToken);
+        if (pSVar1) {
+          if (pSVar1->bExpansion) {
             nCount++;
           }
-          UnlockInline(pGame);
+          UnlockInline(pSVar1);
         }
       }
 
@@ -2832,7 +2832,7 @@ int32_t __stdcall QServerDispatchAndCleanup(uint32_t * pTokenCursor, int32_t bFo
 }
 
 // 1.14d mac: 001ac3a0
-::SGAMEDATA * __fastcall FindGameByClientId(int32_t nClientId) {
+D2_INLINE ::SGAMEDATA * __fastcall FindGameByClientId(int32_t nClientId) {
     uint32_t nToken = D2Net::Game::Server::QServerGetClientGameToken(nClientId);
     ::SGAMEDATA* pGame = QServerFindAndLockGame(nToken);
     if (!pGame) {
@@ -3042,9 +3042,9 @@ void __fastcall LeaveServer(::SGAMEDATA * pQServer, D2ClientStrc * nClientToken)
 int __stdcall QServerInitServerState() {
     int nCount;
     Storm::Source::SReg::SRegLoadValue("Diablo II", "PlayerPos", 0, &gbQServerSendPlayerPos);
-    uint32_t* pdwGameToken = gaQServerGameTokens;
+    uint32_t* ppSVar1 = gaQServerGameTokens;
     for (nCount = 0x400; nCount != 0; nCount--) {
-      *pdwGameToken++ = 0;
+      *ppSVar1++ = 0;
     }
 
     InitializeCriticalSection(&gQServerGameListCs);

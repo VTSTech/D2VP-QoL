@@ -8,6 +8,8 @@
 
 namespace D2Server::Core::Performance {
 
+using namespace D2Server::Imports;
+
 #pragma pack(push, 1)
 struct PerfGraphState {
     HWND hDlg;                      // 0x00

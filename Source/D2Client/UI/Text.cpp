@@ -49,6 +49,7 @@
 #endif
 #include "Source/D2Client/UI/UIWidgetClasses.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [issue #26 / R100] PANELSHIFT_* no-panel-shift
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -2304,7 +2305,7 @@ D2SCmdPresetTalkMessageListStrc * __stdcall PartyGetPanelInvGoldBtn() {
 
 // Stores a unit's overhead hover text. 0049d2f0 is the out-of-line copy, with no callers;
 // sSetUnitHoverText and ClearUnitHoverText expand it, as does the Mac.
-void __fastcall SetHoverTextOfUnit(D2UnitStrc * pUnit, D2HoverTextStrc * pHoverText) {
+D2_INLINE void __fastcall SetHoverTextOfUnit(D2UnitStrc * pUnit, D2HoverTextStrc * pHoverText) {
     if (pUnit) {
       pUnit->pHoverText = pHoverText;
     }
@@ -2312,7 +2313,7 @@ void __fastcall SetHoverTextOfUnit(D2UnitStrc * pUnit, D2HoverTextStrc * pHoverT
 
 // A unit's overhead hover text. 0049d300 is the out-of-line copy, with no callers;
 // sSetUnitHoverText and ClearUnitHoverText expand it, as does the Mac.
-D2HoverTextStrc * __fastcall GetHoverTextOfUnit(D2UnitStrc * pUnit) {
+D2_INLINE D2HoverTextStrc * __fastcall GetHoverTextOfUnit(D2UnitStrc * pUnit) {
     if (!pUnit) {
       return nullptr;
     }
@@ -2322,11 +2323,11 @@ D2HoverTextStrc * __fastcall GetHoverTextOfUnit(D2UnitStrc * pUnit) {
 
 static void sFreeTextLineList(D2TextLineStrc * pLine) {
     while (pLine) {
-      D2TextLineStrc* pNextLine;
-      pNextLine = pLine->pNext;
+      D2TextLineStrc* pDVar1;
+      pDVar1 = pLine->pNext;
       D2_FREE_AT(pLine->wszLine, ".\\UI\\text.cpp", 0x60f);
       D2_FREE_AT(pLine, ".\\UI\\text.cpp", 0x610);
-      pLine = pNextLine;
+      pLine = pDVar1;
     }
 }
 
@@ -2337,14 +2338,14 @@ static inline void ResetScrollRate(D2TextBoxStrc * pTextBox) {
 
 static void sRecalcTextBoxDimensions(D2TextBoxStrc * pTextBox) {
     int32_t nWidth;
-    D2TextLineStrc* pLine = pTextBox->pLineList;
+    D2TextLineStrc* pDVar1 = pTextBox->pLineList;
     int nMaxWidth = 0;
     pTextBox->nScrollPos = 0;
     ResetScrollRate(pTextBox);
-    for (; pLine; pLine = pLine->pNext) {
-      nWidth = D2Win::Src::D2WinFont::DrawText0(pLine->wszLine);
+    for (; pDVar1; pDVar1 = pDVar1->pNext) {
+      nWidth = D2Win::Src::D2WinFont::DrawText0(pDVar1->wszLine);
       if (nMaxWidth <= nWidth) {
-        nMaxWidth = D2Win::Src::D2WinFont::DrawText0(pLine->wszLine);
+        nMaxWidth = D2Win::Src::D2WinFont::DrawText0(pDVar1->wszLine);
       }
     }
 
@@ -2353,7 +2354,7 @@ static void sRecalcTextBoxDimensions(D2TextBoxStrc * pTextBox) {
 }
 
 // 1.14d mac: 000eef59
-void __stdcall FreeTextBox(D2TextBoxStrc * pTextBox) {
+D2_INLINE void __stdcall FreeTextBox(D2TextBoxStrc * pTextBox) {
     if (!pTextBox) {
       return;
     }
@@ -2427,7 +2428,7 @@ void __fastcall SetTextDisplayMode(int32_t nDisplayMode) {
     Storm::Source::SReg::SRegSaveValue("Diablo II", "Text Display Beta", 0, nDisplayMode);
 }
 
-int __fastcall Unknown1(int nValue) {
+D2_INLINE int __fastcall Unknown1(int nValue) {
     return 0x70 - ((uint32_t)nValue >> 10);
 }
 
@@ -2662,11 +2663,11 @@ void __stdcall ClearNpcMenuSelection() {
 // 1.14d mac: 000ef691
 void __fastcall SetTextEventHandlersRegistered(int bRegister) {
     if (!bRegister) {
-      int32_t nHandlerCount;
+      int32_t iVar2;
       if (gbTextEventHandlersRegistered == 1) {
-        nHandlerCount = 7;
+        iVar2 = 7;
         gbTextEventHandlersRegistered = bRegister;
-        _Message::UnregisterEventHandlerBatch(D2gfx::D2GFX::GetHwnd(), gsUITextFlagInit, nHandlerCount);
+        _Message::UnregisterEventHandlerBatch(D2gfx::D2GFX::GetHwnd(), gsUITextFlagInit, iVar2);
         return;
       }
     } else if (bRegister == 1 && !gbTextEventHandlersRegistered) {
@@ -2688,13 +2689,13 @@ int __fastcall Unknown2(uint8_t * pData) {
 }
 
 int __fastcall CalcOverheadTextBoxPosition(D2TextBoxStrc * pTextBox, D2CoordStrc * pCoord) {
-    int nNewY;
-    uint16_t nBoxWidth = pTextBox->nWidth;
-    pCoord->nX -= (uint32_t)(nBoxWidth >> 1);
+    int iVar2;
+    uint16_t uVar1 = pTextBox->nWidth;
+    pCoord->nX -= (uint32_t)(uVar1 >> 1);
     pCoord->nY += -0x32;
-    nNewY = pCoord->nY + pTextBox->nLineCount * -0xf - 3;
-    pCoord->nY = nNewY;
-    return nNewY;
+    iVar2 = pCoord->nY + pTextBox->nLineCount * -0xf - 3;
+    pCoord->nY = iVar2;
+    return iVar2;
 }
 
 // 1.14d mac: 000ef819
@@ -3027,8 +3028,8 @@ void __stdcall DrawAllMessageLog() {
 }
 
 int CalcMessageExpireTime() {
-    DWORD dwNow = GetTickCount();
-    return dwNow + 10000;
+    DWORD DVar1 = GetTickCount();
+    return DVar1 + 10000;
 }
 
 // 1.14d mac: 000f0eb2
@@ -3214,7 +3215,7 @@ void __stdcall OnPanelUnregister4() {
 
 }
 
-void __stdcall SetTextBoxExclusionRect() {
+D2_INLINE void __stdcall SetTextBoxExclusionRect() {
     RECT sRect;
     sRect.top = gnScrollingTextBoxTopY;
     sRect.bottom = gnScrollingTextBoxTopY + 0xb6 < Inv::ScreenSizeY - 0x35 ? gnScrollingTextBoxTopY + 0xb6 : Inv::ScreenSizeY - 0x35;
@@ -6152,9 +6153,9 @@ void __stdcall FreeMessageLogDialog() {
 
 // 1.14d mac: 000f38fd
 void __stdcall ClearChatMessages() {
-    ScreenMessage_t* pScreenMessage;
-    for (pScreenMessage = gTextState.tScreenMessagesMaybe.pHead; pScreenMessage; pScreenMessage = pScreenMessage->pNext) {
-      pScreenMessage->dwMessageExpiration = 0;
+    ScreenMessage_t* pSVar1;
+    for (pSVar1 = gTextState.tScreenMessagesMaybe.pHead; pSVar1; pSVar1 = pSVar1->pNext) {
+      pSVar1->dwMessageExpiration = 0;
     }
 }
 
@@ -6378,8 +6379,8 @@ static int __stdcall sUpdateScrollingText(int32_t bClose, D2TextBoxStrc * pTextB
     }
 
     gTextState.pTextScrollBoxBuffer = 0;
-    BOOL bDrawDone = sDrawScrollingTextBox(pTextBox);
-    if (bDrawDone) {
+    BOOL BVar1 = sDrawScrollingTextBox(pTextBox);
+    if (BVar1) {
       gTextState.bTextScrollBoxAnimating = 1;
       if (!gTextState.nTextNpcInteractGuid && gpTextScrollingBox) {
         FreeTextBox(gpTextScrollingBox);
@@ -6527,7 +6528,7 @@ void __fastcall DrawMonsterHoverText(D2UnitStrc * pUnit) {
     D2Common::Units::GetScreenCoords(pUnit, &ptScreenPos);
     ptScreenPos.y += -30 - gTextState.rcTextOverheadRect.top;
     ptScreenPos.x -= gTextState.rcTextOverheadRect.left;
-    switch (Path::DrawGetTypeOfBorder()) {
+    switch (PANELSHIFT_BorderForWorld(Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
       case 1:
         ptScreenPos.x -= ui::ScreenSizeX / 4;
         break;
@@ -6592,7 +6593,7 @@ void __fastcall DrawObjectHoverText(D2UnitStrc * pUnit) {
     D2Common::Units::GetScreenCoords(pUnit, &ptScreenPos);
     ptScreenPos.y += -10 - gTextState.rcTextOverheadRect.top;
     ptScreenPos.x -= gTextState.rcTextOverheadRect.left;
-    switch (Path::DrawGetTypeOfBorder()) {
+    switch (PANELSHIFT_BorderForWorld(Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
       case 1:
         ptScreenPos.x -= ui::ScreenSizeX / 4;
         break;

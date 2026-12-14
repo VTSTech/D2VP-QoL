@@ -57,7 +57,7 @@ namespace D2Client::UI::Hireables {
 
 // The number of PetType.txt records.
 // 00492bc0 is the out-of-line copy, with no callers; the hireling icon functions expand it.
-int __fastcall GetPetTypeTxtCount() {
+D2_INLINE int __fastcall GetPetTypeTxtCount() {
     return D2Common::ITEMS::Items::sgptDataTable->nTxtPetTypeSize;
 }
 
@@ -69,7 +69,7 @@ static inline BOOL HIRELING_IsPointInBox(int nX, int nY, int nLeft, int nRight, 
 // Whether the mouse of a message is over the mercenary icon, with the hireling icons shown.
 // 00492bd0 is the out-of-line copy, with no callers; the hireling icon's mouse handlers expand it,
 // and the Mac calls it.
-BOOL __fastcall IsMouseOverMercIcon(D2UIMouseMsgStrc * pMsg) {
+D2_INLINE BOOL __fastcall IsMouseOverMercIcon(D2UIMouseMsgStrc * pMsg) {
     const int nMouseX = pMsg->uLParam.sMousePos.nMouseX;
     const int nMouseY = pMsg->uLParam.sMousePos.nMouseY;
     return gnHireDisplayMode != 2 && HIRELING_IsPointInBox(nMouseX, nMouseY, gnHireIconDrawX, gnHireIconDrawX + 0x2e, 0x18, 0x18 + 0x24);
@@ -356,13 +356,13 @@ void __stdcall InputHireableInteract(D2UIMouseMsgStrc * pMsg) {
 
 // 1.14d mac: 000aa1f4
 D2UnitStrc * GetPlayerCursorItem() {
-    D2UnitStrc* pUnit = UNIT::Player::GetPlayerUnitUI();
-    if (!pUnit) {
+    D2UnitStrc* pDVar1 = UNIT::Player::GetPlayerUnitUI();
+    if (!pDVar1) {
       return nullptr;
     }
 
-    pUnit = D2Common::INVENTORY::Inventory::INVENTORYGetHandItem(pUnit->pInventory);
-    return pUnit;
+    pDVar1 = D2Common::INVENTORY::Inventory::INVENTORYGetHandItem(pDVar1->pInventory);
+    return pDVar1;
 }
 
 // 1.14d mac: 000a9e45

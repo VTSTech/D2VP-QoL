@@ -7,13 +7,72 @@
 #if defined(D2_MODULE_LIBRARIES) && defined(D2_MODULE_STRICT) && !defined(D2_GATE_FROM_ROOT) && !defined(D2_SEES_D2Game)
 #error "D2Game header included by a module that may not use D2Game (original DLL import graph; see module-gates.tsv)"
 #endif
-#if defined(D2_MODULE_LIBRARIES) && defined(D2_MODULE_STRICT) && !defined(D2_GATE_FROM_ROOT) && !defined(D2_MODULE_D2Game) && !defined(D2_LOADS_D2Game)
-#error "internal D2Game header included from another module; include D2Game's public header (see module-gates.tsv)"
-#endif
 
 #include <cstdint>
 #include <cstddef>
 #include "Source/D2Headers/d2_platform.h"
+#include "Source/globals/globals.h"
+#include "Source/D2CMP/Draw.h"
+#include "Source/D2CMP/Src/Codec.h"
+#include "Source/D2CMP/Src/LRUCache.h"
+#include "Source/D2Client/Unit/Monster.h"
+#include "Source/D2Client/Unit/Object.h"
+#include "Source/D2Client/Unit/Player.h"
+#include "Source/D2Client/Unit/PlrSkills.h"
+#include "Source/D2Common/Composit/Composit.h"
+#include "Source/D2Common/D2SeedStrc.h"
+#include "Source/D2Common/DataTbls/ItemTbls.h"
+#include "Source/D2Common/DataTbls/MonsterTbls.h"
+#include "Source/D2Common/Dungeon/Dungeon.h"
+#include "Source/D2Common/Drlg/D2DrlgLevelDataList.h"
+#include "Source/D2Common/Drlg/D2DrlgReplaceRoomStrc.h"
+#include "Source/D2Common/Drlg/Drlg.h"
+#include "Source/D2Common/Drlg/OutSiege.h"
+#include "Source/D2Common/Inventory/Inventory.h"
+#include "Source/D2Common/Items/ItemMods.h"
+#include "Source/D2Common/Items/Items.h"
+#include "Source/D2Common/Logging/ProfCore.h"
+#include "Source/D2Common/Merc.h"
+#include "Source/D2Common/Skills/Skills.h"
+#include "Source/D2Common/Unit.h"
+#include "Source/D2Game/D2QuestDataStrc.h"
+#include "Source/D2Game/Game/Arena.h"
+#include "Source/D2Game/Game/Task.h"
+#include "Source/D2Game/Monster/Ai/AI.h"
+#include "Source/D2Game/Monster/Ai/Baal.h"
+#include "Source/D2Game/Monster/MonsterMode.h"
+#include "Source/D2Game/Objects/Objects.h"
+#include "Source/D2Game/Player/PlayerMsg.h"
+#include "Source/D2Game/Quests/QUESTS.h"
+#include "Source/D2Game/Skills/Items.h"
+#include "Source/D2Game/Skills/SkillAss.h"
+#include "Source/D2Game/Unit/SUnitDmg.h"
+#include "Source/D2Game/Unit/sunitproxy.h"
+#include "Source/D2Hell/D2Hell.h"
+#include "Source/D2Lang/D2Lang.h"
+#include "Source/D2Lang/StrTable/strtable.h"
+#include "Source/Fog/D2MemoryManagerStrc.h"
+#include "Source/Fog/D2PoolManagerStrc.h"
+#include "Source/Fog/D2QServerStrc.h"
+#include "Source/Fog/Memory.h"
+#include "Source/Fog/Save.h"
+#include "Source/Fog/Source/SFile.h"
+#include "Source/Fog/Source/SSComp.h"
+#include "Source/Fog/Src/LogManager.h"
+#include "Source/Storm/3rdparty/zlib/deflate.h"
+#include "Source/Storm/H/stpl.h"
+#include "Source/Storm/Source/SCMD.h"
+#include "Source/Storm/Source/SComp.h"
+#include "Source/Storm/Source/SErr.h"
+#include "Source/Storm/Source/SMem.h"
+#include "Source/Storm/Storm.h"
+#include "Source/D2Headers/d2_platform.h"
+#include "Source/D2Client/Unit/Monster.h"
+#include "Source/D2Client/Unit/Player.h"
+#include "Source/D2Client/Unit/PlrSkills.h"
+#include "Source/D2Common/Items/ItemMods.h"
+#include "Source/D2Game/D2QuestDataStrc.h"
+#include "Source/D2Game/Quests/QUESTS.h"
 
 // Forward declarations
 struct D2MonsterEquipEntryStrc;
@@ -69,6 +128,7 @@ extern D2TimerTypeMethodsStrc pTimerMethods;
 } // namespace D2Game::GAME::Event::Dispatch
 namespace D2Game::GAME::Event::Dispatch::Monster {
 extern D2TimerTypeMethodsExStrc pTimerMethods;
+extern char * gaLanguageNames_0073c6e0[15];
 } // namespace D2Game::GAME::Event::Dispatch::Monster
 namespace D2Game::GAME::Event::Dispatch::Object {
 extern D2TimerTypeMethodsStrc pTimerMethods;
@@ -76,6 +136,9 @@ extern D2TimerTypeMethodsStrc pTimerMethods;
 namespace D2Game::GAME::Event::Dispatch::Player {
 extern D2TimerTypeMethodsExStrc pTimerMethods;
 } // namespace D2Game::GAME::Event::Dispatch::Player
+namespace D2Game::Monster::Create {
+extern char * gaLanguageNames_0073d530[15];
+} // namespace D2Game::Monster::Create
 namespace D2Game::Objects::ObjectsMode {
 extern D2ShrinesTableEntryStrc OBJECTSHRINEFUNCTION[24];
 } // namespace D2Game::Objects::ObjectsMode
@@ -99,6 +162,7 @@ extern D2NPCMessageTableStrc aNpcGossipData[6];
 } // namespace D2Game::Quests::QUESTS::A1Q2
 namespace D2Game::Quests::QUESTS::A1Q3 {
 extern D2NPCMessageTableStrc aNpcGossipData[6];
+extern D2NPCMessageTableStrc gbQuestA5Q2Unknown[6];
 } // namespace D2Game::Quests::QUESTS::A1Q3
 namespace D2Game::Quests::QUESTS::A1Q4 {
 extern D2NPCMessageTableStrc aNpcGossipData[11];

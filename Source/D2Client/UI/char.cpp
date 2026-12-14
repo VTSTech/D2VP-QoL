@@ -164,6 +164,7 @@
 #include "Source/D2Client/UI/npcmenu.h"
 #include "Source/D2Client/UI/npcmenu/Merc.h"
 #include "Source/D2Client/UI/ui.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [extended-stats R158] VPEXTSTATS_* calls
 #include "Source/D2Client/Unit/Item.h"
 #include "Source/D2Client/Unit/Missile.h"
 #include "Source/D2Client/Unit/Monster.h"
@@ -664,6 +665,19 @@ static int sInputHighResLeftPanelClick(D2UIMouseMsgStrc * pMsg) {
 void __stdcall InputStatScreenMouseDown(D2UIMouseMsgStrc * pMsg) {
     int32_t nMouseX = pMsg->uLParam.sMousePos.nMouseX;
     int32_t nMouseY = pMsg->uLParam.sMousePos.nMouseY;
+    // VP-BEGIN [extended-stats R158]: the tab flip + the body hold come
+    // FIRST - gate off returns 0 and this block is dead (retail flow,
+    // byte-identical); with the extended page up the whole body rect is
+    // consumed so the covered +stat buttons never arm (an invisible button
+    // can never spend a stat point); the Done button band below is outside
+    // that rect and keeps closing the screen.
+    if (VPEXTSTATS_HandleMouseDown(nMouseX, nMouseY)) {
+      pMsg->bHandled = 1;
+      pMsg->dwResult = 0;
+      Storm::SMsgBreakHandlerChain(pMsg);
+      return;
+    }
+    // VP-END [extended-stats R158]
     if (nMouseX >= Inv::gnPanelOffsetX + 0x80 && nMouseX <= Inv::gnPanelOffsetX + 0xa0 && nMouseY >= Inv::ScreenSizeY + Inv::gnPanelOffsetY - 0x5c && nMouseY <= Inv::ScreenSizeY + Inv::gnPanelOffsetY - 0x3c) {
       gbUIStatScreenMouseDown = 1;
       pMsg->bHandled = 1;
@@ -854,7 +868,7 @@ static void __stdcall sDrawStatWindowII(int32_t bUpperEnabled, int32_t bLowerEna
 // 1.14d mac: 0009c998
 // Inline: the stat window expands it at every site; the out-of-line copy (004a7080) is what
 // the other objects call, as the Mac's character panel does.
-void __fastcall DrawTextCentered(int32_t nPositionXStart, int32_t nPositionY, int32_t nPositionXEnd, uint16_t * wszMessage, int32_t dwColor) {
+D2_INLINE void __fastcall DrawTextCentered(int32_t nPositionXStart, int32_t nPositionY, int32_t nPositionXEnd, uint16_t * wszMessage, int32_t dwColor) {
     int nRegionWidth = nPositionXEnd - nPositionXStart + 1;
     int32_t nTextWidth = D2Win::Src::D2WinFont::DrawText0(wszMessage);
     if (nTextWidth < nRegionWidth) {
@@ -1333,6 +1347,7 @@ void __stdcall DrawStatWindowI() {
         D2Win::Src::D2WinFont::SetAndReturnLastFont(nPrevFont);
       }
     }
+    VPEXTSTATS_DrawOverlay(); // VP: [extended-stats R158] the extended page; the tab word draws from the UI pass tail after the border art; gate off = no-op (no pixel, no rect)
 }
 
 } // namespace D2Client::UI::ui

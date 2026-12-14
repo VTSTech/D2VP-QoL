@@ -168,16 +168,16 @@ static inline BOOL IsPresetUnsetInline(D2RoomExStrc * pRoomEx) {
 }
 
 // Directly sets a room's preset ID and variant in pRoomExData. Writes nPresetId and nVariant (stack arg) to the room data, and sets or clears the 'has preset' flag based on bHasPreset (stack arg). Returns the room pointer. No callers found (dead code).
-static D2RoomExStrc * __stdcall sSetRoomPresetDirect(D2RoomExStrc * pRoomEx, int nPresetId, int32_t nVariant, int32_t bHasPreset) {
-    D2DrlgPresetRoomStrc* pPresetRoom = pRoomEx->pRoomExData.pRoomExDataPreset;
-    pPresetRoom->nLevelPrest = nPresetId;
-    pPresetRoom->nPickedFile = nVariant;
+static D2_INLINE D2RoomExStrc * __stdcall sSetRoomPresetDirect(D2RoomExStrc * pRoomEx, int nPresetId, int32_t nVariant, int32_t bHasPreset) {
+    D2DrlgPresetRoomStrc* pDVar1 = pRoomEx->pRoomExData.pRoomExDataPreset;
+    pDVar1->nLevelPrest = nPresetId;
+    pDVar1->nPickedFile = nVariant;
     if (bHasPreset) {
-      pPresetRoom->nFlags &= -3;
+      pDVar1->nFlags &= -3;
       return pRoomEx;
     }
 
-    pPresetRoom->nFlags |= 2;
+    pDVar1->nFlags |= 2;
     return pRoomEx;
 }
 
@@ -343,7 +343,7 @@ static D2RoomExStrc * __stdcall sPickRoomPreset(D2RoomExStrc * pRoomEx, int dwPa
 
 // Searches the room's preset list for a matching preset ID, then replaces it with the new values from the stack args. Returns the matching node or 0.
 // 1.14d mac: 001532ed
-static D2RoomExStrc * __stdcall sFindAndReplacePreset(D2DrlgLevelStrc * pCtx, int nPresetId, int nNewPresetId, int nNewArg1, int nEnableFlag) {
+static D2_INLINE D2RoomExStrc * __stdcall sFindAndReplacePreset(D2DrlgLevelStrc * pCtx, int nPresetId, int nNewPresetId, int nNewArg1, int nEnableFlag) {
     for (D2RoomExStrc* pRoomEx = pCtx->pRoomExFirst; pRoomEx; pRoomEx = pRoomEx->pRoomExNext) {
       if (IsPresetUnsetInline(pRoomEx) && pRoomEx->pRoomExData.pRoomExDataPreset->nLevelPrest == nPresetId) {
         return sSetRoomPresetDirect(pRoomEx, nNewPresetId, nNewArg1, nEnableFlag);
@@ -399,7 +399,7 @@ void __stdcall PickRoomPresets(D2RoomExStrc * pRoomEx) {
 
 // Allocates a new maze room, sets its size from LvlMaze.txt, attempts to replace the source room at the given direction, and picks presets if successful. EDI is callee-saved, not a parameter: pushed at 00670d79 and overwritten at 00670d84 before any read (1.14d asm).
 // 1.14d mac: 001535f2
-static D2RoomExStrc * __stdcall sAllocRoomEx(D2RoomExStrc * pSourceRoom, eDrlgDirection eNeighborDir, int bPickPresets) {
+static D2_INLINE D2RoomExStrc * __stdcall sAllocRoomEx(D2RoomExStrc * pSourceRoom, eDrlgDirection eNeighborDir, int bPickPresets) {
     D2RoomExStrc* pDrlgRoomExAllocated = DrlgRoom::AllocRoomEx(pSourceRoom->pLevel, 2);
     SetRoomSizeFromMazeTxtInline(pDrlgRoomExAllocated);
     int bReplaced = PlaceRoomAdjacent(pSourceRoom, eNeighborDir, pDrlgRoomExAllocated);
@@ -446,7 +446,7 @@ static D2RoomExStrc * __stdcall sAllocRoomExAndPickPreset(D2RoomExStrc * pSource
 // No call, jump or stored address reaches 00670e70 in 1.14d (byte scan for
 // the absolute and rel32 forms); only its sibling 00670de0 is called.
 // 1.14d mac: 001535ba
-static D2RoomExStrc * __stdcall sAllocRoomAndPickPreset(D2RoomExStrc * pSourceRoom, int bPickPresets, eDrlgDirection eDirection) {
+static D2_INLINE D2RoomExStrc * __stdcall sAllocRoomAndPickPreset(D2RoomExStrc * pSourceRoom, int bPickPresets, eDrlgDirection eDirection) {
     D2RoomExStrc* pNewRoom = sAllocRoomEx(pSourceRoom, eDirection, bPickPresets);
     if (pNewRoom) {
       if (bPickPresets) {
@@ -1168,8 +1168,8 @@ static void sCrypt(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(gaDrlgCryptReplacements_D, "D2Common::Drlg::Maze::sCrypt::gaDrlgCryptReplacements_D");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, gaDrlgCryptReplacements_A + nRoll, &nRoll);
     if (pLevel->eD2LevelId == 0x12) {
       sReplaceRoom(pLevel, gaDrlgCryptReplacements_B + nRoll, &nRoll);
@@ -1318,8 +1318,8 @@ static void sRollRooms(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(gaDrlgCatacombsRollRooms_D, "D2Common::Drlg::Maze::sRollRooms::gaDrlgCatacombsRollRooms_D");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, gaDrlgCatacombsRollRooms_E + nRoll, &nRoll);
     if (pLevel->eD2LevelId == 0x1d) {
       sReplaceRoom(pLevel, gaDrlgCatacombsRollRooms_C + nRoll, &nRoll);
@@ -1921,8 +1921,8 @@ static void sLair(D2DrlgLevelStrc * pLevel) {
     /* .nDirection = */ 0x1
 }; D2_STATIC_GUARD(D2DrlgReplaceRoomStrc_006f00e8, "D2Common::Drlg::Maze::sLair::D2DrlgReplaceRoomStrc_006f00e8");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     if (pLevel->eD2LevelId == 0x40) {
       sReplaceRoom(pLevel, &D2DrlgReplaceRoomStrc_006f00e8, &nRoll);
       nRoll = 3;
@@ -1964,8 +1964,8 @@ void __fastcall PickSummonerLocation(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(AncientPickLocation, "D2Common::Drlg::Maze::PickSummonerLocation::AncientPickLocation");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, AncientPickLocation + nRoll, &nRoll);
 }
 
@@ -2025,8 +2025,8 @@ static void sDungeonRoll(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(DRLG_ACT3_DUNGEON_PRESETS2, "D2Common::Drlg::Maze::sDungeonRoll::DRLG_ACT3_DUNGEON_PRESETS2");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, DRLG_ACT3_DUNGEON_PRESETS + nRoll, &nRoll);
     sReplaceRoom(pLevel, DRLG_ACT3_DUNGEON_PRESETS2 + nRoll, &nRoll);
 }
@@ -2175,8 +2175,8 @@ static void sReplaceDuranceRooms(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(DRLG_DURA_EXIT, "D2Common::Drlg::Maze::sReplaceDuranceRooms::DRLG_DURA_EXIT");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, DRLG_DURA_ENTRY + nRoll, &nRoll);
     if (pLevel->eD2LevelId == 0x65) {
       sReplaceRoom(pLevel, DRLG_DURA_WAYPOINT + nRoll, &nRoll);
@@ -2240,8 +2240,8 @@ static void sReplaceRooms(D2DrlgLevelStrc * pLevel) {
 }; D2_STATIC_GUARD(gaDrlgRoomReplacementsB, "D2Common::Drlg::Maze::sReplaceRooms::gaDrlgRoomReplacementsB");
 
     int32_t nRetValAfterA;
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll % 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 % 3;
     uint32_t nRollMod3 = nRoll;
     if (pLevel->eD2LevelId != 0x7c) {
       sReplaceRoom(pLevel, gaDrlgRoomReplacementsA + nRollMod3, &nRoll);
@@ -2313,8 +2313,8 @@ static void sPutRedNextLevelAreasInPlace(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(DRLG_WORLDSTONE_WAYPOINT_ROOMS, "D2Common::Drlg::Maze::sPutRedNextLevelAreasInPlace::DRLG_WORLDSTONE_WAYPOINT_ROOMS");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, DRLG_WORLDSTONE_REPLACEMENT + nRoll, &nRoll);
     if (pLevel->eD2LevelId != 0x81) {
       return;
@@ -2633,8 +2633,8 @@ static void sReplaceIceCavesRooms(D2DrlgLevelStrc * pLevel) {
     }
 }; D2_STATIC_GUARD(DRLG_ICECAVES_REPLACE_FIVE, "D2Common::Drlg::Maze::sReplaceIceCavesRooms::DRLG_ICECAVES_REPLACE_FIVE");
 
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevel->sSeed);
-    uint32_t nRoll = nSeedRoll & 3;
+    uint32_t DVar1 = D2_SeedRoll(&pLevel->sSeed);
+    uint32_t nRoll = DVar1 & 3;
     sReplaceRoom(pLevel, DRLG_ICECAVES_REPLACE_ONE + nRoll, &nRoll);
     sReplaceRoom(pLevel, DRLG_ICECAVES_REPLACE_TWO + nRoll, &nRoll);
     sReplaceRoom(pLevel, DRLG_ICECAVES_REPLACE_THREE + nRoll, &nRoll);

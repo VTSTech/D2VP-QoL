@@ -36,7 +36,7 @@ namespace D2Lang::StrTable::strtable {
 uint16_t * __fastcall GetStringByIndex(D2StringTableTblFileStrc * pStrTable, uint16_t * * ppEntryTable, uint16_t wRawIndex);
 
 // 1.14d mac: 002b914c
-uint16_t * __fastcall GetLocaleString(uint16_t nStringIndex) {
+D2_INLINE uint16_t * __fastcall GetLocaleString(uint16_t nStringIndex) {
     uint16_t* pResult;
     if (nStringIndex >= 20000) {
       if (!gpStringTableExpansion) {
@@ -633,7 +633,7 @@ uint16_t __stdcall FindString(uint8_t * pbKey, uint16_t * * ppwszText) {
     }
 
     {
-      uint16_t wStringIndex;
+      uint16_t uVar1;
       if (!gpStringTablePatchD2) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 699);
         exit(-1);
@@ -647,25 +647,25 @@ uint16_t __stdcall FindString(uint8_t * pbKey, uint16_t * * ppwszText) {
           return 0;
         }
 
-        wStringIndex = sFindStringByKey(gpStringIndexPatchD2, pbKey, ppwszText, gpStringTablePatchD2);
-        if (wStringIndex != 0xffff) {
-          return wStringIndex + 10000;
+        uVar1 = sFindStringByKey(gpStringIndexPatchD2, pbKey, ppwszText, gpStringTablePatchD2);
+        if (uVar1 != 0xffff) {
+          return uVar1 + 10000;
         }
         if (gpStringTableExpansion) {
-          wStringIndex = sFindStringByKey(gpStringIndexExpansion, pbKey, ppwszText, gpStringTableExpansion);
-          if (wStringIndex != 0xffff) {
-            return wStringIndex + 20000;
+          uVar1 = sFindStringByKey(gpStringIndexExpansion, pbKey, ppwszText, gpStringTableExpansion);
+          if (uVar1 != 0xffff) {
+            return uVar1 + 20000;
           }
         }
 
-        wStringIndex = sFindStringByKey(gpStringIndexBase, pbKey, ppwszText, gpStringTableBase);
-        if (wStringIndex == 0xffff) {
+        uVar1 = sFindStringByKey(gpStringIndexBase, pbKey, ppwszText, gpStringTableBase);
+        if (uVar1 == 0xffff) {
           pTranslated = GetTranslatedString(pbKey);
           *ppwszText = pTranslated;
           return 0;
         }
 
-        return wStringIndex;
+        return uVar1;
       }
     }
 }

@@ -19,10 +19,10 @@
 
 #include <stdint.h>
 #include <stdarg.h>
-#include "Redivivus/Platform/MacClassic/MacClassicToolbox.h"
-#include "Redivivus/Platform/MacClassic/MacClassicRave.h"
-#include "Redivivus/Platform/MacClassic/MacClassicDrawSprocket.h"
-#include "Redivivus/Platform/MacClassic/MacClassicBink.h"
+#include "D2VP/Platform/MacClassic/MacClassicToolbox.h"
+#include "D2VP/Platform/MacClassic/MacClassicRave.h"
+#include "D2VP/Platform/MacClassic/MacClassicDrawSprocket.h"
+#include "D2VP/Platform/MacClassic/MacClassicBink.h"
 #include "Source/D2Rave/D2Rave.h"
 
 // The settings D2gfx hands every renderer's InitPerspective (D2Client/D2GfxSettingsStrc.h; the

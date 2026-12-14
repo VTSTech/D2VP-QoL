@@ -68,7 +68,7 @@ struct D2ClientLightPulseStrc {
 #ifndef D2_DEFINED_D2UIFlagDescStrc
 #define D2_DEFINED_D2UIFlagDescStrc
 struct D2UIFlagDescStrc {
-    /* 0x00 */ uint32_t anDismissMode[38]; // indexed by eD2UIvars; old nDismissMode@0x54 is anDismissMode[0x15]
+    /* 0x00 */ uint32_t anDismissMode[39]; // [VP sync12] indexed by eD2UIvars; old nDismissMode@0x54 is anDismissMode[0x15]; 38->39 = the Vanilla+ Options page flag (UI_VANILLAPLUS), zero-init fills the column
 };
 #endif // D2_DEFINED_D2UIFlagDescStrc
 
@@ -113,6 +113,7 @@ struct D2UIFlagStrc {
     /* 0x8C */ BOOL HireIcons;
     /* 0x90 */ BOOL MercMenu;
     /* 0x94 */ BOOL UnusedScroll;
+    /* 0x98 */ BOOL VanillaPlus; // [VP sync12] flag 38 (UI_VANILLAPLUS) - the Vanilla+ Options page; Windows-tree mirror, appended last per the R18 precedent
 };
 #endif // D2_DEFINED_D2UIFlagStrc
 

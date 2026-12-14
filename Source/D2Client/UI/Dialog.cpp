@@ -212,7 +212,7 @@ static int __stdcall sHandleMouseDownEvent(D2DialogStrc * pDialog, D2UIMouseMsgS
 
 // 1.14d mac: 000a4998
 void __stdcall InputDialogClickHandler(D2UIMouseMsgStrc * pMsg) {
-    D2DialogSubStrc* pDialogSubItem;
+    D2DialogSubStrc* pDVar1;
     int nSubResult;
     D2DialogStrc* pDialog = gpDialogActual;
     DWORD dwTickCount = GetTickCount();
@@ -220,9 +220,9 @@ void __stdcall InputDialogClickHandler(D2UIMouseMsgStrc * pMsg) {
       return;
     }
 
-    for (pDialogSubItem = pDialog->pDialogSub; pDialogSubItem; pDialogSubItem = pDialogSubItem->pNext) {
+    for (pDVar1 = pDialog->pDialogSub; pDVar1; pDVar1 = pDVar1->pNext) {
       ::UIWidget* self;
-      self = pDialogSubItem->pWidget;
+      self = pDVar1->pWidget;
       if (self) {
         nSubResult = self->pVtable->OnMouseMove(self, pMsg);
         if (nSubResult == 1) {
@@ -317,7 +317,7 @@ void __stdcall InputDialogMouseUp(D2UIMouseMsgStrc * pMsg) {
 
 // 1.14d mac: 000a43c1
 void __stdcall InputDialogMouseDown(D2UIMouseMsgStrc * pMsg) {
-    D2DialogSubStrc* pDialogSubItem;
+    D2DialogSubStrc* pDVar1;
     ::UIWidget* self;
     int iResult;
     int32_t nMouseY;
@@ -338,8 +338,8 @@ void __stdcall InputDialogMouseDown(D2UIMouseMsgStrc * pMsg) {
       return;
     }
 
-    for (pDialogSubItem = pDialog->pDialogSub; pDialogSubItem; pDialogSubItem = pDialogSubItem->pNext) {
-      if (pDialogSubItem->pWidget && pDialogSubItem->pWidget->pVtable->OnMouseDown(pDialogSubItem->pWidget, pMsg) == 1) {
+    for (pDVar1 = pDialog->pDialogSub; pDVar1; pDVar1 = pDVar1->pNext) {
+      if (pDVar1->pWidget && pDVar1->pWidget->pVtable->OnMouseDown(pDVar1->pWidget, pMsg) == 1) {
         pMsg->bHandled = 1;
         pMsg->dwResult = 0;
         Storm::SMsgBreakHandlerChain(pMsg);
@@ -780,12 +780,12 @@ void __fastcall AllocDialogSub(D2DialogStrc * pDialog, void * pVtable, int32_t n
 
 // 1.14d mac: 000a35c4
 void __stdcall RegisterHandler() {
-    uint16_t nBoundKey;
+    uint16_t uVar1;
     uint32_t nKeyCode = CmdTbl::IsCommandBound(0x26, 1);
     if (nKeyCode) {
-      nBoundKey = CmdTbl::GetKeyForCommand(0x26, 1);
-      if (nBoundKey != 0xffff && nBoundKey <= 0xdf) {
-        gsUIDialogFlagInit[0].nMessageOrKeyCode = (int32_t)nBoundKey;
+      uVar1 = CmdTbl::GetKeyForCommand(0x26, 1);
+      if (uVar1 != 0xffff && uVar1 <= 0xdf) {
+        gsUIDialogFlagInit[0].nMessageOrKeyCode = (int32_t)uVar1;
       }
     }
 
@@ -794,12 +794,12 @@ void __stdcall RegisterHandler() {
       return;
     }
 
-    nBoundKey = CmdTbl::GetKeyForCommand(0x26, 0);
-    if (!(nBoundKey != 0xffff && nBoundKey <= 0xdf)) {
+    uVar1 = CmdTbl::GetKeyForCommand(0x26, 0);
+    if (!(uVar1 != 0xffff && uVar1 <= 0xdf)) {
       return;
     }
 
-    gsUIDialogFlagInit[1].nMessageOrKeyCode = (int32_t)nBoundKey;
+    gsUIDialogFlagInit[1].nMessageOrKeyCode = (int32_t)uVar1;
 }
 
 // 1.14d mac: 000a3326

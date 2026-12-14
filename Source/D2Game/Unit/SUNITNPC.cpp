@@ -803,9 +803,9 @@ void __fastcall ApplyScrollSkill(D2UnitStrc * pUnit, eD2Skills eSkill, int32_t n
     int nCurrentQuantity = D2Common::Skills::GetQuantity(pSkill);
     int32_t nQuantity = nCurrentQuantity - nQuantityUsed;
     if (nQuantity <= 0) {
-      D2SkillStrc* pRightSkill;
-      pRightSkill = D2Common::Units::GetRightSkill(pUnit);
-      if (pRightSkill == pSkill) {
+      D2SkillStrc* pDVar1;
+      pDVar1 = D2Common::Units::GetRightSkill(pUnit);
+      if (pDVar1 == pSkill) {
         SKILLS::SkillsServer::SelectSkill(pUnit, 0, SKILL_Attack, -1);
       }
 
@@ -1105,9 +1105,9 @@ D2UnitStrc * __fastcall CreateMerc(::SGAMEDATA * pGame, D2UnitStrc * pUnit, uint
     }
 
     D2GameNpcStrc* pSellerNpc = sunitproxy::GetGameNpcbyClassId(pGame, t2_c5, &nSellerNpcIdx);
-    D2MercForHire* pMercForHire = pSellerNpc->pHirelingSlots;
-    if (pMercForHire && !pMercForHire[nMercNameId - nMercActBase].field5_0xc) {
-      pMercForHire[nMercNameId - nMercActBase].bActive = 1;
+    D2MercForHire* pDVar1 = pSellerNpc->pHirelingSlots;
+    if (pDVar1 && !pDVar1[nMercNameId - nMercActBase].field5_0xc) {
+      pDVar1[nMercNameId - nMercActBase].bActive = 1;
     }
 
     D2UnitStrc* pNewMerc = SUnit::CreateUnit(UNIT_MONSTER, nClassIdOverride, 0, 0, pGame, nullptr, 1, nReplaceFlag ? 0xc : 0x1, 0);
@@ -1618,8 +1618,8 @@ void __fastcall CheckCanIdentify(::SGAMEDATA * pGame, D2UnitStrc * pUnit, DWORD 
       return;
     }
 
-    BOOL bIsIdentified = D2Common::ITEMS::Items::CheckItemFlag(pItemUnit, ITEMFLAG_IDENTIFIED, 0xd1f, ".\\UNIT\\SUNITNPC.CPP");
-    if (bIsIdentified) {
+    BOOL BVar2 = D2Common::ITEMS::Items::CheckItemFlag(pItemUnit, ITEMFLAG_IDENTIFIED, 0xd1f, ".\\UNIT\\SUNITNPC.CPP");
+    if (BVar2) {
       return;
     }
 
@@ -1793,6 +1793,130 @@ void __fastcall CheckNpcInteraction(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2U
     GambleGenerateGambleInventory(pGame, pUnit, pPlayerUnit, nNpcGameData);
 }
 
+// VP-BEGIN [gamble-refresh R237/R241]: re-roll the whole gamble inventory for
+// one player. Retail only ever re-rolls the single slot a purchase frees
+// (RefreshNpcItem), and a second "open gamble" is a no-op because CheckNpcInteraction returns
+// early while the player still owns a proxy inventory node. So: tell the client
+// to drop the items it is holding, drop the node, then let the normal
+// generation path build a fresh one and push it.
+// The removals go out first, while the item units still exist - the 0x9C walk
+// in SendUpdatedItemsToClient looks them up by GUID, and
+// RemovePlayerProxyInventory frees them.
+
+// [R241] Server half of the [features] gamble_refresh gate. D2Game cannot import
+// D2Client helpers (module boundary), so this is the same 2 s poll on the same
+// file the client gate uses (VPSHARED_BuildIniPath's sibling in
+// VanillaPlusStash.cpp is the pattern) - in single-player both resolve to the
+// d2vp.ini beside d2vp.exe. Missing file/section/key = 0 = inert, so a stock ini
+// can never reach the re-roll even if a packet arrives.
+static int s_nGambleRefreshGateCache = 0;
+static DWORD s_dwGambleRefreshGateTick = 0;
+
+static BOOL GambleRefreshEnabled() {
+    DWORD dwNow = GetTickCount();
+    if (!s_dwGambleRefreshGateTick || dwNow - s_dwGambleRefreshGateTick >= 2000) {
+        char szIniPath[260];
+        s_dwGambleRefreshGateTick = dwNow;
+        szIniPath[0] = '\0';
+        DWORD dwLen = GetModuleFileNameA(nullptr, szIniPath, 240);
+        if (dwLen && dwLen < 240) {
+            char* pSlash = strrchr(szIniPath, '\\');
+            if (pSlash) {
+                pSlash[1] = '\0';
+                lstrcatA(szIniPath, "d2vp.ini");
+                s_nGambleRefreshGateCache = GetPrivateProfileIntA("features", "gamble_refresh", 0, szIniPath) ? 1 : 0;
+            } else {
+                s_nGambleRefreshGateCache = 0;
+            }
+        } else {
+            s_nGambleRefreshGateCache = 0;
+        }
+    }
+    return s_nGambleRefreshGateCache;
+}
+
+void __fastcall GambleRefresh(::SGAMEDATA * pGame, D2UnitStrc * pPlayer, D2UnitStrc * pNpc) {
+    if (!GambleRefreshEnabled()) {
+        return;
+    }
+
+    int nNpcIdx;
+    D2GameNpcStrc* pNpcData = sunitproxy::GetGameNpcByUnit(pGame, pNpc, &nNpcIdx);
+    if (!pNpcData || !pNpcData->bGambler) {
+      return;
+    }
+
+    int nPlayerGUID = !pPlayer ? -1 : pPlayer->nUnitGUID;
+    D2NpcProxyInventoryStrc* pProxyNode = pNpcData->pProxyInventories;
+    while (pProxyNode && pProxyNode->nPlayerGUID != nPlayerGUID) {
+      pProxyNode = pProxyNode->pNext;
+    }
+
+    if (!pProxyNode || !pProxyNode->pInventory || !pPlayer) {
+      return;
+    }
+
+    D2ClientStrc* pClient = SUnit::UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xc72);
+    if (!pClient) {
+      return;
+    }
+
+    D2UnitStrc* pItem = D2Common::INVENTORY::Inventory::GetFirstItem(pProxyNode->pInventory);
+    while (pItem) {
+      D2UnitStrc* pCarriedItem = D2Common::INVENTORY::Inventory::GetCarriedItem(pItem);
+      D2UnitStrc* pNextItem = D2Common::INVENTORY::Inventory::GetNextItem(pItem);
+      if (pCarriedItem) {
+        // UNITFLAGEX_ITEMINIT is Pre0x9DAnd0x9CPacket's '9' (remove from shop)
+        // trigger; ITEMCMD_DELETE is what RefreshNpcItem uses to retire
+        // a gamble item, and the node free below is what actually reclaims it.
+        pCarriedItem->eUnitFlagsEx |= UNITFLAGEX_ITEMINIT;
+        D2Common::INVENTORY::Inventory::UpsertToUpdateList(pProxyNode->pInventory, pCarriedItem);
+        D2Common::ITEMS::Items::EditItemDataD2ItemCmd(pCarriedItem, ITEMCMD_DELETE, 1);
+      }
+
+      pItem = pNextItem;
+    }
+
+    sunitproxy::SendProxyItemsToClient(pGame, pNpc, pPlayer, pClient);
+    sunitproxy::RemovePlayerProxyInventory(pGame, pNpc, pPlayer);
+    CheckNpcInteraction(pGame, pNpc, pPlayer, pNpcData);
+
+    // GAMBLE_GenerateGambleInventory places its items with
+    // ItemToInventory(..., bSendUpdate = 0), so they are only queued as
+    // ordinary unit updates - enough when the panel is being opened, not when we
+    // re-roll underneath an already-open one. Queue them exactly the way the
+    // removals above were queued (UNITFLAGEX_ISVENDORITEM is Pre0x9DAnd0x9CPacket's
+    // '8' add-to-shop trigger), then drain the queue again so a later NPC sweep
+    // cannot re-send the same items.
+    D2InventoryStrc* pNewInventory = sunitproxy::GetPlayerProxyInventory(pGame, pPlayer, pNpc);
+    if (pNewInventory) {
+      D2UnitStrc* pNewItem = D2Common::INVENTORY::Inventory::GetFirstItem(pNewInventory);
+      while (pNewItem) {
+        D2UnitStrc* pNewCarried = D2Common::INVENTORY::Inventory::GetCarriedItem(pNewItem);
+        D2UnitStrc* pNextNewItem = D2Common::INVENTORY::Inventory::GetNextItem(pNewItem);
+        if (pNewCarried) {
+          pNewCarried->eUnitFlagsEx |= UNITFLAGEX_ISVENDORITEM;
+          D2Common::INVENTORY::Inventory::UpsertToUpdateList(pNewInventory, pNewCarried);
+        }
+
+        pNewItem = pNextNewItem;
+      }
+    }
+
+    sunitproxy::SendProxyItemsToClient(pGame, pNpc, pPlayer, pClient);
+
+    if (pNewInventory) {
+      D2Common::INVENTORY::Inventory::FreeUpdatesFromInventory(pNewInventory);
+      for (D2UnitStrc* pNewItem = D2Common::INVENTORY::Inventory::GetFirstItem(pNewInventory); pNewItem; pNewItem = D2Common::INVENTORY::Inventory::GetNextItem(pNewItem)) {
+        D2UnitStrc* pNewCarried = D2Common::INVENTORY::Inventory::GetCarriedItem(pNewItem);
+        if (pNewCarried) {
+          pNewCarried->eUnitFlagsEx &= ~UNITFLAGEX_ISVENDORITEM;
+        }
+      }
+    }
+}
+// VP-END [gamble-refresh R237/R241]
+
 // Dispatches an NPC interaction for a player. nMode==0: repair/trade path — registers player interaction, repairs items, and initialises inventory for vendor NPCs (Charsi=0x96, Fara=0xC6, Larzuk=0x203, Halbu=0xFC) if not yet done. nMode!=0 with a personal inventory: registers gamble interaction and validates it via CheckNpcInteraction.
 void __fastcall ProcessNpcAction(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pNpc, int32_t nMode) {
     int nNpcDataIdx;
@@ -1873,8 +1997,8 @@ static void __fastcall HealByPlayerPetsByNPC(::SGAMEDATA * pGame, D2UnitStrc * p
       *(uint8_t*)pbChanged = 1;
     }
 
-    BOOL bRemoved = RemoveCurableStates(pUnit);
-    if (bRemoved) {
+    BOOL BVar1 = RemoveCurableStates(pUnit);
+    if (BVar1) {
       *(uint8_t*)pbChanged = 1;
     }
 
@@ -2133,7 +2257,9 @@ void __fastcall HireMercFromNpc(::SGAMEDATA * pGame, D2UnitStrc * pPlayer, int32
 
       if (pHirelingSlots[nSlot].field5_0xc == 1) {
         D2SCmdQuestDataStrc sPacket;
+#if D2_HARDENED
         memset(&sPacket, 0, sizeof(sPacket));
+#endif
         sPacket.nPacketId = 0x50;
         sPacket.nMessageType = 2;
         sPacket.aPayload[0] = pHirelingSlots[nSlot].nNameStringId;
@@ -2549,6 +2675,15 @@ int __fastcall UseMenu(::SGAMEDATA * pGame, D2UnitStrc * pUnit, eD2QuestState pQ
     }
 
     if (pQState == QUESTSTATE_Step0x02) {
+      // VP-BEGIN [gamble-refresh R237/R241]: the Refresh button sends action 2 (open
+      // gamble) with D2VP_GAMBLE_REFRESH_PARAM in the otherwise-unused params
+      // dword. Retail always sends 0 there, so this cannot fire for a stock
+      // client. Everything below is the retail gamble-open path.
+      if (nGuid == D2VP_GAMBLE_REFRESH_PARAM) {
+        GambleRefresh(pGame, pUnit, pNpc);
+        return 0;
+      }
+      // VP-END [gamble-refresh R237/R241]
       switch ((uint32_t)UnitGetClass(pNpc)) {
         case 0x93:
         case 0xc7:
@@ -2572,7 +2707,9 @@ int __fastcall UseMenu(::SGAMEDATA * pGame, D2UnitStrc * pUnit, eD2QuestState pQ
     if (nNpcClassId == 0x9a) {
       /* Charsi imbues an item */
       D2SCmdItemAcceptStrc sPacket;
+#if D2_HARDENED
       memset(&sPacket, 0, sizeof(sPacket));
+#endif
       sPacket.nPacketId = 0x58;
       sPacket.nUnitGUID = guid;
 
@@ -2674,7 +2811,9 @@ int __fastcall UseMenu(::SGAMEDATA * pGame, D2UnitStrc * pUnit, eD2QuestState pQ
     } else if (nNpcClassId == 0x1ff) {
       /* Larzuk sockets an item */
       D2SCmdItemAcceptStrc sPacket;
+#if D2_HARDENED
       memset(&sPacket, 0, sizeof(sPacket));
+#endif
       sPacket.nPacketId = 0x58;
       sPacket.nUnitGUID = guid;
 
@@ -2760,7 +2899,9 @@ int __fastcall UseMenu(::SGAMEDATA * pGame, D2UnitStrc * pUnit, eD2QuestState pQ
     } else if (nNpcClassId == 0x200) {
       /* Anya personalizes an item */
       D2SCmdItemAcceptStrc sPacket;
+#if D2_HARDENED
       memset(&sPacket, 0, sizeof(sPacket));
+#endif
       sPacket.nPacketId = 0x58;
       sPacket.nUnitGUID = guid;
 

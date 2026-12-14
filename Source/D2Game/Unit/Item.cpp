@@ -442,24 +442,24 @@ BOOL __fastcall HasPendingInventoryUpdates(::SGAMEDATA * pGame, D2UnitStrc * pUn
 }
 
 static void __stdcall ClearBodyLocForPendingCmd(D2UnitStrc * pItem) {
-    uint32_t uResult;
-    uResult = D2Common::ITEMS::Items::CheckItemDataD2ItemCmd(pItem, ITEMCMD_BODYLOC_TAKE_ITEM);
-    if (!uResult) {
-      uResult = D2Common::ITEMS::Items::CheckItemDataD2ItemCmd(pItem, ITEMCMD_INVENTORY_SET_ITEM);
-      if (!uResult) {
+    uint32_t uVar1;
+    uVar1 = D2Common::ITEMS::Items::CheckItemDataD2ItemCmd(pItem, ITEMCMD_BODYLOC_TAKE_ITEM);
+    if (!uVar1) {
+      uVar1 = D2Common::ITEMS::Items::CheckItemDataD2ItemCmd(pItem, ITEMCMD_INVENTORY_SET_ITEM);
+      if (!uVar1) {
         goto LAB_00597ac3;
       }
     }
 
     D2Common::ITEMS::Items::SetBodyLoc(pItem, BODYLOC_NONE);
     LAB_00597ac3:
-    uResult = D2Common::ITEMS::Items::CheckItemDataD2ItemCmd(pItem, ITEMCMD_BODYLOC_EXCHANGE_ITEM);
-    if (!uResult) {
+    uVar1 = D2Common::ITEMS::Items::CheckItemDataD2ItemCmd(pItem, ITEMCMD_BODYLOC_EXCHANGE_ITEM);
+    if (!uVar1) {
       return;
     }
 
-    BOOL bIsTaken = D2Common::ITEMS::Items::CheckItemFlag(pItem, ITEMFLAG_TAKEN, 0x180, ".\\INVENTORY\\InvMode.cpp");
-    if (!bIsTaken) {
+    BOOL BVar2 = D2Common::ITEMS::Items::CheckItemFlag(pItem, ITEMFLAG_TAKEN, 0x180, ".\\INVENTORY\\InvMode.cpp");
+    if (!BVar2) {
       return;
     }
 

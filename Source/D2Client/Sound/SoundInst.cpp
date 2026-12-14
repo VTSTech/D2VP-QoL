@@ -174,12 +174,12 @@ int __fastcall StopSound(int32_t nSoundId) {
 }
 
 int32_t __fastcall IsChannelPlaying(int32_t nSoundGroup) {
-    D2SoundChannelNodeStrc* pChannelNode;
+    D2SoundChannelNodeStrc* pDVar1;
     D2SoundChannelStrc* nChanData;
     int nCount = 0;
-    for (pChannelNode = gpActiveSoundChannelsHead; pChannelNode; pChannelNode = pChannelNode->pNext) {
+    for (pDVar1 = gpActiveSoundChannelsHead; pDVar1; pDVar1 = pDVar1->pNext) {
       D2SoundsTxt* pSoundsTxt;
-      nChanData = pChannelNode->pChannel;
+      nChanData = pDVar1->pChannel;
       pSoundsTxt = SoundHdr::SoundsGetLineBySoundId(nChanData->nSoundId);
       if (pSoundsTxt->nGroupStartIndex == nSoundGroup && nChanData->nPlayMode == 1) {
         nCount++;
@@ -209,19 +209,19 @@ D2SoundChannelStrc * __stdcall SetChannelProperties(int32_t nSoundGroup, intptr_
 // 1.14d mac: 0009711c
 static D2SoundChannelStrc * __stdcall sFindActiveStreamChannel(D2SoundChannelStrc * pExcludeChannel, intptr_t nListKey) {
     D2SoundChannelStrc* nChannelData;
-    D2SoundChannelNodeStrc* pChannelNode = gpActiveSoundChannelsHead;
+    D2SoundChannelNodeStrc* pDVar1 = gpActiveSoundChannelsHead;
     while (true) {
       BOOL bInList;
-      if (!pChannelNode) {
+      if (!pDVar1) {
         return nullptr;
       }
 
-      nChannelData = pChannelNode->pChannel;
+      nChannelData = pDVar1->pChannel;
       if (nChannelData != pExcludeChannel && nChannelData->nPlayMode == 1 && (!nListKey || (bInList = D2Sound::D2SoundUntil::FindInLinkedList(nChannelData->pUnitList, nListKey) , bInList != 0)) && nChannelData->nSoundId >= 0xb76 && nChannelData->nSoundId <= 0x1230) {
         break;
       }
 
-      pChannelNode = pChannelNode->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
     return nChannelData;
@@ -438,18 +438,18 @@ int __fastcall GetSoundChannel(int32_t nSoundId) {
 }
 
 int __stdcall IsMusicPlaying() {
-    D2SoundChannelNodeStrc* pChannelNode = gpActiveSoundChannelsHead;
+    D2SoundChannelNodeStrc* pDVar1 = gpActiveSoundChannelsHead;
     while (true) {
-      if (!pChannelNode) {
+      if (!pDVar1) {
         return 0;
       }
-      if (pChannelNode->pChannel->nPlayMode != 2) {
-        if (pChannelNode->pChannel->nSoundId >= 0xb76 && pChannelNode->pChannel->nSoundId <= 0x1230) {
+      if (pDVar1->pChannel->nPlayMode != 2) {
+        if (pDVar1->pChannel->nSoundId >= 0xb76 && pDVar1->pChannel->nSoundId <= 0x1230) {
           break;
         }
       }
 
-      pChannelNode = pChannelNode->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
     return 1;
@@ -457,18 +457,18 @@ int __stdcall IsMusicPlaying() {
 
 // 1.14d mac: 000967e3
 BOOL __stdcall GetAmbientMusicState() {
-    D2SoundChannelNodeStrc* pChannelNode = gpActiveSoundChannelsHead;
+    D2SoundChannelNodeStrc* pDVar1 = gpActiveSoundChannelsHead;
     while (true) {
-      if (!pChannelNode) {
+      if (!pDVar1) {
         return 0;
       }
-      if (pChannelNode->pChannel->nPlayMode != 2) {
-        if (pChannelNode->pChannel->nSoundId >= 0x1231 && pChannelNode->pChannel->nSoundId <= 0x125a) {
+      if (pDVar1->pChannel->nPlayMode != 2) {
+        if (pDVar1->pChannel->nSoundId >= 0x1231 && pDVar1->pChannel->nSoundId <= 0x125a) {
           break;
         }
       }
 
-      pChannelNode = pChannelNode->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
     return 1;
@@ -498,15 +498,15 @@ void __fastcall SetChannelPriorityByHandle(int nChannelHandle, uint8_t nPriority
       return;
     }
 
-    D2SoundChannelNodeStrc* pChannelNode = gpActiveSoundChannelsHead;
+    D2SoundChannelNodeStrc* pDVar2 = gpActiveSoundChannelsHead;
     do {
-      D2SoundChannelStrc* pChannel = pChannelNode->pChannel;
+      D2SoundChannelStrc* pChannel = pDVar2->pChannel;
       if (pChannel->nChannelHandle == nChannelHandle) {
         pChannel->nPriorityByte = nPriority;
         return;
       }
-      pChannelNode = pChannelNode->pNext;
-    } while (pChannelNode);
+      pDVar2 = pDVar2->pNext;
+    } while (pDVar2);
 }
 
 void __stdcall PauseAll() {
@@ -547,7 +547,7 @@ uint32_t __fastcall GetCurrentMusic(int32_t nSoundId) {
 }
 
 // 1.14d mac: 00097070
-BOOL __fastcall IsChannelAvailable(D2SoundChannelStrc * pChanA, D2SoundChannelStrc * pChanB, int32_t bComparePan, int32_t bCompareTime) {
+D2_INLINE BOOL __fastcall IsChannelAvailable(D2SoundChannelStrc * pChanA, D2SoundChannelStrc * pChanB, int32_t bComparePan, int32_t bCompareTime) {
     if (pChanA->nPriorityByte > pChanB->nPriorityByte) {
       return 1;
     }
@@ -610,7 +610,7 @@ uint32_t __fastcall FindChannelForSound(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 00097012
-void PlayRandomSound() {
+D2_INLINE void PlayRandomSound() {
     if (SoundHdr::GetGlobal3() % 3 == 0) {
       const eD2Sounds nSoundId = _Utils::RollRandomNumber(0xb76, 0x1230);
       SoundPlaySound(nSoundId, nullptr, 0, 0, 0);
@@ -991,18 +991,18 @@ void __fastcall StopUnitSoundByIndex(int32_t nChannelHandle, D2UnitStrc * pUnit,
     }
 
     UNIT::UnitSnd::FreeSfxData(pUnit, nChannelHandle);
-    D2SoundChannelNodeStrc* pChannelNode = gpActiveSoundChannelsHead;
+    D2SoundChannelNodeStrc* pDVar1 = gpActiveSoundChannelsHead;
     while (true) {
-      if (!pChannelNode) {
+      if (!pDVar1) {
         return;
       }
 
-      nChanDataPtr = pChannelNode->pChannel;
+      nChanDataPtr = pDVar1->pChannel;
       if (nChanDataPtr->nChannelHandle == nChannelHandle) {
         break;
       }
 
-      pChannelNode = pChannelNode->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
     D2SoundsTxt* pSoundsTxtLine = SoundHdr::SoundsGetLineBySoundId(nChanDataPtr->nSoundId);
@@ -1064,11 +1064,11 @@ void __fastcall StopById(int32_t nChannelHandle) {
 }
 
 void __fastcall FadeOutMusic(int32_t nSoundId) {
-    D2SoundChannelNodeStrc* pChannelNode;
+    D2SoundChannelNodeStrc* pDVar1;
     D2SoundsTxt* pSoundsTxtLine;
-    for (pChannelNode = gpActiveSoundChannelsHead; pChannelNode; pChannelNode = pChannelNode->pNext) {
+    for (pDVar1 = gpActiveSoundChannelsHead; pDVar1; pDVar1 = pDVar1->pNext) {
       D2SoundChannelStrc* nChanDataPtr;
-      nChanDataPtr = pChannelNode->pChannel;
+      nChanDataPtr = pDVar1->pChannel;
       if (nChanDataPtr->nSoundId == nSoundId) {
         pSoundsTxtLine = SoundHdr::SoundsGetLineBySoundId(nChanDataPtr->nSoundId);
         nChanDataPtr->bStopFlag = 1;
@@ -1101,14 +1101,14 @@ void __stdcall StopMusic() {
 
 // 1.14d mac: 00096685
 void __fastcall SetLeftVolume(int32_t nKeepGroup1, int32_t nKeepGroup2) {
-    D2SoundChannelNodeStrc* pChannelNode;
+    D2SoundChannelNodeStrc* pDVar1;
     D2SoundsTxt* pSoundsTxtLine;
     D2SoundChannelStrc* nChanDataPtr;
-    pChannelNode = gpActiveSoundChannelsHead;
+    pDVar1 = gpActiveSoundChannelsHead;
     if (gpActiveSoundChannelsHead) {
     do {
       int nSoundGroup;
-      nChanDataPtr = pChannelNode->pChannel;
+      nChanDataPtr = pDVar1->pChannel;
       nSoundGroup = SoundHdr::GetSoundGroupStartIndex(nChanDataPtr->nSoundId);
       if (nSoundGroup != nKeepGroup1) {
         nSoundGroup = SoundHdr::GetSoundGroupStartIndex(nChanDataPtr->nSoundId);
@@ -1122,21 +1122,21 @@ void __fastcall SetLeftVolume(int32_t nKeepGroup1, int32_t nKeepGroup2) {
           }
         }
       }
-      pChannelNode = pChannelNode->pNext;
-    } while (pChannelNode);
+      pDVar1 = pDVar1->pNext;
+    } while (pDVar1);
     }
 }
 
 // 1.14d mac: 000966e3
 void __fastcall SetRightVolume(int32_t nKeepGroup1, int32_t nKeepGroup2) {
-    D2SoundChannelNodeStrc* pChannelNode;
+    D2SoundChannelNodeStrc* pDVar1;
     D2SoundsTxt* pSoundsTxtLine;
     D2SoundChannelStrc* nChanDataPtr;
-    pChannelNode = gpActiveSoundChannelsHead;
+    pDVar1 = gpActiveSoundChannelsHead;
     if (gpActiveSoundChannelsHead) {
     do {
       int nSoundGroup;
-      nChanDataPtr = pChannelNode->pChannel;
+      nChanDataPtr = pDVar1->pChannel;
       nSoundGroup = SoundHdr::GetSoundGroupStartIndex(nChanDataPtr->nSoundId);
       if (nSoundGroup != nKeepGroup1) {
         nSoundGroup = SoundHdr::GetSoundGroupStartIndex(nChanDataPtr->nSoundId);
@@ -1150,18 +1150,18 @@ void __fastcall SetRightVolume(int32_t nKeepGroup1, int32_t nKeepGroup2) {
           }
         }
       }
-      pChannelNode = pChannelNode->pNext;
-    } while (pChannelNode);
+      pDVar1 = pDVar1->pNext;
+    } while (pDVar1);
     }
 }
 
 // 1.14d mac: 00096743
 void __stdcall DebugPrintChannels() {
-    D2SoundChannelNodeStrc* pChannelNode;
+    D2SoundChannelNodeStrc* pDVar1;
     D2SoundsTxt* pSoundsTxtLine;
-    for (pChannelNode = gpActiveSoundChannelsHead; pChannelNode; pChannelNode = pChannelNode->pNext) {
+    for (pDVar1 = gpActiveSoundChannelsHead; pDVar1; pDVar1 = pDVar1->pNext) {
       D2SoundChannelStrc* nChanDataPtr;
-      nChanDataPtr = pChannelNode->pChannel;
+      nChanDataPtr = pDVar1->pChannel;
       if (nChanDataPtr->nSoundId >= 0xb76 && nChanDataPtr->nSoundId <= 0x1230) {
         pSoundsTxtLine = SoundHdr::SoundsGetLineBySoundId(nChanDataPtr->nSoundId);
         nChanDataPtr->bStopFlag = 1;

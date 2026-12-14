@@ -427,30 +427,30 @@ void __stdcall DrawCash() {
 
 // 1.14d mac: 000fa3f3
 BOOL __stdcall NPCShopIsRepairTabActive() {
-    D2UnitStrc* pUnit;
+    D2UnitStrc* pDVar1;
     if (gnPlayerCashDisplay == 3) {
       return 0;
     }
     if (gnPlayerCashDisplay == 2) {
-      pUnit = UNIT::Player::GetPlayerUnitUI();
-      if (pUnit) {
-        D2InventoryStrc* t2_c0 = pUnit->pInventory;
-        pUnit = D2Common::INVENTORY::Inventory::INVENTORYGetHandItem(t2_c0);
+      pDVar1 = UNIT::Player::GetPlayerUnitUI();
+      if (pDVar1) {
+        D2InventoryStrc* t2_c0 = pDVar1->pInventory;
+        pDVar1 = D2Common::INVENTORY::Inventory::INVENTORYGetHandItem(t2_c0);
       } else {
-        pUnit = 0;
+        pDVar1 = 0;
       }
 
-      Cursor::ItemSetItemOnHand(pUnit);
+      Cursor::ItemSetItemOnHand(pDVar1);
     }
 
     Sound::SoundPlaySound(SOUND_CURSOR_PASS, nullptr, 0, 0, 0);
     if (!UseItem::nHoradricCubeUIState) {
       int nUnitType;
-      pUnit = UNIT::Player::GetPlayerUnitUI();
-      if (!pUnit) {
+      pDVar1 = UNIT::Player::GetPlayerUnitUI();
+      if (!pDVar1) {
         nUnitType = -1;
       } else {
-        nUnitType = UnitGetId(pUnit);
+        nUnitType = UnitGetId(pDVar1);
       }
 
       GAME::Msg::D2GSSendIntIntIntInt(0x44, nUnitType, gnNpcShopActiveTab, 0, 2);

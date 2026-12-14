@@ -17,7 +17,7 @@ static_assert(sizeof(void*) != 4 || sizeof(D2PathPointStrc) == 0x4, "D2PathPoint
 namespace D2Common::Drlg::Path {
 
 // Computes the squared Euclidean distance between two packed (X|Y) coordinates. Returns dx*dx + dy*dy. No callers found - likely referenced via function pointer table or dead code.
-int32_t __stdcall GetSquaredDistancePacked(uint32_t nPackedA, uint32_t nPackedB) {
+D2_INLINE int32_t __stdcall GetSquaredDistancePacked(uint32_t nPackedA, uint32_t nPackedB) {
     int nDeltaX = (uint16_t)nPackedA - (uint16_t)nPackedB;
     int nDeltaY = (nPackedA >> 0x10) - (nPackedB >> 0x10);
     return nDeltaY * nDeltaY + nDeltaX * nDeltaX;
@@ -131,7 +131,7 @@ static int32_t __stdcall sBuildBresenhamPointList(D2PathPointStrc tStart, D2Path
 }
 
 // Direction (0-7, -1 for none) from the source to an adjacent destination: the 3x3 table at 0x6F1E18 indexed 4 + dy*3 + dx. No callers found - likely used via function pointer.
-uint32_t __stdcall GetDirectionLookupFromPacked(uint32_t nSrcPacked, uint32_t nDstPacked) {
+D2_INLINE uint32_t __stdcall GetDirectionLookupFromPacked(uint32_t nSrcPacked, uint32_t nDstPacked) {
     return gaPathDirectionLookupTable[4 + ((int)(nDstPacked >> 0x10) - (int)(nSrcPacked >> 0x10)) * 3 + ((int)(uint16_t)nDstPacked - (int)(uint16_t)nSrcPacked)];
 }
 
@@ -202,11 +202,11 @@ static void SwapPoints(D2PathPointStrc * pPointA, D2PathPointStrc * pPointB) {
 // Inserts a set of waypoints from a path node into the main waypoint buffer at a given index. Uses memmove to shift existing data and memcpy to copy the new points. Updates the insertion index and total count.
 static void __stdcall sInsertWaypointsIntoBuffer(int32_t nInsertIdx, D2PathPointStrc * nWaypointBuf, int * pnCurIndex, int * pnPointCount, D2DrlgPathScannerStrc * pScanNode) {
     int nInsertCount = *pnCurIndex - nInsertIdx - 1 + pScanNode->nWaypointCount;
-    int nInsertEnd = nInsertCount + nInsertIdx;
-    memmove(nWaypointBuf + nInsertEnd + 1, nWaypointBuf + nInsertIdx + 1, (*pnPointCount - nInsertIdx) * sizeof(D2PathPointStrc) - sizeof(D2PathPointStrc));
+    int iVar1 = nInsertCount + nInsertIdx;
+    memmove(nWaypointBuf + iVar1 + 1, nWaypointBuf + nInsertIdx + 1, (*pnPointCount - nInsertIdx) * sizeof(D2PathPointStrc) - sizeof(D2PathPointStrc));
     memcpy(nWaypointBuf + *pnCurIndex, pScanNode->anWaypoints, pScanNode->nWaypointCount * sizeof(D2PathPointStrc));
     *pnPointCount += nInsertCount;
-    *pnCurIndex = nInsertEnd + 1;
+    *pnCurIndex = iVar1 + 1;
 }
 
 // Main pathfinding function for PathTypeFunc_15. Uses a dual-scanner approach: two independent directional scanners advance from the start toward the path endpoints. Handles loop detection, waypoint insertion, and selects the better of the two scan results based on squared distance to the target. Returns the best path length found.

@@ -17,6 +17,7 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: camera-zoom R156 zoom read-point
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -237,6 +238,21 @@ static int32_t * gpPerspectiveLookupTable = 0; D2_STATIC_GUARD(gpPerspectiveLook
 namespace D2Glide::Renderer::Glide {
 
 // @sourcefile .\Src\glPerspective.cpp
+
+// VP-BEGIN [camera-zoom R156]: the Glide zoom read-point - mirror of the D3D
+// helpers (Direct3D.cpp). Factor = the published 8.8 world scale while the
+// world-phase bracket (ViewDraw2) is open, retail 0x100 otherwise - UI
+// phase, panels, cursor and out-of-game scenes are exempt by construction.
+// TU-private statics: the fork monolith defined them once; the upstream
+// per-TU split needs a copy in each TU with zoom call sites.
+static uint32_t RENDERER_GLIDE_VPZoomFactor() {
+    if (!D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+      return 0x100;
+    }
+    return (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+}
+// VP-END [camera-zoom R156]
+
 void __stdcall AllocPerspectiveLUT() {
     gpPerspectiveLookupTable = (int32_t*)D2_ALLOC_AT(0x8000, ".\\Src\\glPerspective.cpp", 0x38);
 }
@@ -292,6 +308,22 @@ void __fastcall AdjustPerspectivePosition(int32_t nPosX, int32_t nPosY, int32_t 
     int nPerspScale = gpPerspectiveLookupTable[((nDepth * 0x376 + nHeight * 0x200) >> 0x14) - 0x1000 & 0x1fff];
     *pXAdjust = ((nDeltaY - nDeltaX) * nPerspScale * 0x2d4 >> 0x14) + RENDERER_nWindowWidth / 2;
     *pYAdjust = ((nHeight * 0x376 - nDepth * 0x200 >> 10) * nPerspScale >> 0x14) - 0x20 + RENDERER_nWindowHeight / 2;
+    // VP-BEGIN [camera-zoom R156]: scale the projected screen offsets about
+    // this funnel's own anchor (W/2, H/2 - 0x20) - mirror of the D3D
+    // AdjustPerspectivePosition edit. Every perspective layer projects
+    // through here during the world pass - floor/roof light grids,
+    // wall/shadow fans, unit sprite quads, shadows and weather - so positions
+    // AND fan/quad geometry scale in one place. World-phase gated: the same
+    // funnel also serves input-side math outside the bracket (hit rects),
+    // which stays retail for the cursor inverse to map into.
+    uint32_t nVPZoomFactor = RENDERER_GLIDE_VPZoomFactor();
+    if (nVPZoomFactor != 0x100) {
+      int nVPAnchorX = RENDERER_nWindowWidth / 2;
+      int nVPAnchorY = RENDERER_nWindowHeight / 2 - 0x20;
+      *pXAdjust = nVPAnchorX + (*pXAdjust - nVPAnchorX) * (int)nVPZoomFactor / 0x100;
+      *pYAdjust = nVPAnchorY + (*pYAdjust - nVPAnchorY) * (int)nVPZoomFactor / 0x100;
+    }
+    // VP-END [camera-zoom R156]
 }
 
 void __fastcall PerspectiveScalePosition(int32_t nPosX, int32_t nPosY, int32_t nAngle, int * pXAdjust, int * pYAdjust, BOOL bOrder) {
@@ -304,6 +336,21 @@ void __fastcall PerspectiveScalePosition(int32_t nPosX, int32_t nPosY, int32_t n
     const int nYOffset = nScaledDepth * nPerspFactor >> 0x14;
     *pXAdjust = ((nDeltaY - nDeltaX) * nPerspFactor * 0x2d4 >> 0x14) + RENDERER_nWindowWidth / 2;
     *pYAdjust = nYOffset + RENDERER_nWindowHeight / 2 - 0x10;
+    // VP-BEGIN [camera-zoom R156]: scale this funnel's output about its own
+    // anchor (W/2, H/2 - 0x10) - mirror of the D3D PerspectiveScalePosition
+    // edit. gnGlidePerspectiveScale (the depth sprite-size factor) is
+    // deliberately NOT zoomed: it is read outside the world bracket too
+    // (stale between frames), so folding the factor in would leak the zoom
+    // onto UI quads. v1: depth-shrink quads keep retail size, positions
+    // scale (plans/CAMERA-ZOOM-PLAN.md).
+    uint32_t nVPZoomFactor = RENDERER_GLIDE_VPZoomFactor();
+    if (nVPZoomFactor != 0x100) {
+      int nVPAnchorX = RENDERER_nWindowWidth / 2;
+      int nVPAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+      *pXAdjust = nVPAnchorX + (*pXAdjust - nVPAnchorX) * (int)nVPZoomFactor / 0x100;
+      *pYAdjust = nVPAnchorY + (*pYAdjust - nVPAnchorY) * (int)nVPZoomFactor / 0x100;
+    }
+    // VP-END [camera-zoom R156]
     const int nScaleDelta = nYOffset - ((nScaledDepth + 0x37400) * gpPerspectiveLookupTable[nLookupIdx - 0xf80 & 0x1fff] >> 0x14);
     if (bOrder) {
       gnGlidePerspectiveScale = nScaleDelta * 0x4cc >> 10;

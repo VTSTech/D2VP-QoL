@@ -200,7 +200,7 @@ static uint32_t __stdcall WeatherApproximateDistanceCustomCC(uint32_t nDeltaX, u
 // The same approximation as an inline helper. sApplyStaticLightWithShadow has this body expanded in place
 // (abs, abs, compare, the two weighted sums), while sApplyPointLight calls the out-of-line copy above.
 // One inline function would have VC8 expand it in both.
-static uint32_t LIGHTMAP_ApproximateDistance(uint32_t nDeltaX, uint32_t nDeltaY) {
+static D2_INLINE uint32_t LIGHTMAP_ApproximateDistance(uint32_t nDeltaX, uint32_t nDeltaY) {
     int nAbsX = (uint32_t)abs((int)nDeltaX);
     int nAbsY = (uint32_t)abs((int)nDeltaY);
     if (nAbsX >= nAbsY) {
@@ -375,18 +375,18 @@ void __fastcall FreeLightMap(D2LightMapStrc * pLightMap) {
     }
 
     D2LightMapStrc* pPrevLightMap = 0;
-    D2LightMapStrc* pCurLightMap = gpLightMap;
+    D2LightMapStrc* pDVar1 = gpLightMap;
     do {
-      if (pCurLightMap) {
-        if (pCurLightMap == pLightMap) {
-          if (!pCurLightMap) {
+      if (pDVar1) {
+        if (pDVar1 == pLightMap) {
+          if (!pDVar1) {
             Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x17a);
             exit(-1);
           }
           if (pPrevLightMap) {
-            pPrevLightMap->pPrev = pCurLightMap->pPrev;
+            pPrevLightMap->pPrev = pDVar1->pPrev;
           } else {
-            gpLightMap = pCurLightMap->pPrev;
+            gpLightMap = pDVar1->pPrev;
           }
           if (pLightMap->pPixelMap) {
             D2_FREE_AT(pLightMap->pPixelMap, ".\\DRAW\\dLightMap.cpp", 0x181);
@@ -397,8 +397,8 @@ void __fastcall FreeLightMap(D2LightMapStrc * pLightMap) {
           return;
         }
 
-        pPrevLightMap = pCurLightMap;
-        pCurLightMap = pCurLightMap->pPrev;
+        pPrevLightMap = pDVar1;
+        pDVar1 = pDVar1->pPrev;
       } else {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x17a);
         exit(-1);

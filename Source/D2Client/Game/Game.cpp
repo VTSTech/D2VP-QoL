@@ -21,6 +21,7 @@
 #include "Source/D2Client/Game/RosterPets.h"
 #include "Source/D2Client/Game/SCmd.h"
 #include "Source/D2Client/Game/Select.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: fork feature hooks (alt-toggle / camera-zoom / wide-UI)
 #include "Source/D2Client/Game/View.h"
 #include "Source/D2Client/Message.h"
 #include "Source/D2Client/Sound/SoundHdr.h"
@@ -47,6 +48,7 @@
 #include "Source/D2Sound/D2Sound.h"
 #include "Source/D2Win/D2Win.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // [VP sync12] camera-zoom publish points
 #include "Source/globals/globals.h"
 #include "Source/D2Client/D2Client.globals.h"
 #include "Source/D2Multi/Src/ChatDlg.h"
@@ -220,52 +222,52 @@ static D2ClientTimerStrc gLoadTimerDurationMs = {}; D2_STATIC_GUARD(gLoadTimerDu
 namespace D2Client::GAME::Game {
 
 void __fastcall TSIntrusiveListClear(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear2(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear3(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear4(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear5(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear6(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear7(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __stdcall SetAppModeContinue() {
@@ -405,10 +407,10 @@ void __stdcall ProcessQueuedPrimaryClick() {
     }
 
     gnQueuedPrimaryClickX = 1;
-    D2UnitStrc* pPlayerUnit = UNIT::Player::GetPlayerUnitUI();
+    D2UnitStrc* pDVar1 = UNIT::Player::GetPlayerUnitUI();
     uint32_t dwClickFlags = GetMouseClickFlags();
     uint16_t mouseEventFlags = (uint16_t)dwClickFlags;
-    if (!(pPlayerUnit && UnitGetType(pPlayerUnit) == UNIT_PLAYER)) {
+    if (!(pDVar1 && UnitGetType(pDVar1) == UNIT_PLAYER)) {
       return;
     }
 
@@ -672,7 +674,17 @@ void __stdcall HandleMouseButtonEvent(D2UIMouseMsgStrc * pMouseEvent) {
     SHORT keyState;
     _Message::gnLastMouseButtonEventType = (uint32_t)pMouseEvent->nWParam;
     if (pMouseEvent->nWParam) {
-      UI::ui::SetUIFlag(UI_HOLDALT, UI_RESET, 0);
+      // [vanilla-plus alt-toggle] This non-zero-event branch (message code
+      // 0x1c registration) fires on clicks AND app-activation. Vanilla uses
+      // it to clear Alt labels on click-while-holding. In toggle mode the
+      // flag converges to the latch instead: latched labels survive clicks,
+      // and an activation after a stuck Alt (lost keyup across alt-tab)
+      // heals to a sane state in both directions.
+      if (ALTTOGGLE_Active()) {
+        UI::ui::SetUIFlag(UI_HOLDALT, ALTTOGGLE_Latched() ? UI_SET : UI_RESET, 0);
+      } else {
+        UI::ui::SetUIFlag(UI_HOLDALT, UI_RESET, 0);
+      }
       gClickModifierDown = 0;
       Select::ClearSelectedUnit();
       D2Win::Src::D2WinPalette::SetPaletteIndex(0);
@@ -709,8 +721,8 @@ void __stdcall CheckAutomapCenterOnLoad() {
       return;
     }
 
-    BOOL bPanelsClosed = UI::ui::CloseActivePanels(0, 1);
-    if (bPanelsClosed) {
+    BOOL BVar1 = UI::ui::CloseActivePanels(0, 1);
+    if (BVar1) {
       return;
     }
 
@@ -867,13 +879,13 @@ int __stdcall GetCurrentLevelBlankScreen() {
     }
 
     eD2LevelId eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
-    D2LevelsTxt* pLevelsTxt = D2Common::DATATBLS::LvlTbls::LevelsGetLine(eLevel);
-    if (!pLevelsTxt) {
+    D2LevelsTxt* pDVar1 = D2Common::DATATBLS::LvlTbls::LevelsGetLine(eLevel);
+    if (!pDVar1) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x5de);
       exit(-1);
     }
 
-    return pLevelsTxt->BlankScreen;
+    return pDVar1->BlankScreen;
 }
 
 // Main render entry point. Called per-frame from GameLoopFrame.
@@ -902,6 +914,22 @@ void __fastcall InGameDraw(int32_t bSkipCursor) {
     myCenterX = D2Common::Units::GetScreenX(pUnit) - (tViewRect.nRight - tViewRect.nLeft) / 2;
     myCenterY = D2Common::Units::GetScreenY(pUnit) - (tViewRect.nBottom - tViewRect.nTop) / 2;
     View::ShakeAdjustCenterByShake(&myCenterX, &myCenterY);
+    // VP-BEGIN [unlock-fps-interp R143]: the top-down camera glides - the
+    // player's render offset (two-sample alpha between the 25 Hz sim
+    // positions) added to the center so the camera scrolls at the present
+    // rate. Perspective keeps the retail center (the camera is the warp
+    // origin there, which glides on its own in View.cpp); gliding both
+    // would skew the walk window. Gate/interp off: offsets 0, retail.
+    {
+      int nVpInterpDx = 0;
+      int nVpInterpDy = 0;
+      if (!D2gfx::D2GFX::IsPerspectiveActive()) {
+        UNLOCKFPS_GetPlayerRenderOffset(&nVpInterpDx, &nVpInterpDy);
+      }
+      myCenterX += nVpInterpDx;
+      myCenterY += nVpInterpDy;
+    }
+    // VP-END [unlock-fps-interp R143]
     if (gnLastCameraWorldX != -1 || gnLastCameraWorldY != -1) {
       gnCameraWorldDeltaX = myCenterX - gnLastCameraWorldX;
       gnCameraWorldDeltaY = myCenterY - gnLastCameraWorldY;
@@ -924,10 +952,37 @@ void __fastcall InGameDraw(int32_t bSkipCursor) {
 
     D2Win::Src::D2WinPalette::DrawSetOrReloadPalleteMain();
     UI::Path::DrawUpdateMouseWorldOffsets();
+    // VP-BEGIN [camera-zoom R155]: per-frame poll - gate hot-read, non-D3D
+    // clamp, Z edge poll, factor publish - runs every in-game frame right
+    // before the world pass it feeds (plans/CAMERA-ZOOM-PLAN.md).
+    VANILLAPLUS_CameraZoomFrame();
+    // VP-END [camera-zoom R155]
     uint32_t eBorderType = UI::Path::DrawGetTypeOfBorder();
-    if (eBorderType != 3) {
+    // VP-BEGIN [issue #26 / R94]: wide-UI layouts draw the world with both
+    // panels open too. Retail skips the whole ViewDraw2 pass for border 3
+    // because at 640x480/800x600 the two panels cover the window edge to
+    // edge - nothing of the world is visible, so the pass is a pure
+    // fill-rate save. The 800-class UI floats 240 px inboard at 1280x720,
+    // so the outer strips still show world; with the pass skipped they
+    // rendered as the untouched black backbuffer on EVERY renderer and with
+    // perspective on AND off (issue #26: "Both panels. all black outside of
+    // panel", still black after R93). R93 already made GAMEVIEW_PrepareScene
+    // build the border-3 scene list on wide layouts - this re-opens the draw
+    // pass that consumes that list (underfloor/floors/shadows/walls/roofs
+    // all gate on the pass mask the build sets). Retail modes keep the skip.
+    if (eBorderType != 3 || VPRES_IsWideLayoutMode(D2gfx::D2GFX::GetResolutionMode())) {
+      // VP-BEGIN [camera-zoom R155] the world-phase bracket - the renderer scales
+      // only while this flag is open, so the world pass scales and the UI
+      // phase below (DrawUI, cursor) stays 1:1 by construction. Input and
+      // selection run outside this bracket and see retail geometry; the
+      // cursor inverse (VANILLAPLUS_CameraZoomUnproject) maps the pixel back
+      // into that space.
+      D2gfx::D2GFX::SetCameraZoomWorldPass(1);
       View::ViewDraw2(D2GameView);
+      D2gfx::D2GFX::SetCameraZoomWorldPass(0);
+      // VP-END [camera-zoom R155]
     }
+    // VP-END [issue #26 / R94]
 
     UI::Draw::DrawUI(D2GameView);
     D2Win::Src::D2WinMain::RendererDrawOutOfGameScene();
@@ -2486,17 +2541,17 @@ void __stdcall ShowEndGameCutscene() {
 }
 
 void __fastcall TSIntrusiveListClear8(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear9(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 // Client network timeout checks; triggers ConnectionRefused on long waits or failed connects.
@@ -2668,15 +2723,44 @@ uint32_t __stdcall GameLoopFrame(uint32_t dwUnused) {
         D2Sound::Src::D2SoundSmp::SetGlobalVolume(0xff);
       }
 
-      if (!gnFrameSkipCounter) {
+      if (didClientLoop) {
+        // VP: [unlock-fps-interp R143.2] two-sample snapshot BEFORE the draw.
+        // R143.1 took it after the present block, so on a tick+present
+        // iteration the draw read the live post-tick position while the
+        // prev/cur pair still described the previous segment: renderPos
+        // leapt a full tick forward (offset ~0 on the live base) and was
+        // pulled back the next present - a sawtooth at the tick rate, the
+        // "still jittery at 1" field report. Consumers draw at the live
+        // GetTargetX/Y, so the pair must be caught up to what the draw is
+        // about to read, every iteration, before any consumer can ask for
+        // the frame offset. No-op when the gate is off (two int reads).
+        UNLOCKFPS_NoteClientTick();
+      }
+      // VP-BEGIN [unlock-fps R142]: presentation-FPS unlock (FEATURES.md row
+      // 17). With [features] unlock_fps=1 the draw moves onto the 60 Hz
+      // present pacer (UNLOCKFPS_ShouldPresent - skip-never-queue); the tick
+      // gate (gnFrameSkipCounter) keeps its tick-side meaning above and the
+      // sim stays 25 Hz byte-exact (the pacer never touches the tick paths).
+      // Gate off: bVpPacedPresent = FALSE and UNLOCKFPS_Active() = 0, so
+      // both branches below reduce to the retail block, byte-for-byte.
+      int nVpUnlockActive = UNLOCKFPS_Active();
+      BOOL bVpPacedPresent = nVpUnlockActive ? UNLOCKFPS_ShouldPresent() : FALSE;
+      if (bVpPacedPresent || (!nVpUnlockActive && !gnFrameSkipCounter)) {
         if (UNIT::CUnit::GetCurrentRoom()) {
           gClientGameData.CurrentDrawFunction(0);
           gClientGameData.gnFramesDrawnCounter++;
           gClientGameData.framesDrawn++;
+          if (bVpPacedPresent) {
+            UNLOCKFPS_NotePresent();
+          }
         }
-      } else if (didTick) {
+      } else if (didTick && !nVpUnlockActive) {
+        // Under the pacer the present decision is the pacer's, so the
+        // "tick window without a draw" counter only keeps its retail
+        // meaning when the retail gate owns the draw.
         gClientGameData.framesSkipped++;
       }
+      // VP-END [unlock-fps R142]
 
       if (didClientLoop) {
         D2Client::Sound::SoundHdr::DrawAfterDraw();
@@ -3061,10 +3145,10 @@ void __fastcall Unknown10(D2IniConfigStrc * pIni) {
 }
 
 void __fastcall TSIntrusiveListClear10(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 // JMP thunk
@@ -3074,24 +3158,24 @@ void __stdcall CheckAutomapCenterOnLoadThunk() {
 }
 
 void __fastcall TSIntrusiveListClear11(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear12(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear13(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 ::CELLIST * __fastcall ConstructCelList(::CELLIST * pCellList) {
@@ -3109,17 +3193,17 @@ void __fastcall TSIntrusiveListClear13(StormLinkedListStrc * pListHead) {
 }
 
 void __fastcall TSIntrusiveListClear14(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 void __fastcall TSIntrusiveListClear15(StormLinkedListStrc * pListHead) {
-    StormLinkStrc* pHeadLink = &pListHead->head;
-    pHeadLink->pPrevLink = pHeadLink;
+    StormLinkStrc* pSVar1 = &pListHead->head;
+    pSVar1->pPrevLink = pSVar1;
     pListHead->nLinkOffset = 0;
-    pListHead->head.pNext = ~(uintptr_t)pHeadLink;
+    pListHead->head.pNext = ~(uintptr_t)pSVar1;
 }
 
 static void * keep_0044c100 = (0 ? (InputIsPointInLeftPanel(*(int32_t *)0, *(int32_t *)0), (void *)0) : (void *)0);

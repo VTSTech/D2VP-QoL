@@ -13,7 +13,7 @@
 #if !defined(_WIN32) && D2_MAC_CARBON && D2_ARCH_PPC
 
 #include <stdint.h>
-#include "Redivivus/Platform/MacClassic/MacClassicRave.h"
+#include "D2VP/Platform/MacClassic/MacClassicRave.h"
 
 // One cache entry, 0x30 bytes (CD2Textures allocates 0x800 of them).
 struct D2TextureNodeStrc {

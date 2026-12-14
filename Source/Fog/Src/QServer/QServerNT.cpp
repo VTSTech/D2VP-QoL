@@ -544,14 +544,14 @@ int __fastcall PumpIoCompletionQueues(D2QServerStrc * pQServer, uint32_t dwTimeo
     }
 
     int nWorkerIndex = 0;
-    SOCKET* pListenSocket = pQServer->aListenSockets;
+    SOCKET* pSVar1 = pQServer->aListenSockets;
     do {
-      if (*pListenSocket != -1) {
+      if (*pSVar1 != -1) {
         NTRdQ(pQServer, nWorkerIndex, dwTimeoutMs);
       }
 
       nWorkerIndex++;
-      pListenSocket++;
+      pSVar1++;
     } while (nWorkerIndex < 4);
 
     return 1;
@@ -648,8 +648,8 @@ SOCKET __fastcall CreateSocketLocal(D2QServerStrc * pQServer, int nPort) {
       return 0;
     }
 
-    SOCKET hSocket = QServerNT::QSNTInit(pQServer, nPort);
-    return hSocket;
+    SOCKET SVar1 = QServerNT::QSNTInit(pQServer, nPort);
+    return SVar1;
 }
 
 static void * keep_006c2810 = (0 ? (PopAndFreeCompletedSendPacket(*(D2QServerClientConnectionStrc * *)0), (void *)0) : (void *)0);

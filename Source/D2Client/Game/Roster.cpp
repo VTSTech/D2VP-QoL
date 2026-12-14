@@ -291,19 +291,19 @@ D2RosterStrc * SortPlayersByLevel() {
 }
 
 D2RosterPartyListStrc * __fastcall FindPartyList(uint16_t nPartyId) {
-    D2RosterPartyListStrc* pParty = pRosterPartyList;
+    D2RosterPartyListStrc* pDVar1 = pRosterPartyList;
     while (true) {
-      if (!pParty) {
+      if (!pDVar1) {
         return nullptr;
       }
-      if (pParty->nPartyId == nPartyId) {
+      if (pDVar1->nPartyId == nPartyId) {
         break;
       }
 
-      pParty = pParty->pNext;
+      pDVar1 = pDVar1->pNext;
     }
 
-    return pParty;
+    return pDVar1;
 }
 
 // @sourcefile .\GAME\Roster.cpp
@@ -563,20 +563,20 @@ uint16_t __fastcall GetRosterGuildFlags(D2RosterStrc * pRoster) {
     return pRoster->nGuildFlags;
 }
 
-int __fastcall GetRosterGuildTag(int pRoster) {
-    if (!pRoster) {
+int __fastcall GetRosterGuildTag(int param_1) {
+    if (!param_1) {
       return 0;
     }
 
-    return pRoster + 0x46;
+    return param_1 + 0x46;
 }
 
-int __fastcall GetRosterGuildName(int pRoster) {
-    if (!pRoster) {
+int __fastcall GetRosterGuildName(int param_1) {
+    if (!param_1) {
       return 0;
     }
 
-    return pRoster + 0x4a;
+    return param_1 + 0x4a;
 }
 
 // Returns arena score from roster entry field 0x18. Returns 0 if roster is null.
@@ -666,7 +666,7 @@ uint32_t __fastcall GetListenFlag(D2RosterStrc * pRoster) {
 }
 
 // 1.14d mac: 00075682
-uint32_t __fastcall GetMuteFlag(D2RosterStrc * pRoster) {
+D2_INLINE uint32_t __fastcall GetMuteFlag(D2RosterStrc * pRoster) {
     if (pRoster) {
       D2UnitStrc* pPlayer = UNIT::Player::GetPlayerUnitUI();
       return UNIT::PlayerList::GetFlag(!pPlayer ? -1 : UnitGetId(pPlayer), pRoster->nRosterGUID, 4);

@@ -14,7 +14,9 @@
 #include "Source/D2Common/D2UnitStrc.h"
 #include "Source/D2Game/D2Game.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: [camera-zoom R155] world-pass factor read-point
 #include "Source/D2Client/D2Client.globals.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [R95/R117-R121] wide-view floor walk + no-panel-shift
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Headers/D2UnitAccess.h"
 
@@ -137,6 +139,17 @@ static void __stdcall sGetIntensityFlagsForTile(int32_t nTileX, int32_t nTileY, 
 
 // Fills a 6×6 grid of D2GfxLightExStrc entries with full-white (RGB 0xFF, intensity 0xFF) light positions for roof/ortho lighting. When bBorderOnly is set, only the border cells are written. nSplitSide (1=left, 2=right) shifts nScreenX by ±ScreenSizeX/4 for split-screen support. Each cell position is computed from the (col, row) index and the base screen coords.
 static void __stdcall sCalcRoofLightGridOrtho(int32_t nScreenX, int32_t nScreenY, int32_t bBorderOnly, D2GfxLightExStrc * pLightEntry, int32_t nSplitSide) {
+    // VP-BEGIN [camera-zoom R155]: top-down floor light grid. These cell
+    // positions ARE the ground-tile quads' vertex positions (DrawGroundTile
+    // writes them straight into the floor VB), so scaling them here scales
+    // the top-down floor about the player anchor. Perspective mode scales
+    // through the AdjustPerspectivePosition funnel instead. World-phase
+    // gated; factor 1.0 = byte-for-byte retail.
+    uint32_t nVPZoomFactor = 0x100;
+    if (D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+        nVPZoomFactor = (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+    }
+    // VP-END [camera-zoom R155]
     switch (nSplitSide) {
       case 1:
         nScreenX -= UI::ui::ScreenSizeX / 4;
@@ -153,6 +166,13 @@ static void __stdcall sCalcRoofLightGridOrtho(int32_t nScreenX, int32_t nScreenY
           pLightEntry->sLight.nIntensity = 0xff;
           pLightEntry->nX = 16 * (nColX - nRowY) + nScreenX;
           pLightEntry->nY = nScreenY + 8 * (nColX + nRowY);
+          // VP: [camera-zoom R155] scale the cell about the player's screen
+          // anchor (the Draw.cpp MouseOffsets anchor; matches the renderer
+          // sites and the cursor inverse).
+          if (nVPZoomFactor != 0x100) {
+            pLightEntry->nX = UI::ui::ScreenSizeX / 2 + (pLightEntry->nX - UI::ui::ScreenSizeX / 2) * (int)nVPZoomFactor / 0x100;
+            pLightEntry->nY = UI::Inv::ScreenSizeY / 2 - 0x10 + (pLightEntry->nY - (UI::Inv::ScreenSizeY / 2 - 0x10)) * (int)nVPZoomFactor / 0x100;
+          }
           pLightEntry->sLight.nRed = 0xff;
           pLightEntry->sLight.nBlue = 0xff;
           pLightEntry->sLight.nGreen = 0xff;
@@ -166,6 +186,13 @@ static void __stdcall sCalcRoofLightGridOrtho(int32_t nScreenX, int32_t nScreenY
 // Populates a 6×6 grid of D2GfxLightExStrc entries for orthographic roof lighting. Reads the act's ambient light intensity and RGB color via DrlgEnvGetIntensityFromAct / DrlgEnvGetLightColorFromAct. Adjusts nScreenX by ±ScreenSizeX/4 for split-screen sides (nSplitSide 1/2). For each grid cell (skipping interior cells when bBorderOnly), sets screen-space X/Y position and either samples dynamic light (outdoor: DrawCoordIsInCoord) or fills with the flat ambient color (indoor). Output is written into the pParam array.
 // 1.14d mac: 000601b5
 void __stdcall CalcRoofLightOrtho(D2GfxLightExStrc * pLightGrid, int32_t nScreenX, int32_t nScreenY, int32_t nTileX, int32_t nTileY, int32_t nIndoorFlag, int32_t nSplitSide, int32_t bBorderOnly) {
+    // VP-BEGIN [camera-zoom R155]: top-down roof light grid - mirror of the
+    // floor grid above (these cell positions are the roof quads' vertices).
+    uint32_t nVPZoomFactor = 0x100;
+    if (D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+        nVPZoomFactor = (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+    }
+    // VP-END [camera-zoom R155]
     const uint8_t nIntensity = D2Common::Environment::DrlgEnvGetIntensityFromAct(Game::sgpDrlgAct);
     D2GfxLightExStrc* pCurLight = pLightGrid;
     switch (nSplitSide) {
@@ -187,6 +214,12 @@ void __stdcall CalcRoofLightOrtho(D2GfxLightExStrc * pLightGrid, int32_t nScreen
         if (!bBorderOnly || !nCol && !nRow || nCol == 5 && !nRow || nCol == 5 && nRow == 5 || !nCol && nRow == 5) {
           pCurLight->nX = ((nCol - nRow) << 4) + nScreenX;
           pCurLight->nY = nScreenY + ((nCol + nRow) << 3);
+          // VP: [camera-zoom R155] scale the cell about the player's screen
+          // anchor - mirror of the floor grid above.
+          if (nVPZoomFactor != 0x100) {
+            pCurLight->nX = UI::ui::ScreenSizeX / 2 + (pCurLight->nX - UI::ui::ScreenSizeX / 2) * (int)nVPZoomFactor / 0x100;
+            pCurLight->nY = UI::Inv::ScreenSizeY / 2 - 0x10 + (pCurLight->nY - (UI::Inv::ScreenSizeY / 2 - 0x10)) * (int)nVPZoomFactor / 0x100;
+          }
           if (nIndoorFlag) {
             pCurLight->sLight.nIntensity = nIntensity;
             pCurLight->sLight.nRed = nRed;
@@ -300,6 +333,20 @@ void __thiscall DrawFloorTile(D2DrawFloorStrc * pFloor, D2DrlgTileDataStrc * pTi
     }
 
     D2TileLibraryEntryStrc* pTile = pTileData->pTileLibraryEntry;
+    // VP-BEGIN [R240]: acts 3 and 4 leave D2DrlgStrc::sTileCache all-zero.
+    // InitCache (Drlg.cpp) only fills acts 0-2 and DRLGACTMISC_LoadTileProjects
+    // (Drlg.cpp) loads no town DT1 for them, so the cached
+    // pTileLibraryEntry stays NULL. Nothing in retail reads that cache - its one
+    // consumer is the fork's edge-void fill (DrawEdgeFloorTile), which
+    // only runs at the wide stops - but the R117/R121 band fill does reach it on
+    // the first frame in Act 4/5 town, so a -act4/-act5 character faulted here
+    // reading pTileOther->nOrientation (offset 0x14) with pTileOther == NULL.
+    // Skip the tile, exactly as the retail 640x480 path does by never running the
+    // fill at all.
+    if (!pTile) {
+      return;
+    }
+    // VP-END [R240]
     if (pTile->nOrientation) {
       return;
     }
@@ -379,30 +426,88 @@ void __thiscall DrawSubTile(D2DrawFloorStrc * pDrawFloor, int32_t nTileX, int32_
 }
 
 // Client-side floor renderer: populates the per-frame D2DrawFloorStrc from the current view/state then draws all floor tiles of the current room and its adjacent rooms. Caches low-quality/perspective flags, weather splash rate, window-border type, and the player's roll seed; resets the tile bounding box; conditionally enables weather splash/recording every few frames. For each adjacent room it gets room coords and floor tiles and calls DrawFloorTile for tiles whose flag-derived layer (nFlags>>14 &7) matches the current pass (1..2), honoring the level's FloorFilter. When the level draws edges in perspective, calls DrawSubTile to fill the four boundary edges around the player position. Halts via UnrecoverableInternalErrorHalt if no player or level row.
+// VP-BEGIN [R118]: wide-view floor walk. Draws one room's floor tiles through
+// the exact retail two-pass shape of DrawFloorByViewAndFloor's room loop:
+// pass = (nFlags >> 0xe) & 7 against 1 then 2, pParam 1 only for pass 1 when
+// the level has FloorFilter, screen base pDrawFloor->nX/nY, world anchor
+// roomCoords + tile pos * 5. Kept bit-identical so hop-2/3 rooms render with
+// the same layering as retail's hop-0/1 rooms.
+static void DRAW_DrawWideViewRoomFloors(D2DrawFloorStrc * pDrawFloor, D2RoomStrc * pRoom, uint32_t bNoFilter) {
+    D2DrlgRoomCoordsStrc sRoomCoords;
+    D2Common::DUNGEON::Dungeon::DrlgRoomGetRoomCoordinates(pRoom, &sRoomCoords);
+    int nScreenBaseX = pDrawFloor->nX;
+    int nScreenBaseY = pDrawFloor->nY;
+    int nWorldRoomX = (int)sRoomCoords.dwXStart;
+    int nWorldRoomY = (int)sRoomCoords.dwYStart;
+    int nPass = 1;
+    do {
+      void* pParam;
+      if (bNoFilter || nPass != 1) {
+        pParam = 0;
+      } else {
+        pParam = (void*)0x1;
+      }
+      int nTileCount = 0;
+      D2DrlgTileDataStrc* pTile = D2Common::DUNGEON::Dungeon::DrlgRoomGetFloorTilesFromRoom(pRoom, &nTileCount);
+      for (; nTileCount; nTileCount--) {
+        if ((int)((pTile->nFlags >> 0xe) & 7) == nPass) {
+          DrawFloorTile(pDrawFloor, pTile, pParam, nScreenBaseX + pTile->nScreenX, pTile->nScreenY + nScreenBaseY, nWorldRoomX + pTile->nPosX * 5, nWorldRoomY + pTile->nPosY * 5);
+        }
+        pTile++;
+      }
+      nPass++;
+    } while (nPass <= 2);
+}
+// VP-END [R118]
+
 void __thiscall DrawFloorByViewAndFloor(D2DrawFloorStrc * pDrawFloor, D2GameViewStrc * pGameView) {
-    D2RoomStrc** ppRooms;
+    eD2LevelId eLevelId;
+    D2LevelsTxt* pLevelTxt;
+    void* nErrLine;
+    D2DrlgTileDataStrc* pTile;
+    int nPlayerY;
+    int bDrawEdges;
+    D2DrlgRoomCoordsStrc sRoomCoords;
     int nRoomCount;
+    D2RoomStrc** ppRooms;
     int nTileCount;
-    *(BOOL*)pDrawFloor = D2gfx::D2GFX::GetLowQuality();
-    pDrawFloor->bIsPerspective = D2gfx::D2GFX::IsPerspectiveActive();
+    BOOL bLowQuality = D2gfx::D2GFX::GetLowQuality();
+    *(BOOL*)pDrawFloor = bLowQuality;
+    uint32_t bIsPerspective = D2gfx::D2GFX::IsPerspectiveActive();
+    pDrawFloor->bIsPerspective = bIsPerspective;
     uint32_t nFrameIdx = Game::GnRecordingIndex();
     pDrawFloor->bWeatherSplashEnabled = 0;
     pDrawFloor->nRecordingRelated = 0;
-    pDrawFloor->uWeatherRelated = (int)(D2Client::Draw::Weather::FloatPassthrough() * 1000.0);
-    uint32_t nBorderType = UI::Path::DrawGetTypeOfBorder();
-    pDrawFloor->nWindowBorderType = nBorderType;
+    float fVar1 = D2Client::Draw::Weather::FloatPassthrough();
+    pDrawFloor->uWeatherRelated = (int)(fVar1 * 1000.0);
+    // VP: [issue #26 / R95] no-panel-shift - the ground/roof light grids and
+    // the ground nScreenPanels arg all ride nWindowBorderType; routing it
+    // through the neutralizer makes a single open panel draw floors and
+    // roofs exactly like border 0 (no half-screen pan) on the wide stops.
+    bIsPerspective = PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder());
+    pDrawFloor->nWindowBorderType = bIsPerspective;
     pDrawFloor->pGameView = pGameView;
-
     D2RoomStrc* pRoom = UNIT::CUnit::GetCurrentRoom();
-    pDrawFloor->bPerspectiveHasEffectOnSprite = pRoom && D2Common::DATATBLS::LvlTbls::LevelsGetLine(D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom))->DrawEdges && !nBorderType && D2gfx::D2GFX::GetResolutionMode() == 2;
+    if (!pRoom) {
+      bDrawEdges = 0;
+    } else {
+      DWORD dwResMode;
+      eLevelId = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
+      pLevelTxt = D2Common::DATATBLS::LvlTbls::LevelsGetLine(eLevelId);
+      if (pLevelTxt->DrawEdges == '\0' || bIsPerspective || (dwResMode = D2gfx::D2GFX::GetResolutionMode() , !VPRES_IsWideLayoutMode(dwResMode))) {
+        bDrawEdges = 0;
+      } else {
+        bDrawEdges = 1;
+      }
+    }
 
-    pDrawFloor->nMinTileX = 0x7fffffff;
+    pDrawFloor->bPerspectiveHasEffectOnSprite = bDrawEdges;
     pDrawFloor->nMaxTileX = -0x80000000;
-    pDrawFloor->nMinTileY = 0x7fffffff;
     pDrawFloor->nMaxTileY = -0x80000000;
+    pDrawFloor->nMinTileX = 0x7fffffff;
+    pDrawFloor->nMinTileY = 0x7fffffff;
     pDrawFloor->nX = 0x50 - pDrawFloor->pGameView->nCenterX;
     pDrawFloor->nY = -0x50 - pDrawFloor->pGameView->nCenterY;
-
     if (nFrameIdx > pDrawFloor->nLastSplashFrame + 3) {
       pDrawFloor->nLastSplashFrame = nFrameIdx;
       if (pDrawFloor->uWeatherRelated) {
@@ -410,7 +515,8 @@ void __thiscall DrawFloorByViewAndFloor(D2DrawFloorStrc * pDrawFloor, D2GameView
       }
     }
 
-    if (D2Client::Draw::Weather::GetCurrentLevelWeatherFlags() && nFrameIdx > pDrawFloor->nRecordingFrameRelated + 0x19) {
+    bIsPerspective = D2Client::Draw::Weather::GetCurrentLevelWeatherFlags();
+    if (bIsPerspective && nFrameIdx > pDrawFloor->nRecordingFrameRelated + 0x19) {
       pDrawFloor->nRecordingFrameRelated = nFrameIdx;
       pDrawFloor->nRecordingRelated = 1;
     }
@@ -428,52 +534,106 @@ void __thiscall DrawFloorByViewAndFloor(D2DrawFloorStrc * pDrawFloor, D2GameView
     }
 
     D2Common::DUNGEON::Dungeon::DrlgRoomGetAdjacentRoomsList(pRoom, &ppRooms, &nRoomCount);
-    D2LevelsTxt* pLevelTxt = D2Common::DATATBLS::LvlTbls::LevelsGetLine(D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom));
+    eLevelId = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
+    pLevelTxt = D2Common::DATATBLS::LvlTbls::LevelsGetLine(eLevelId);
     if (!pLevelTxt) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x130);
       exit(-1);
     }
 
-    BOOL bNoFilter = !pLevelTxt->FloorFilter;
-    for (int nRoomIdx = 0; nRoomIdx < nRoomCount; nRoomIdx++) {
-      D2DrlgRoomCoordsStrc sRoomCoords;
-      D2Common::DUNGEON::Dungeon::DrlgRoomGetRoomCoordinates(ppRooms[nRoomIdx], &sRoomCoords);
-      for (uint32_t nFloorLayer = 1; nFloorLayer < 3; nFloorLayer++) {
-        BOOL bFiltered = !bNoFilter && nFloorLayer == 1;
-        D2DrlgTileDataStrc* pTile = D2Common::DUNGEON::Dungeon::DrlgRoomGetFloorTilesFromRoom(ppRooms[nRoomIdx], &nTileCount);
-        while (nTileCount) {
-          if (((uint32_t)pTile->nFlags >> 0xe & 7) == nFloorLayer) {
-            DrawFloorTile(pDrawFloor, pTile, (void*)bFiltered, pDrawFloor->nX + pTile->nScreenX, pTile->nScreenY + pDrawFloor->nY, sRoomCoords.dwXStart + pTile->nPosX * 5, sRoomCoords.dwYStart + pTile->nPosY * 5);
+    int nRoomIdx = 0;
+    uint32_t bNoFilter = (uint32_t)!pLevelTxt->FloorFilter;
+    bDrawEdges = nTileCount;
+    if (nRoomCount > 0) {
+      do {
+        D2Common::DUNGEON::Dungeon::DrlgRoomGetRoomCoordinates(ppRooms[nRoomIdx], &sRoomCoords);
+        pGameView = (D2GameViewStrc*)0x1;
+        do {
+          if (bNoFilter || (nErrLine = (void*)0x1 , pGameView != (D2GameViewStrc*)0x1)) {
+            nErrLine = 0;
           }
-          nTileCount--;
-          pTile++;
-        }
+
+          pTile = D2Common::DUNGEON::Dungeon::DrlgRoomGetFloorTilesFromRoom(ppRooms[nRoomIdx], &nTileCount);
+          for (; nTileCount; nTileCount--) {
+            if ((D2GameViewStrc*)((uint32_t)pTile->nFlags >> 0xe & 7) == pGameView) {
+              DrawFloorTile(pDrawFloor, pTile, nErrLine, pDrawFloor->nX + pTile->nScreenX, pTile->nScreenY + pDrawFloor->nY, sRoomCoords.dwXStart + pTile->nPosX * 5, sRoomCoords.dwYStart + pTile->nPosY * 5);
+            }
+
+            pTile++;
+          }
+
+          pGameView = (D2GameViewStrc*)((uintptr_t)&pGameView->nFlags + 1);
+        } while (pGameView < (D2GameViewStrc*)0x3);
+
+        nRoomIdx++;
+        bDrawEdges = 0;
+      } while (nRoomIdx < nRoomCount);
+    }
+
+    // VP-BEGIN [R118]: wide-view floor walk. The retail loop above draws the
+    // player's room + one hop of neighbors; at the wide stops the screen
+    // reaches 2-3 rooms out, so the world past that 3x3 block never rendered
+    // and the cleared backbuffer showed as the black rim at every screen
+    // edge ("present in all video modes 720p and up" - 800x600's ~25-subtile
+    // reach always fit inside the block, which is why retail never needed
+    // more). The DRLG materializes the RoomEx graph outward - [R121] the
+    // walk now runs FOUR hops (field R120: the 1080p bottom-corner room is
+    // the hop-4 diagonal; the depth-3 walk union stopped 30-70 coords
+    // short of the bottom screen corner, gaps 52-86px): same
+    // BFS collector the wall2 scene pass uses, same two-pass tile shape as
+    // the retail loop (DRAW_DrawWideViewRoomFloors). DrawFloorTile's
+    // rcExtendedView cull makes off-screen tiles one rect test, and its
+    // DRAW_UpdateTileVisibilityBounds call means the bounds below now reflect
+    // the true visible extent - which also sharpens the R117 edge-void fill's
+    // open-bound tests to fire at real level boundaries instead of the 3x3
+    // block edge. Wide stops only: 640x480/800x600 never reach this.
+    if (VPRES_IsWideLayoutMode(D2gfx::D2GFX::GetResolutionMode())) {
+      D2RoomStrc* apWideRooms[256];
+      D2DrlgRoomCoordsStrc sWideCenterCoords;
+      D2Common::DUNGEON::Dungeon::DrlgRoomGetRoomCoordinates(pRoom, &sWideCenterCoords);
+      int nWideCenterX = (int)(sWideCenterCoords.dwXStart + sWideCenterCoords.dwXSize / 2);
+      int nWideCenterY = (int)(sWideCenterCoords.dwYStart + sWideCenterCoords.dwYSize / 2);
+      int nWideRooms = GAME::Wall2::CollectRoomsBeyondAdjacency(pRoom, 4, // [R121] 3->4: the hop-4 diagonal room
+          nWideCenterX, nWideCenterY,
+          UI::ui::ScreenSizeX * 5 / 32 + UI::Inv::ScreenSizeY * 5 / 16 + 450, // [R119] game coords - was 5x-short subtile scaling
+          apWideRooms, 256);
+      int nWideIdx = 0;
+      while (nWideIdx < nWideRooms) {
+        DRAW_DrawWideViewRoomFloors(pDrawFloor, apWideRooms[nWideIdx], bNoFilter);
+        nWideIdx++;
       }
     }
+    // VP-END [R118]
 
+    nTileCount = bDrawEdges;
     if (!pDrawFloor->bPerspectiveHasEffectOnSprite) {
-      return;
+      // VP-BEGIN [R121]: wide stops run the fill even when the level's
+      // DrawEdges=0. Field R120 nailed it: A1 outdoor logs edge=0 in BOTH
+      // modes (persp=1 edge=0), every dump phase 0, fire=0000 st=0 wb
+      // sentinels - this retail flag gates the whole fill+bounds block,
+      // so the R117 band fill was dead code in the exact area the owner
+      // tests. Retail modes (and panel-open frames) keep the retail exit.
+      if (!VPRES_IsWideLayoutMode(D2gfx::D2GFX::GetResolutionMode())) {
+        return;
+      }
+      // VP-END [R121]
     }
 
-    int nRangeMin = pDrawFloor->bIsPerspective ? 0x21 : 0x1e;
-    int nRangeMax = pDrawFloor->bIsPerspective ? 0x17 : 0x19;
     pPlayer = UNIT::Player::UnitGetControlUnit();
     if (!pPlayer) {
       return;
     }
 
-    int nPlayerX;
-    eD2UnitType eUnitType = UnitGetType(pPlayer);
+    eD2UnitType eUnitType = pPlayer->eUnitType;
     if (eUnitType == UNIT_OBJECT || (int)eUnitType > 3 && (int)eUnitType <= 5) {
-      nPlayerX = pPlayer->pPath.pStaticPath->nPosX;
+      pGameView = (D2GameViewStrc*)pPlayer->pPath.pStaticPath->nPosX;
     } else if (pPlayer->pPath.pDynamicPath) {
-      nPlayerX = D2Common::PATH::DynamicPath::GetXPos(pPlayer->pPath.pDynamicPath);
+      pGameView = (D2GameViewStrc*)D2Common::PATH::DynamicPath::GetXPos(pPlayer->pPath.pDynamicPath);
     } else {
-      nPlayerX = 0;
+      pGameView = 0;
     }
 
-    int nPlayerY;
-    eD2UnitType ePlayerUnitType = UnitGetType(pPlayer);
+    eD2UnitType ePlayerUnitType = pPlayer->eUnitType;
     if (ePlayerUnitType == UNIT_OBJECT || (int)ePlayerUnitType > 3 && (int)ePlayerUnitType <= 5) {
       nPlayerY = pPlayer->pPath.pStaticPath->nPosY;
     } else if (pPlayer->pPath.pDynamicPath) {
@@ -481,18 +641,100 @@ void __thiscall DrawFloorByViewAndFloor(D2DrawFloorStrc * pDrawFloor, D2GameView
     } else {
       nPlayerY = 0;
     }
-    if (nPlayerX - pDrawFloor->nMinTileX < nRangeMin) {
-      DrawSubTile(pDrawFloor, pDrawFloor->nMinTileX - 5, nPlayerY, 0, -5);
+    // Vanilla Plus [R117]: resolution-scaled edge-void fill. Retail stamps
+    // ONE 3-tile strip per open side (DrawSubTile above) anchored on the
+    // player row, gated by the 30/33 and 25/23 subtile thresholds it fed
+    // these triggers - sized for 800x600, whose view reaches ~25 subtiles
+    // past the drawn bounds. A 1920x1080 view reaches (1920/16 + 1080/8)
+    // / 2 = ~127 subtiles into the void, so at the wide stops the strip
+    // covers only a fraction of the visible void and the level boundary
+    // shows as black wedges at the screen edges (owner report at the new
+    // 1920x1080 stop, PERSPECTIVE on: "some blackness at the very edge").
+    // Replace the strip with a band fill scaled from the live backbuffer:
+    //   reach = W/32 + H/16 + 10 subtiles - the screen half-reach in world
+    //           coordinates ((W/16 + H/8)/2) plus a parity margin;
+    //   depth = reach/5 + 1 tiles stamped beyond the open bound;
+    //   span  = reach*2/5 + 1 tiles stamped each way along it, so the
+    //           world-axis band rectangle covers the full on-screen
+    //           diamond past the bound at any camera parity. Reach assumes
+    //           the border-0 world view: the gate above only runs this
+    //           block at PANELSHIFT-neutralized border 0 on the wide
+    //           stops, where R95/R106 keep the camera unpanned on the
+    //           player.
+    // Off-screen stamps cost one CoordsMapToScreen plus the rcExtendedView
+    // cull inside DrawFloorTile and nothing else, so the per-frame cost is
+    // bounded by the visible fill area. Bounds and anchors are captured in
+    // locals BEFORE the first stamp: DrawFloorTile ->
+    // DRAW_UpdateTileVisibilityBounds grows the bounds mid-loop with the
+    // fill's own tiles (per-frame scratch - the room loop repopulates them
+    // every frame; only these triggers consumed them).
+    int nFillReach = UI::ui::ScreenSizeX / 32 + UI::Inv::ScreenSizeY / 16 + 10; // subtiles
+    int nFillDepth = nFillReach / 5 + 1;                       // tiles past an open bound
+    int nFillSpan = nFillReach * 2 / 5 + 1;                    // tiles each way along it
+    int nFillReachCoords = nFillReach * 5;                     // [R119] same reach in game coords - the four
+                                                               // bound triggers below compare coord-space deltas
+                                                               // (player/path coords vs dwXStart-space bounds), so the
+                                                               // subtile-scaled reach under-fired 5x past 43 subtiles
+    // VP-BEGIN [R121]: trigger bounds snapshotted before the first stamp.
+    // Each band's span walks BOTH world axes, so a band's own tiles grow
+    // the live members mid-fill; with the triggers reading them live, an
+    // earlier band's y-growth can push a later trigger's bound past the
+    // reach and silently skip that band (the left band spans
+    // anchorY +- span before the bottom trigger reads nMaxTileY). Retail's
+    // 3-tile strip could never do this; the 1080p bands are 28 deep x 111
+    // wide.
+    int nTrigMinX = pDrawFloor->nMinTileX; // [R121]
+    int nTrigMaxX = pDrawFloor->nMaxTileX; // [R121]
+    int nTrigMinY = pDrawFloor->nMinTileY; // [R121]
+    int nTrigMaxY = pDrawFloor->nMaxTileY; // [R121]
+    // VP-END [R121]
+    int nAnchorXRaw = (int)pGameView;
+    int nAnchorYRaw = nPlayerY;
+    int nAnchorX = nAnchorXRaw / 5 * 5;
+    int nAnchorY = nAnchorYRaw / 5 * 5;
+    int nBoundMinX = pDrawFloor->nMinTileX / 5 * 5;
+    int nBoundMaxX = pDrawFloor->nMaxTileX / 5 * 5;
+    int nBoundMinY = pDrawFloor->nMinTileY / 5 * 5;
+    int nBoundMaxY = pDrawFloor->nMaxTileY / 5 * 5;
+    int nFillI;
+    int nFillJ;
+
+    // open LEFT bound: [minX - depth*5, minX) x (anchorY +- span)
+    if (nAnchorXRaw - nTrigMinX < nFillReachCoords) { // [R121] snapshot
+      for (nFillI = 1; nFillI <= nFillDepth; nFillI++) {
+        for (nFillJ = -nFillSpan; nFillJ <= nFillSpan; nFillJ++) {
+          DrawEdgeFloorTile(pDrawFloor, nBoundMinX - nFillI * 5, nAnchorY + nFillJ * 5);
+        }
+      }
     }
-    if (pDrawFloor->nMaxTileX - nPlayerX < nRangeMax) {
-      DrawSubTile(pDrawFloor, pDrawFloor->nMaxTileX + 5, nPlayerY, 0, 5);
+
+    // open RIGHT bound: (maxX, maxX + depth*5] x (anchorY +- span)
+    if (nTrigMaxX - nAnchorXRaw < nFillReachCoords) { // [R121] snapshot
+      for (nFillI = 1; nFillI <= nFillDepth; nFillI++) {
+        for (nFillJ = -nFillSpan; nFillJ <= nFillSpan; nFillJ++) {
+          DrawEdgeFloorTile(pDrawFloor, nBoundMaxX + nFillI * 5, nAnchorY + nFillJ * 5);
+        }
+      }
     }
-    if (nPlayerY - pDrawFloor->nMinTileY < nRangeMin) {
-      DrawSubTile(pDrawFloor, nPlayerX, pDrawFloor->nMinTileY - 5, -5, 0);
+
+    // open TOP bound: (anchorX +- span) x [minY - depth*5, minY)
+    if (nAnchorYRaw - nTrigMinY < nFillReachCoords) { // [R121] snapshot
+      for (nFillJ = 1; nFillJ <= nFillDepth; nFillJ++) {
+        for (nFillI = -nFillSpan; nFillI <= nFillSpan; nFillI++) {
+          DrawEdgeFloorTile(pDrawFloor, nAnchorX + nFillI * 5, nBoundMinY - nFillJ * 5);
+        }
+      }
     }
-    if (pDrawFloor->nMaxTileY - nPlayerY < nRangeMax) {
-      DrawSubTile(pDrawFloor, nPlayerX, pDrawFloor->nMaxTileY + 5, 5, 0);
+
+    // open BOTTOM bound: (anchorX +- span) x (maxY, maxY + depth*5]
+    if (nTrigMaxY - nAnchorYRaw < nFillReachCoords) { // [R121] snapshot
+      for (nFillJ = 1; nFillJ <= nFillDepth; nFillJ++) {
+        for (nFillI = -nFillSpan; nFillI <= nFillSpan; nFillI++) {
+          DrawEdgeFloorTile(pDrawFloor, nAnchorX + nFillI * 5, nBoundMaxY + nFillJ * 5);
+        }
+      }
     }
+
 }
 
 // Renders roof tiles for current game view with lighting intensity flags and alpha blending
@@ -505,7 +747,9 @@ void __fastcall DRoofDraw(D2GameViewStrc * pGameView) {
     int nOffsetX = 0x50 - pGameView->nCenterX;
     int nOffsetY = -0x50 - pGameView->nCenterY;
     uint32_t nCellCount = pGameView->sWall2.nWall2GridDim * pGameView->sWall2.nWall2GridDim;
-    uint32_t nBorderType = UI::Path::DrawGetTypeOfBorder();
+    // VP: [issue #26 / R95] no-panel-shift - roof light grids + ground-tile
+    // nScreenPanels (see the nWindowBorderType note in DrawFloorByViewAndFloor).
+    uint32_t nBorderType = PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder());
     D2GfxLightExStrc aRoofLightGrid8x8[64];
     D2GfxLightExStrc aRoofLightGrid6x6[36];
 

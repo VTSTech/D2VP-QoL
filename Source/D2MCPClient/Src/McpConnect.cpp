@@ -126,7 +126,7 @@ void __stdcall FreeMCP() {
 }
 
 // 1.14d mac: 002cca7a
-int32_t __stdcall HasPeerName() {
+D2_INLINE int32_t __stdcall HasPeerName() {
     sockaddr sPeerAddr;
     D2NetDataStrc* pNetData = Fog::Src::D2QSSocket::GetSafesock(MCPD2QSSocket);
     if (!pNetData) {
@@ -144,9 +144,9 @@ BOOL __stdcall ReadAndParsePacket() {
       return 0;
     }
 
-    short int nBytesRead = Fog::Src::D2QSSocket::ReadBytesFromSocket(MCPD2QSSocket, szPacketBuf, 0x400);
-    if (nBytesRead) {
-      /* At self point nSize is removed from packet structure */ HandleIncomingPacket(szPacketBuf, (uint16_t)nBytesRead);
+    short int uVar1 = Fog::Src::D2QSSocket::ReadBytesFromSocket(MCPD2QSSocket, szPacketBuf, 0x400);
+    if (uVar1) {
+      /* At self point nSize is removed from packet structure */ HandleIncomingPacket(szPacketBuf, (uint16_t)uVar1);
     }
 
     return 1;

@@ -3,9 +3,54 @@
  * Binary: Game.exe
  */
 
+#include "Source/Bnclient/BnSend.h"
 #include "Source/Bnclient/Bnclient.globals.h"
+#include "Source/Bnclient/SRP/SRP.h"
+#include "Source/Bnclient/net_sid.h"
+#include "Source/D2CMP/Draw.h"
+#include "Source/D2CMP/Src/Codec.h"
+#include "Source/D2CMP/Src/LRUCache.h"
 #include "Source/D2Client/D2BNetGatewayAccessStr.h"
+#include "Source/D2Common/Composit/Composit.h"
+#include "Source/D2Common/D2SeedStrc.h"
+#include "Source/D2Common/DataTbls/ItemTbls.h"
+#include "Source/D2Common/DataTbls/MonsterTbls.h"
+#include "Source/D2Common/Dungeon/Dungeon.h"
+#include "Source/D2Common/Drlg/D2DrlgLevelDataList.h"
+#include "Source/D2Common/Drlg/D2DrlgReplaceRoomStrc.h"
+#include "Source/D2Common/Drlg/Drlg.h"
+#include "Source/D2Common/Drlg/OutSiege.h"
+#include "Source/D2Common/Inventory/Inventory.h"
+#include "Source/D2Common/Items/ItemMods.h"
+#include "Source/D2Common/Items/Items.h"
+#include "Source/D2Common/Logging/ProfCore.h"
+#include "Source/D2Common/Merc.h"
+#include "Source/D2Common/Skills/Skills.h"
+#include "Source/D2Common/Unit.h"
+#include "Source/D2Hell/D2Hell.h"
+#include "Source/D2Lang/D2Lang.h"
+#include "Source/D2Lang/StrTable/strtable.h"
+#include "Source/D2Multi/OOGUtilities.h"
+#include "Source/Fog/D2MemoryManagerStrc.h"
+#include "Source/Fog/D2PoolManagerStrc.h"
+#include "Source/Fog/D2QServerStrc.h"
+#include "Source/Fog/Memory.h"
+#include "Source/Fog/Save.h"
+#include "Source/Fog/Source/SFile.h"
+#include "Source/Fog/Source/SSComp.h"
+#include "Source/Fog/Src/LogManager.h"
+#include "Source/Storm/3rdparty/zlib/deflate.h"
+#include "Source/Storm/H/stpl.h"
+#include "Source/Storm/Source/SCMD.h"
+#include "Source/Storm/Source/SComp.h"
+#include "Source/Storm/Source/SErr.h"
+#include "Source/Storm/Source/SMem.h"
+#include "Source/Storm/Storm.h"
 #include "Source/D2Headers/d2_platform.h"
+#include "Source/Bnclient/BnSend.h"
+#include "Source/Bnclient/SRP/SRP.h"
+#include "Source/Bnclient/net_sid.h"
+#include "Source/D2Client/D2BNetGatewayAccessStr.h"
 
 
 // =============================================================================
@@ -999,6 +1044,10 @@ namespace D2Common {
 namespace D2Common::Chat::Ignorelist {
 
 } // namespace D2Common::Chat::Ignorelist
+
+namespace D2Common::Logging::ProfCore {
+
+} // namespace D2Common::Logging::ProfCore
 
 namespace D2Common::DUNGEON::Dungeon {
 

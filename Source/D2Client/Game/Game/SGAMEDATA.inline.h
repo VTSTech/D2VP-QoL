@@ -33,8 +33,8 @@
 #ifndef D2_SELECTANY
 #if defined(_MSC_VER)
 #define D2_SELECTANY __declspec(selectany)
-#elif defined(__APPLE__) || (defined(__GNUC__) && !defined(__clang__) && !defined(_WIN32))
-// Mach-O has no selectany, nor has GCC on ELF; a weak definition is coalesced the same way.
+#elif defined(__APPLE__)
+// Mach-O has no selectany; a weak definition is coalesced the same way.
 #define D2_SELECTANY __attribute__((weak))
 #else
 #define D2_SELECTANY __attribute__((selectany))
@@ -253,7 +253,7 @@ template<> inline void TSExplicitList<SGAMEDATA, -572662307>::UnlinkAll() {
     }
 }
 
-template<> inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::UnlinkAll() {
+template<> inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>::UnlinkAll() {
     while (true) {
       intptr_t nNode = this->m_terminator.m_next > 0 ? this->m_terminator.m_next : 0;
       if (!nNode) {
@@ -355,17 +355,17 @@ template<> inline void TSGrowableArray<TSExplicitList<SGAMEDATA, -572662307>>::D
     TSLink<::SGAMEDATA>* pNext;
     uint32_t nIndex = 0;
     if (this->m_count > 0) {
-      TSLink<::SGAMEDATA>* pLink;
+      TSLink<::SGAMEDATA>* pTVar1;
       do {
         pSlot = &this->m_data[nIndex];
         pSlot->UnlinkAll();
-        pLink = &pSlot->m_terminator;
-        pNext = pLink->m_prevlink;
+        pTVar1 = &pSlot->m_terminator;
+        pNext = pTVar1->m_prevlink;
         if (pNext) {
-          *(TSLink<::SGAMEDATA>**)D2_StormNextLink(pLink, -1) = pNext;
-          pLink->m_prevlink->m_next = pLink->m_next;
-          pLink->m_prevlink = 0;
-          pLink->m_next = 0;
+          *(TSLink<::SGAMEDATA>**)D2_StormNextLink(pTVar1, -1) = pNext;
+          pTVar1->m_prevlink->m_next = pTVar1->m_next;
+          pTVar1->m_prevlink = 0;
+          pTVar1->m_next = 0;
         }
 
         nIndex++;
@@ -487,7 +487,7 @@ template<> inline void TSHashTable<SGAMEDATA, HASHKEY_NONE>::Destroy() {
     pArray->m_data = 0;
 }
 
-template<> inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, STPL_CHUNK_LINK_OFFSET>::Clear() {
+template<> inline void TSExplicitList<TSHashObjectChunk<SGAMEDATA, HASHKEY_NONE>, 16>::Clear() {
     TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>* pChunk;
     while ((pChunk = (intptr_t)this->m_terminator.m_next > 0 ? (TSHashObjectChunk<::SGAMEDATA, HASHKEY_NONE>*)this->m_terminator.m_next : 0) != 0) {
 

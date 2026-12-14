@@ -166,7 +166,7 @@ void ResetViewportThunk() {
 }
 #endif
 
-int __stdcall Unknown1(int nArg1, int nArg2, int nArg3) {
+int __stdcall Unknown1(int param_1, int param_2, int param_3) {
     return 0;
 }
 
@@ -236,7 +236,7 @@ BOOL __stdcall GetFixAspect() {
 
 // Init expands it on both builds; D2Client calls this out-of-line copy.
 // 1.14d mac: 002b4b51
-void __stdcall SetPerspectiveCapable(BOOL bResult) {
+D2_INLINE void __stdcall SetPerspectiveCapable(BOOL bResult) {
     if (eRendererMode < 4) {
       bResult = FALSE;
     }
@@ -538,6 +538,31 @@ void __stdcall GetWindowSizeByResolutionMode(int32_t nResolutionMode, int * nWid
         *nWidth = 0x540;
       *nHeight = 700;
       return;
+      case 4:
+        // Vanilla Plus: 1280x720
+        *nWidth = 1280;
+      *nHeight = 720;
+      return;
+      case 5:
+        // Vanilla Plus [R112]: 1366x768 - the panel-standard 16:9 stop
+        // (0x556 x 0x300). Unlike dormant mode 3 this is a CEA-standard
+        // timing most laptop panels list natively, so D3D usually enters it
+        // true-exclusive (no hosting); unlistable drivers fall back to the
+        // R112 stretch host ladder like mode 3 does.
+        *nWidth = 0x556;
+      *nHeight = 0x300;
+      return;
+      case 6:
+        // Vanilla Plus [R115]: 1920x1080 - the panel-standard big 16:9 stop
+        // (0x780 x 0x438). The most universally listed CEA timing there is,
+        // so D3D almost always enters it true-exclusive; drivers that omit
+        // it fall back to the R112 stretch host ladder (1920x1080 hosted -
+        // and downscaled - by the 1366x768/1360x768 hosts) like modes 3/5.
+        // The 800-class UI re-centers as one rigid unit (wide-UI offsets
+        // X 560 / Y 480 - both formulas, see VanillaPlusCore.cpp).
+        *nWidth = 0x780;
+      *nHeight = 0x438;
+      return;
       default:
         *nWidth = 0;
       nLine = 0x6d;
@@ -774,6 +799,27 @@ int32_t __stdcall GetScreenSize(int * pWidth, int * pHeight) {
     return nResult;
 }
 
+// VP-BEGIN: presentation stretch — the host window size the 3D renderers
+// present into when a wide mode is selected; Direct3D.cpp's Present path
+// scales the sub-rect through this pair (fork D2GFX.cpp:636).
+static int gnVPStretchHostWidth = 0;
+static int gnVPStretchHostHeight = 0;
+
+void __stdcall SetPresentationStretch(int nHostWidth, int nHostHeight) {
+    gnVPStretchHostWidth = nHostWidth;
+    gnVPStretchHostHeight = nHostHeight;
+}
+
+void __stdcall GetPresentationStretch(int * pHostWidth, int * pHostHeight) {
+    if (pHostWidth) {
+      *pHostWidth = gnVPStretchHostWidth;
+    }
+    if (pHostHeight) {
+      *pHostHeight = gnVPStretchHostHeight;
+    }
+}
+// VP-END
+
 #if D2_OS_MAC
 // 1.14d mac: 002b5bc7
 void __stdcall UpdateOSCursorVisibilty(int32_t shouldHide) {
@@ -947,8 +993,8 @@ BOOL __stdcall BeginCutScene() {
       exit(-1);
     }
 
-    BOOL bResult = RENDERER_CurrentRenderedFunctions->nfpBeginCutScene();
-    return bResult;
+    BOOL BVar1 = RENDERER_CurrentRenderedFunctions->nfpBeginCutScene();
+    return BVar1;
 }
 
 // 1.14d mac: 002b5ed7
@@ -1209,8 +1255,33 @@ BOOL __stdcall EndScene() {
     }
 
     double dFrameEndTime = CalcGammaRamp();
-    if (dFrameEndTime - gdFrameStartTime <= 5.0) {
-      double dSleepTime = 5.0 - (dFrameEndTime - gdFrameStartTime) + gdFrameSleepRemainder;
+    // VP: [unlock-fps R142] 5 ms -> 1 ms under [features] unlock_fps - the
+    // budget's job (don't spin at the retail 25 Hz draw gate) is gone once
+    // the client's present pacer owns the cadence, and a 5 ms sleep ahead of
+    // the Flip would sit between the pacer deadline and the present.
+    // Missing/garbage/0 = 5 ms, byte-exact retail. Local 2 s-poll reader: no
+    // D2Client imports across the renderer boundary (path build mirrors
+    // ALTTOGGLE_BuildIniPath).
+    static int s_nUnlockFpsCache = 0;
+    static DWORD s_dwUnlockFpsTick = 0;
+    DWORD dwUnlockFpsNow = GetTickCount();
+    if (!s_dwUnlockFpsTick || dwUnlockFpsNow - s_dwUnlockFpsTick >= 2000) {
+      char szIniPath[260];
+      s_dwUnlockFpsTick = dwUnlockFpsNow;
+      s_nUnlockFpsCache = 0;
+      DWORD dwLen = GetModuleFileNameA(nullptr, szIniPath, 240);
+      if (dwLen && dwLen < 240) {
+        char* pSlash = strrchr(szIniPath, '\\');
+        if (pSlash) {
+          pSlash[1] = '\0';
+          lstrcatA(szIniPath, "d2vp.ini");
+          s_nUnlockFpsCache = GetPrivateProfileIntA("features", "unlock_fps", 0, szIniPath) ? 1 : 0;
+        }
+      }
+    }
+    double dFrameBudget = s_nUnlockFpsCache ? 1.0 : 5.0;
+    if (dFrameEndTime - gdFrameStartTime <= dFrameBudget) {
+      double dSleepTime = dFrameBudget - (dFrameEndTime - gdFrameStartTime) + gdFrameSleepRemainder;
       int nMilliseconds = (int)dSleepTime;
       gdFrameSleepRemainder = dSleepTime - nMilliseconds;
       if (nMilliseconds > 0) {
@@ -1232,8 +1303,8 @@ BOOL __stdcall EndScene() {
 }
 
 BOOL __stdcall GetBackBuffer(BYTE * pBuffer) {
-    BOOL bResult = RENDERER_CurrentRenderedFunctions->nfpGetBackBuffer(pBuffer);
-    return bResult;
+    BOOL BVar1 = RENDERER_CurrentRenderedFunctions->nfpGetBackBuffer(pBuffer);
+    return BVar1;
 }
 
 // 1.14d mac: 002b50a7
@@ -1313,8 +1384,8 @@ void __stdcall DrawPerspectiveImage(D2GfxDataStrc * pData, int32_t nPosX, int32_
 
 // 1.14d mac: 002b55d8
 BOOL __stdcall DrawImage(D2GfxDataStrc * pGfxData, int32_t nPositionX, int32_t nPositionY, int32_t dwGamma, DRAWMODE eDrawMode, D2GamePalShiftGreenBloodStrc * pPalette) {
-    BOOL bResult = RENDERER_CurrentRenderedFunctions->nfpDrawImage(pGfxData, nPositionX, nPositionY, dwGamma, eDrawMode, pPalette->abyRemap);
-    return bResult;
+    BOOL BVar1 = RENDERER_CurrentRenderedFunctions->nfpDrawImage(pGfxData, nPositionX, nPositionY, dwGamma, eDrawMode, pPalette->abyRemap);
+    return BVar1;
 }
 
 // 1.14d mac: 002b55f2
@@ -1363,16 +1434,16 @@ void __stdcall SetDefaultScaleFactor() {
 }
 
 int IncreaseScaleFactor() {
-    int nScaleFactor = gnD2GFX_RequestedScaleFactor;
+    int iVar1 = gnD2GFX_RequestedScaleFactor;
     if (gnD2GFX_RequestedScaleFactor < 0x200) {
-      nScaleFactor = gnD2GFX_RequestedScaleFactor + 0x20;
-      gnD2GFX_RequestedScaleFactor = nScaleFactor;
-      if (nScaleFactor > 0x200) {
+      iVar1 = gnD2GFX_RequestedScaleFactor + 0x20;
+      gnD2GFX_RequestedScaleFactor = iVar1;
+      if (iVar1 > 0x200) {
         gnD2GFX_RequestedScaleFactor = 0x200;
       }
     }
 
-    return nScaleFactor;
+    return iVar1;
 }
 
 int DecreaseScaleFactor() {
@@ -2714,4 +2785,45 @@ void StaticInitGpszWindowTitle() {
     gpszWindowTitle = gpszDiabloIIClassNameSource;
 }
 
+// ===== VP-BEGIN [camera-zoom R155]: the zoom publish point ==================
+// The single source of truth for the Vanilla+ camera zoom (Z key steps
+// 1.0/1.25/1.5, plans/CAMERA-ZOOM-PLAN.md). Lives in D2gfx - below both
+// D2Client (sets it, reads it for the cursor inverse) and D2Direct3D (reads
+// it in the world draw sites) - so no module imports UI state and the
+// module gates stay shut. Two values:
+//   nFactor8Dot8 - the world scale in 8.8 fixed point: 0x100 = 1.0,
+//     0x140 = 1.25, 0x180 = 1.5. Clamped to [0x100, 0x180]; anything else
+//     is owner error, not a crash. 0x100 = retail, every site no-ops.
+//   bWorldPass   - the world-phase bracket, set 1 around the ViewDraw2 call
+//     (Game.cpp InGameDraw) and 0 after. The renderer scales only while it
+//     is 1, so UI chrome, panels, text, the cursor and out-of-game scenes
+//     are exempt by construction - the UI 1:1 pillar holds without any
+//     per-call classification. Input/selection/click paths run outside the
+//     bracket and see retail geometry; the cursor inverse (D2Client) is
+//     what maps the pixel back into that space.
+static uint32_t gnD2GFX_CameraZoomFactor = 0x100; D2_STATIC_GUARD(gnD2GFX_CameraZoomFactor, "gnD2GFX_CameraZoomFactor");
+static int gnD2GFX_CameraZoomWorldPass = 0; D2_STATIC_GUARD(gnD2GFX_CameraZoomWorldPass, "gnD2GFX_CameraZoomWorldPass");
+
+void __stdcall SetCameraZoomFactor(int32_t nFactor8Dot8) {
+    if (nFactor8Dot8 < 0x100) {
+      nFactor8Dot8 = 0x100;
+    }
+    if (nFactor8Dot8 > 0x180) {
+      nFactor8Dot8 = 0x180;
+    }
+    gnD2GFX_CameraZoomFactor = (uint32_t)nFactor8Dot8;
+}
+
+int32_t __stdcall GetCameraZoomFactor() {
+    return (int32_t)gnD2GFX_CameraZoomFactor;
+}
+
+void __stdcall SetCameraZoomWorldPass(int32_t bActive) {
+    gnD2GFX_CameraZoomWorldPass = bActive ? 1 : 0;
+}
+
+int32_t __stdcall GetCameraZoomWorldPass() {
+    return gnD2GFX_CameraZoomWorldPass;
+}
+// VP-END [camera-zoom R155]
 } // namespace D2gfx::D2GFX

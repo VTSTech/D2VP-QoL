@@ -2,14 +2,21 @@
 # through the tree in the Visual Studio debugger. Included by CMakeLists.txt for an
 # MSVC-compatible compiler; CMakePresets.json carries the configurations.
 #
-# This is a debugging build beside the reference one (mingw-w64 g++ for the game;
-# VC8 for the byte-matching oracle on the byte-match branch), not a replacement:
-# nothing here changes what those compile. Every configuration writes a PDB, the Release
+# This is a debugging build beside the reference ones (mingw-w64 g++ for the game,
+# VC8 for the byte-matching oracle), not a replacement for either: nothing here
+# changes what those two compile. Every configuration writes a PDB, the Release
 # ones too, so a crash report and the debugger name source lines in both.
 #
 # Exports to CMakeLists.txt:
 #   D2_MSVC_LINK_OPTIONS        link options for d2 and d2host
 #   d2_msvc_implibs(dir out)    the x86 Bink/Smacker/IJL import libraries
+
+if(REDIVIVUS_LOUD)
+    message(FATAL_ERROR "REDIVIVUS_LOUD uses GCC's sanitizers and guard sections; build it with mingw-w64")
+endif()
+if(REDIVIVUS_PERMISSIVE)
+    message(STATUS "REDIVIVUS_PERMISSIVE has no MSVC meaning here; ignored")
+endif()
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     set(D2_CLANG_CL ON)

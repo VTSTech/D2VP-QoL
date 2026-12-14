@@ -27,6 +27,10 @@
 #include "Source/D2Client/Draw/dLightMap.data.h"
 #include "Source/D2Client/Game/Game.data.h"
 #include "Source/D2Client/Game/View.data.h"
+// VP-BEGIN [resolution site-5]: wide-layout classifier + centering offset.
+#include "Source/D2Client/UI/VanillaPlusCore.h"
+// VP-END [resolution site-5]
+#include "D2VP/d2_boot.h" // [d2boot] issue #26 D3D perspective-toggle triage marks [R96]
 #include "Source/D2Client/Game/Draw.data.h"
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
@@ -321,6 +325,25 @@ void __fastcall SetViewRectangleSize(D2GameViewStrc * pGameView, int32_t xLeft, 
       lprc->left += -0x2d;
       pGameView->rcExtendedView.right += 0x1e;
     }
+    // VP-BEGIN [R122]: re-fit the fixed-pixel cull rect to the live
+    // backbuffer at the wide stops. The R121 field log pinned the last
+    // bottom band on this rect: with the walk at hop 4 and the fill
+    // firing all four sides (fire=1248, st=12432 stamps/frame), the
+    // drawn-floor px AABB still hugs the rect on every edge and stops
+    // 51-82px short of the 1080p bottom - retail builds the rect as
+    // UI::Inv::ScreenSizeY - 0x2f (the 800x600 panel-era wedge: both modes logged
+    // rcv bottom 1033 < 1080), and DrawFloorTile + the wall2 scene cull
+    // kill every tile anchored past it, fill stamps included. A uniform
+    // +-0xc0 base covers retail's widest per-edge margin (persp left
+    // -0x2d-0x50 = -0x7d) with slack for the perspective warp's far
+    // edges. 640x480/800x600 keep the retail rect byte-identical.
+    if (VPRES_IsWideLayoutMode(D2gfx::D2GFX::GetResolutionMode())) {
+      lprc->left = -0xc0;
+      lprc->top = -0xc0;
+      lprc->right = UI::ui::ScreenSizeX + 0xc0;
+      lprc->bottom = UI::Inv::ScreenSizeY + 0xc0;
+    }
+    // VP-END [R122]
 
     pGameView->nFlags |= 1;
 }
@@ -380,6 +403,19 @@ void __fastcall PrepareScene(D2GameViewStrc * pGameView, uint32_t nFlags) {
     uint32_t nBorderType = UI::Path::DrawGetTypeOfBorder();
     if (nBorderType != 3) {
       Wall2::BuildSceneDrawList(pGameView, nFlags);
+    } else if (VPRES_IsWideLayoutMode(D2gfx::D2GFX::GetResolutionMode())) {
+      // VP-BEGIN [issue #26 / R93]: wide-UI layouts build the scene draw list
+      // with both panels open too. Retail skips it when both panels are up
+      // because at 640x480/800x600 the two 320/400-px panels cover the whole
+      // window; the 800-class UI floats 240 px inboard at 1280x720, so the
+      // outer strips still show world and the skip rendered them as pure
+      // black backbuffer (issue #26: "Both panels. all black outside of
+      // panel"). Border 3's view rect is the full unpanned window (Path.cpp
+      // case 3), the light grids run at zero pan and every renderer falls
+      // through to its full-width no-pan clip, so the standard build is the
+      // whole fix. Retail modes keep the skip (byte-identical + fill rate).
+      Wall2::BuildSceneDrawList(pGameView, nFlags);
+      // VP-END [issue #26 / R93]
     }
 
     pGameView->nFlags &= -2;
@@ -555,7 +591,9 @@ static void sDrawBackgroundAncients(D2UnitStrc * pPlayerUnit) {
       }
 
       dwResMode = D2gfx::D2GFX::GetResolutionMode();
-      if (dwResMode == 2) {
+      // VP: [resolution site-5] wide modes draw the extra summit cloud row
+      // like 800x600 (needed when the vertical scroll exposes it)
+      if (VPRES_IsWideLayoutMode(dwResMode)) {
         sGfxData.nFrameNumber = nCloudFrame + 8;
         D2gfx::D2GFX::DrawImage(&sGfxData, nScrollOffset, 0x300, -1, DRAW_SOLID, nullptr);
         sGfxData.nFrameNumber = nTileFrameX + 8;
@@ -756,6 +794,19 @@ D2GameViewStrc * __stdcall AllocGameView() {
 // Already-documented — existing description is detailed and accurate (6-layer world rendering pipeline: background FX, underfloor, floor tiles, shadows, units, roofs/weather; handles perspective scale, lightmap updates, level-specific FX for Arcane Sanctuary and Arreat Summit).
 // 1.14d mac: 0007cab5
 void __fastcall ViewDraw2(D2GameViewStrc * pGameView) {
+    // [d2boot] issue #26 D3D perspective-toggle death triage: 0 = no
+    // perspective frame seen yet, 1 = enter mark written, 2 = drawn mark
+    // written. A death with "enter" but no "drawn" pins the fault inside the
+    // world pass (floor/shadow/wall/roof/weather) on the first perspective
+    // frame after a runtime toggle; neither mark means the death happens
+    // before the world draw (menu/UI side). [R96]
+    static int gnVP96PerspectiveFrameProbe; D2_STATIC_GUARD_BSS(gnVP96PerspectiveFrameProbe, "D2Client::GAME::View::ViewDraw2::gnVP96PerspectiveFrameProbe");
+    // [d2boot] R97: transition tracker, re-armed on every flip (the R96
+    // first-frame probe is one-shot and was already spent when the owner's
+    // 1 -> 0 toggle died). One line per flip brackets the frame in the
+    // bootlog next to the R97 floor-pass and promote-guard marks. [R97]
+    static int gnVP97ViewLastPerspective; D2_STATIC_GUARD_BSS(gnVP97ViewLastPerspective, "D2Client::GAME::View::ViewDraw2::gnVP97ViewLastPerspective");
+
     uint32_t _bPerspective;
     bool bPerspective;
     D2UnitStrc* pPlayerUnit_lcl;
@@ -769,11 +820,34 @@ void __fastcall ViewDraw2(D2GameViewStrc * pGameView) {
     D2gfx::D2GFX::UpdateScaleFactor();
     gnScaleFactor = D2gfx::D2GFX::GetScaleFactor();
     _bPerspective = D2gfx::D2GFX::IsPerspectiveActive();
+    if ((int)_bPerspective != gnVP97ViewLastPerspective) {
+      gnVP97ViewLastPerspective = (int)_bPerspective;
+      D2BOOT_MarkFmt("world: perspective now %d, view frame [R97]", (int)_bPerspective); // [d2boot]
+    }
     if (_bPerspective) {
+      if (!gnVP96PerspectiveFrameProbe) {
+        gnVP96PerspectiveFrameProbe = 1;
+        D2BOOT_MarkFmt("world: first perspective frame enter (renderer=%d) [R96]", (int)D2gfx::D2GFX::GetRendererMode()); // [d2boot]
+      }
+
       int32_t nXScale;
       pPlayerUnit_lcl = UNIT::Player::GetPlayerUnitUI();
       nXScale = D2Common::Units::GetPrecisionX(pPlayerUnit_lcl);
       nYScale = D2Common::Units::GetPrecisionY(pPlayerUnit_lcl);
+      // VP-BEGIN [unlock-fps-interp R149]: the perspective warp origin IS
+      // the perspective camera - every perspective layer projects
+      // world-minus-THIS-anchor, and retail steps it once per tick with the
+      // player. Gliding it with the same two-sample alpha the top-down
+      // camera rides (the player's precision-unit pair, snap rules
+      // included) makes the whole perspective world scroll at the present
+      // rate through the ONE warp it already shares. Gate/interp off:
+      // offsets 0, byte-for-byte retail.
+      int nVpOriginDx = 0;
+      int nVpOriginDy = 0;
+      UNLOCKFPS_GetPlayerRenderOffsetOrigin(&nVpOriginDx, &nVpOriginDy);
+      nXScale += nVpOriginDx;
+      nYScale += nVpOriginDy;
+      // VP-END [unlock-fps-interp R149]
       nShakeOffsetX = 0;
       nShakeOffsetY = 0;
       if (SHAKE_Amplitude) {
@@ -835,6 +909,10 @@ void __fastcall ViewDraw2(D2GameViewStrc * pGameView) {
     D2gfx::D2GFX::SetDefaultScaleFactor();
     D2Client::Draw::Weather::OverlayWeather();
     DSceneTransitionDraw();
+    if (gnVP96PerspectiveFrameProbe == 1) {
+      gnVP96PerspectiveFrameProbe = 2;
+      D2BOOT_Mark("world: first perspective frame drawn [R96]"); // [d2boot]
+    }
 }
 
 // Applies screen-shake offset to the camera center point. Computes shake magnitude from elapsed ticks using a three-phase envelope (fade-in over Arg3, sustain over Arg1, fade-out over Arg2). Rolls random X/Y offsets from the player unit seed and adds them to *pCenterX/*pCenterY. Updates the global shake-sound volume proportionally; zeros shake state when the envelope expires.
@@ -886,8 +964,8 @@ BOOL __stdcall IsDirectSoundAvailable() {
       return 0;
     }
 
-    DWORD dwPrimaryBufferMode = D2Sound::GetPrimaryBufferModeFlag();
-    return dwPrimaryBufferMode;
+    DWORD DVar1 = D2Sound::GetPrimaryBufferModeFlag();
+    return DVar1;
 }
 
 // 1.14d mac: 000945e7
@@ -896,8 +974,8 @@ BOOL __stdcall IsEaxAvailable() {
       return 0;
     }
 
-    DWORD dwSound3DFlag = D2Sound::GetSound3DFlag();
-    return dwSound3DFlag;
+    DWORD DVar1 = D2Sound::GetSound3DFlag();
+    return DVar1;
 }
 
 } // namespace D2Client::Sound

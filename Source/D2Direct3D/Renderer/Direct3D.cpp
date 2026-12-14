@@ -17,6 +17,7 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: vpres stretch channel (R112)
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -190,7 +191,10 @@ D3DSubtileCacheStrc gD3DSubtileTextureCache = {}; D2_GLOBAL_GUARD(gD3DSubtileTex
 D3DFloorCacheStrc gD3DFloorTextureCache = {}; D2_GLOBAL_GUARD(gD3DFloorTextureCache, "gD3DFloorTextureCache");
 uint16_t g_OriginalGammaRamp[3][256] = {}; D2_GLOBAL_GUARD(g_OriginalGammaRamp, "g_OriginalGammaRamp");
 int gnD3DTextureCacheCount = 0; D2_GLOBAL_GUARD(gnD3DTextureCacheCount, "gnD3DTextureCacheCount");
-static uint32_t g_Palette32Bit[256] = {}; D2_STATIC_GUARD(g_Palette32Bit, "g_Palette32Bit");
+// VP [fix 27]: extern (fork Direct3D.data.h:28 form) - d3dSprite.cpp's
+// transpose-family stamp reads the sentinels; the TU-static upstream refile
+// hid it from the split TUs.
+uint32_t g_Palette32Bit[256] = {}; D2_STATIC_GUARD(g_Palette32Bit, "g_Palette32Bit");
 static D2D3DDeviceSlotStrc gD3DDeviceBlock0[2] = {}; D2_STATIC_GUARD(gD3DDeviceBlock0, "gD3DDeviceBlock0");
 unsigned int g_bDeviceInitialized = {}; D2_GLOBAL_GUARD(g_bDeviceInitialized, "g_bDeviceInitialized");
 int g_bCutsceneModeActive = 0; D2_GLOBAL_GUARD(g_bCutsceneModeActive, "g_bCutsceneModeActive");
@@ -678,6 +682,11 @@ void __stdcall ReleaseDevice() {
       return;
     }
 
+    // VP [vpres stretch / R112]: the stretch arm only lives while the device
+    // does; a mode switch / shutdown must return to the retail 1:1 present
+    // and cursor mapping even if the next InitDevice never runs.
+    D2gfx::D2GFX::SetPresentationStretch(0, 0);
+
     ReleaseGroundTileCache();
     d3dFloorCache::FreeSystemMemoryTexturesForTiles();
     FreeTextureCaches();
@@ -773,8 +782,8 @@ BOOL __stdcall BeginCutScene() {
     }
 
     ReleaseDevice();
-    BOOL bResult = InitCutsceneMode();
-    return bResult;
+    BOOL BVar1 = InitCutsceneMode();
+    return BVar1;
 }
 
 void __fastcall SetGamma(int nGamma) {

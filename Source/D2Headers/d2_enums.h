@@ -5,6 +5,9 @@
 
 #include <cstdint>
 
+// [VP sync12] on mingw-w64 >= 12 the system's real enums are renamed away
+// while the system headers are read (d2_platform.h); the tree's int form owns
+// the names everywhere else.
 typedef int _EXCEPTION_DISPOSITION;
 namespace _EXCEPTION_DISPOSITION_ns {
 #ifndef _WIN32  // provided by <windows.h>/<winnt.h> on Windows
@@ -21,6 +24,8 @@ using _EXCEPTION_DISPOSITION_ns::ExceptionNestedException;
 using _EXCEPTION_DISPOSITION_ns::ExceptionCollidedUnwind;
 #endif
 
+// [VP sync12] system declarations renamed away while system headers are read
+// (d2_platform.h) - the tree's uint32_t form owns the name afterwards.
 typedef uint32_t ADDRESS_MODE;
 namespace ADDRESS_MODE_ns {
 constexpr ADDRESS_MODE AddrMode1616 = 0;
@@ -14396,6 +14401,13 @@ constexpr eD2UIvars UI_HELPSCREEN = 33;
 constexpr eD2UIvars UI_HELPSCREENBTN = 34;
 constexpr eD2UIvars UI_HIREICONS = 35;
 constexpr eD2UIvars UI_MERCINV = 36;
+// VP-BEGIN [row-10 options page]: "Vanilla+ Options" page flag (FEATURES.md
+// row 10). Flag 38 extends the retail 0..37 range: the stores/loops that were
+// sized 38 grow by one (D2UIFlagStrc member, anDismissMode column,
+// gUIFlagDismissModeTable entry, gnUIFlagCount) - see
+// DRAFT_vanilla_plus_options.md section A8.
+constexpr eD2UIvars UI_VANILLAPLUS = 38;
+// VP-END [row-10 options page]
 constexpr eD2UIvars UI_RECIPESCROLL = 37;
 }
 using eD2UIvars_ns::UI_GAME;
@@ -14434,6 +14446,7 @@ using eD2UIvars_ns::UI_HELPSCREEN;
 using eD2UIvars_ns::UI_HELPSCREENBTN;
 using eD2UIvars_ns::UI_HIREICONS;
 using eD2UIvars_ns::UI_MERCINV;
+using eD2UIvars_ns::UI_VANILLAPLUS; // VP: vanilla-plus (row 10)
 using eD2UIvars_ns::UI_RECIPESCROLL;
 
 typedef uint32_t eD2UIvarsSetType;

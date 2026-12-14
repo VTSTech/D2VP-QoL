@@ -390,8 +390,8 @@ BOOL __fastcall CltStFuncInitHolyChargeMovement(D2UnitStrc * pUnit, eD2Skills eS
 }
 
 static inline D2UnitStrc * __stdcall FindClosestTargetExcludingGUID(D2UnitStrc * pUnit, int nExcludeGUID) {
-    D2UnitStrc* pClosestTarget = Skills::FindClosestTargetWithStats(pUnit, 0, 0, 3, 3, nExcludeGUID, nullptr);
-    return pClosestTarget;
+    D2UnitStrc* pDVar1 = Skills::FindClosestTargetWithStats(pUnit, 0, 0, 3, 3, nExcludeGUID, nullptr);
+    return pDVar1;
 }
 
 // 1.14d mac: 00091ba6

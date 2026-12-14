@@ -65,14 +65,14 @@ static D2TileProjectStrc * gpTileProjectListHead = 0; D2_STATIC_GUARD(gpTileProj
 void __stdcall Free() {
     D2TileProjectStrc* pMemoryToFree = gpTileProjectListHead;
     while (pMemoryToFree) {
-      D2TileProjectStrc* pNextToFree;
-      pNextToFree = pMemoryToFree->pNext;
+      D2TileProjectStrc* pDVar1;
+      pDVar1 = pMemoryToFree->pNext;
       Tilecmp::FreeTileCache(pMemoryToFree->pTileLibrary, 0);
       pMemoryToFree->pTileLibrary = 0;
       FindTiles::FreeHashTable(pMemoryToFree->pHash);
       pMemoryToFree->pHash = 0;
       D2_FREE_AT(pMemoryToFree, ".\\SRC\\TileProjects.cpp", 0x2a);
-      pMemoryToFree = pNextToFree;
+      pMemoryToFree = pDVar1;
     }
 
     gpTileProjectListHead = 0;

@@ -3,7 +3,26 @@
  * Binary: Game.exe
  */
 
+#include "Source/D2Hell/D2Hell.globals.h"
+#include "Source/D2Hell/D2Hell.h"
+#include "Source/D2Multi/OOGUtilities.h"
+#include "Source/Fog/D2MemoryManagerStrc.h"
+#include "Source/Fog/D2PoolManagerStrc.h"
+#include "Source/Fog/D2QServerStrc.h"
+#include "Source/Fog/Memory.h"
+#include "Source/Fog/Save.h"
+#include "Source/Fog/Source/SFile.h"
+#include "Source/Fog/Source/SSComp.h"
+#include "Source/Fog/Src/LogManager.h"
+#include "Source/Storm/3rdparty/zlib/deflate.h"
+#include "Source/Storm/H/stpl.h"
+#include "Source/Storm/Source/SCMD.h"
+#include "Source/Storm/Source/SComp.h"
+#include "Source/Storm/Source/SErr.h"
+#include "Source/Storm/Source/SMem.h"
+#include "Source/Storm/Storm.h"
 #include "Source/D2Headers/d2_platform.h"
+#include "Source/Storm/Storm.h"
 
 
 // =============================================================================
@@ -494,6 +513,10 @@ namespace D2Common {
 namespace D2Common::Chat::Ignorelist {
 
 } // namespace D2Common::Chat::Ignorelist
+
+namespace D2Common::Logging::ProfCore {
+
+} // namespace D2Common::Logging::ProfCore
 
 namespace D2Common::DUNGEON::Dungeon {
 

@@ -100,135 +100,135 @@ void OGL_InvalidateGroundMesh() {
 // 1.14d mac: 002e07fe
 BOOL OGL_DrawGroundTile(D2TileLibraryEntryStrc * pTile, D2GfxLightExStrc * pLight, int nX, int nY, int nWorldX, int nWorldY, BYTE nAlpha, int nScreenPanels, void * pTileData) {
 
-    uint8_t* pColorTable;
-    bool bScaled;
-    int nValue;
+    uint8_t* pBVar2;
+    bool bVar3;
+    int iVar4;
     BOOL extraout_EAX;
-    int nCol;
-    float* pfRowTexV;
-    int nVAdjust;
-    int nUAdjust;
-    D2OGLVertexStrc** ppStripRow;
-    D2OGLVertexStrc** ppStripSlot;
-    int nRow;
-    D2OGLVertexStrc* pStripVertex;
-    int nUOffset;
-    D2OGLVertexStrc* pColVertex;
-    float* pfTexV;
-    bool bModeIndex;
-    float fHeight;
-    float fWidth;
-    float fTexV;
-    float fTexU;
+    int iVar8;
+    float* pfVar9;
+    int iVar10;
+    int iVar11;
+    D2OGLVertexStrc** ppDVar12;
+    D2OGLVertexStrc** ppDVar13;
+    int iVar14;
+    D2OGLVertexStrc* pDVar15;
+    int iVar16;
+    D2OGLVertexStrc* pDVar17;
+    float* pfVar19;
+    bool bVar20;
+    float fVar21;
+    float fVar22;
+    float fVar23;
+    float fVar24;
     if (DAT_005526cc == '\x01') {
       DAT_005526cc = '\0';
       if (!BOOL_005c8a64) {
-        bScaled = false;
-        fHeight = 128.0;
-        fWidth = 256.0;
+        bVar3 = false;
+        fVar21 = 128.0;
+        fVar22 = 256.0;
       } else {
-        bModeIndex = !BOOL_005c8a68;
-        bScaled = !bModeIndex;
-        fHeight = FLOAT_ARRAY_00334b70[bModeIndex];
-        fWidth = FLOAT_ARRAY_00334b78[bModeIndex];
+        bVar20 = !BOOL_005c8a68;
+        bVar3 = !bVar20;
+        fVar21 = FLOAT_ARRAY_00334b70[bVar20];
+        fVar22 = FLOAT_ARRAY_00334b78[bVar20];
       }
 
-      pfRowTexV = &D2OGLVertexStrc_ARRAY_ARRAY_005526d0[0][0].fV;
-      pStripVertex = &D2OGLVertexStrc_ARRAY_ARRAY_005526d0[1][0];
-      ppStripRow = PTR_ARRAY_ARRAY_00552a30[0] + 1;
-      nValue = 0;
-      nRow = 0;
+      pfVar9 = &D2OGLVertexStrc_ARRAY_ARRAY_005526d0[0][0].fV;
+      pDVar15 = &D2OGLVertexStrc_ARRAY_ARRAY_005526d0[1][0];
+      ppDVar12 = PTR_ARRAY_ARRAY_00552a30[0] + 1;
+      iVar4 = 0;
+      iVar14 = 0;
       do {
-        nCol = 0;
-        nUOffset = nValue;
-        pfTexV = pfRowTexV;
+        iVar8 = 0;
+        iVar16 = iVar4;
+        pfVar19 = pfVar9;
         do {
-          nVAdjust = 1;
-          if (nCol) {
-            nVAdjust = 0;
-            if (nCol == 5) {
-              nVAdjust = -1;
+          iVar10 = 1;
+          if (iVar8) {
+            iVar10 = 0;
+            if (iVar8 == 5) {
+              iVar10 = -1;
             }
           }
-          if (nRow == 5) {
-            nUAdjust = nVAdjust + 1;
-            nVAdjust--;
+          if (iVar14 == 5) {
+            iVar11 = iVar10 + 1;
+            iVar10--;
           } else {
-            nUAdjust = nVAdjust;
-            if (!nRow) {
-              nUAdjust = nVAdjust - 1;
-              nVAdjust++;
+            iVar11 = iVar10;
+            if (!iVar14) {
+              iVar11 = iVar10 - 1;
+              iVar10++;
             }
           }
 
-          fTexV = (float)(nRow + nCol) * (80.0 / fHeight / 10.0) + (float)nVAdjust / fHeight;
-          fTexU = (float)(nUAdjust + 0x50) / fWidth + (float)nUOffset * (160.0 / fWidth / 10.0);
-          if (bScaled) {
-            pfTexV[-1] = fTexU * fWidth;
-            fTexV *= fHeight;
+          fVar23 = (float)(iVar14 + iVar8) * (80.0 / fVar21 / 10.0) + (float)iVar10 / fVar21;
+          fVar24 = (float)(iVar11 + 0x50) / fVar22 + (float)iVar16 * (160.0 / fVar22 / 10.0);
+          if (bVar3) {
+            pfVar19[-1] = fVar24 * fVar22;
+            fVar23 *= fVar21;
           } else {
-            pfTexV[-1] = fTexU;
+            pfVar19[-1] = fVar24;
           }
 
-          *pfTexV = fTexV;
-          nUOffset++;
-          pfTexV += 6;
-          nCol++;
-        } while (nCol != 6);
+          *pfVar19 = fVar23;
+          iVar16++;
+          pfVar19 += 6;
+          iVar8++;
+        } while (iVar8 != 6);
 
-        nValue--;
-        pfRowTexV += 0x24;
-        nRow++;
-      } while (nRow != 6);
+        iVar4--;
+        pfVar9 += 0x24;
+        iVar14++;
+      } while (iVar14 != 6);
 
-      nValue = 0;
+      iVar4 = 0;
       do {
-        nRow = 6;
-        ppStripSlot = ppStripRow;
-        pColVertex = pStripVertex;
+        iVar14 = 6;
+        ppDVar13 = ppDVar12;
+        pDVar17 = pDVar15;
         do {
-          (*(D2OGLVertexStrc* (*)[12])(ppStripSlot - 1))[0] = pColVertex - 6;
-          *ppStripSlot = pColVertex;
-          ppStripSlot += 2;
-          pColVertex++;
-          nRow--;
-        } while (nRow);
+          (*(D2OGLVertexStrc* (*)[12])(ppDVar13 - 1))[0] = pDVar17 - 6;
+          *ppDVar13 = pDVar17;
+          ppDVar13 += 2;
+          pDVar17++;
+          iVar14--;
+        } while (iVar14);
 
-        ppStripRow += 0xc;
-        pStripVertex += 6;
-        nValue++;
-      } while (nValue != 5);
+        ppDVar12 += 0xc;
+        pDVar15 += 6;
+        iVar4++;
+      } while (iVar4 != 5);
     }
 
-    BOOL bTexReady = OGL_PrepareGroundTileTexture(pTile);
-    BOOL nStrip = 0;
-    if (!bTexReady) {
-      return nStrip;
+    BOOL BVar5 = OGL_PrepareGroundTileTexture(pTile);
+    BOOL BVar7 = 0;
+    if (!BVar5) {
+      return BVar7;
     }
 
     OGL_SetColorCombine(1);
     if (nAlpha == 0xff) {
-      nValue = 1;
+      iVar4 = 1;
     } else {
-      nValue = 4;
+      iVar4 = 4;
     }
 
-    OGL_SetBlendMode(nValue);
+    OGL_SetBlendMode(iVar4);
     D2OGLVertexStrc* pVertex = &D2OGLVertexStrc_ARRAY_ARRAY_005526d0[0][0];
-    nValue = 0;
+    iVar4 = 0;
     do {
-      uint8_t nIntensity;
-      nIntensity = pLight[nValue].sLight.nIntensity;
-      pColorTable = PTR_005eabe8;
-      pVertex->nRed = pColorTable[(uint32_t)pLight[nValue].sLight.nRed + (uint32_t)nIntensity * 0x100];
-      pVertex->nGreen = pColorTable[(uint32_t)pLight[nValue].sLight.nGreen + (uint32_t)nIntensity * 0x100];
-      pVertex->nBlue = pColorTable[(uint32_t)pLight[nValue].sLight.nBlue + (uint32_t)nIntensity * 0x100];
+      uint8_t bVar1;
+      bVar1 = pLight[iVar4].sLight.nIntensity;
+      pBVar2 = PTR_005eabe8;
+      pVertex->nRed = pBVar2[(uint32_t)pLight[iVar4].sLight.nRed + (uint32_t)bVar1 * 0x100];
+      pVertex->nGreen = pBVar2[(uint32_t)pLight[iVar4].sLight.nGreen + (uint32_t)bVar1 * 0x100];
+      pVertex->nBlue = pBVar2[(uint32_t)pLight[iVar4].sLight.nBlue + (uint32_t)bVar1 * 0x100];
       pVertex->nAlpha = nAlpha;
-      pVertex->fX = (float)pLight[nValue].nX;
-      pVertex->fY = (float)(INT_005e9e28 - pLight[nValue].nY);
+      pVertex->fX = (float)pLight[iVar4].nX;
+      pVertex->fY = (float)(INT_005e9e28 - pLight[iVar4].nY);
       pVertex++;
-      nValue++;
-    } while (nValue != (int)(sizeof(D2OGLVertexStrc_ARRAY_ARRAY_005526d0) / sizeof(D2OGLVertexStrc)));
+      iVar4++;
+    } while (iVar4 != (int)(sizeof(D2OGLVertexStrc_ARRAY_ARRAY_005526d0) / sizeof(D2OGLVertexStrc)));
 
     if (PTR_005e9e14->bLowQuality) {
       glBegin(6);
@@ -248,27 +248,27 @@ BOOL OGL_DrawGroundTile(D2TileLibraryEntryStrc * pTile, D2GfxLightExStrc * pLigh
       return extraout_EAX;
     }
 
-    nStrip = 0;
-    D2OGLVertexStrc* (*pappStrips)[12] = PTR_ARRAY_ARRAY_00552a30;
+    BVar7 = 0;
+    D2OGLVertexStrc* (*papDVar18)[12] = PTR_ARRAY_ARRAY_00552a30;
     do {
       glBegin(5);
-      nValue = 0xc;
-      ppStripRow = *pappStrips;
+      iVar4 = 0xc;
+      ppDVar12 = *papDVar18;
       do {
-        pStripVertex = *ppStripRow;
-        glColor4ubv(&pStripVertex->nRed);
-        glTexCoord2f(pStripVertex->fU, pStripVertex->fV);
-        glVertex2f(pStripVertex->fX, pStripVertex->fY);
-        ppStripRow++;
-        nValue--;
-      } while (nValue);
+        pDVar15 = *ppDVar12;
+        glColor4ubv(&pDVar15->nRed);
+        glTexCoord2f(pDVar15->fU, pDVar15->fV);
+        glVertex2f(pDVar15->fX, pDVar15->fY);
+        ppDVar12++;
+        iVar4--;
+      } while (iVar4);
 
       glEnd();
-      pappStrips++;
-      nStrip++;
-    } while (nStrip != 5);
+      papDVar18++;
+      BVar7++;
+    } while (BVar7 != 5);
 
-    return nStrip;
+    return BVar7;
 }
 
 } // namespace D2OpenGL::oglFloorCache

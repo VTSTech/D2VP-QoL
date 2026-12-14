@@ -12,6 +12,9 @@
 #include "Source/Fog/Fog.h"
 #include "Source/globals/globals.h"
 #include "Source/D2Client/ClientModeInGame.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // [VP sync12] ALTTOGGLE_EnsureIni + VANILLAPLUS_SelfCheck (re-planted boot splice)
+#include "D2VP/d2_boot.h" // [d2boot]
+#include "D2VP/d2_hangwatch.h" // [vanilla-plus hangwatch]
 #include "Source/D2Multi/Src/ChatDlg.h"
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Launch/D2LaunchRoot.h"
@@ -22,7 +25,7 @@
 #endif
 #if D2_TARGET_CLIENT
 #elif D2_TARGET_SERVER
-#include "Redivivus/Server/ServerHost.h"
+#include "D2VP/Server/ServerHost.h"
 static_assert(sizeof(void*) != 4 || sizeof(D2IniConfigStrc) == 0x3cd, "D2IniConfigStrc is 0x3cd bytes on 32-bit");
 #else
 #error "Main.cpp: define exactly one of D2_TARGET_CLIENT or D2_TARGET_SERVER"
@@ -673,12 +676,25 @@ HINSTANCE WinMain_hInstance = (HINSTANCE)0x00000000; D2_GLOBAL_GUARD(WinMain_hIn
 uint32_t gnServiceRunning = 0x0; D2_GLOBAL_GUARD(gnServiceRunning, "Game::Main::gnServiceRunning");
 } // namespace Game::Main
 
+#if defined(_MSC_VER) && _MSC_VER < 1800
+// 00405410 is Game.exe's replacement of the global operator new: the original links no C
+// runtime operator new, and D2Hell's `new WCHAR[n]` calls this function directly. Only VC8
+// gets the replacement; elsewhere it would take over every allocation of the program, so the
+// function stays the named Game::Main::OperatorNewShim that D2Hell calls through a tagged new.
+void * __cdecl operator new(size_t nSize) {
+    void* pMemory = Storm::Source::SMem::SMemAlloc(nSize, "new", -1, 0);
+    return pMemory;
+}
+
+namespace Game::Main {
+#else
 namespace Game::Main {
 
 void * OperatorNewShim(uint32_t nSize) {
     void* pMemory = Storm::Source::SMem::SMemAlloc(nSize, "new", -1, 0);
     return pMemory;
 }
+#endif
 
 #if !D2_MAC_CARBON
 // Builds the path of D2.ini beside the executable. Expanded inline by GetValueFromD2Ini;
@@ -697,9 +713,7 @@ void __stdcall GetValueFromD2Ini(D2IniConfigStrc * pD2IniData) {
     uint32_t nEntryOffset = 0;
     do {
       nArgType = (char)D2IniConfigValues[nEntryOffset].nType;
-      // The record at its offset from the start of the config, as the original adds it to the base:
-      // indexing the 4-byte first field past its end is out of bounds (a fortified strcpy aborts).
-      pDestField = (char*)pD2IniData + D2IniConfigValues[nEntryOffset].nOffset;
+      pDestField = pD2IniData->bD2ExpMpqExistsOrLanugageCode + D2IniConfigValues[nEntryOffset].nOffset;
       switch (nArgType) {
         case '\0':
           {
@@ -872,7 +886,7 @@ void __thiscall ParseCommandLineAndPutIntoD2IniData(char * szText, D2IniConfigSt
           nDstOffset = IniParseCommandLineArg(szArgName, szText + nPos, szArgValue);
           if (nDstOffset != -1) {
             nArgType = D2IniConfigValues[nDstOffset].nType;
-            pCmdEnd = (char*)pD2IniData + D2IniConfigValues[nDstOffset].nOffset; // the base plus the offset, as GetValueFromD2Ini
+            pCmdEnd = pD2IniData->bD2ExpMpqExistsOrLanugageCode + D2IniConfigValues[nDstOffset].nOffset;
             switch (nArgType) {
               case 0:
                 {
@@ -1076,6 +1090,14 @@ int __fastcall ApplicationMain(HINSTANCE hInstance, D2IniConfigStrc * pD2IniData
 
     /* Here it assign global D2Application mode then param is used as variable to
                          determine renderer */ geModState = eD2ApplicationModeAndRenderer;
+    // [VP sync12] vanilla-plus boot splice re-planted (ref Game/Main.cpp):
+    // bootlog marks, the fork's tripwires, the hangwatch arm, and the d2vp.ini
+    // bootstrap (creates the documented all-defaults template when missing).
+    D2BOOT_MarkFmt("ApplicationMain enter (mode=%d)", (int)geModState); // [d2boot]
+    D2BOOT_Mark("Vanilla+" D2VP_VERSION_TAG); // [d2boot] build self-identification
+    VANILLAPLUS_SelfCheck(); // [R161 ROB-08] tripwires before any game state exists
+    D2HANGWATCH_Start(); // [vanilla-plus hangwatch] arm the freeze watchdog
+    ALTTOGGLE_EnsureIni(); // VP-BEGIN [alt-toggle]: create d2vp.ini next to the exe when missing
     BOOL bSoundInit = 0;
     BOOL bWindowCreated = 0;
     Fog::Source::SFile::InitFileSystem((uint32_t)pD2IniData->bDIRECT, 0);
@@ -1766,19 +1788,19 @@ void __stdcall ErrorManagerServiceControlHandler(int32_t nServiceControl) {
 static BOOL OpenDiablo2Service(SC_HANDLE * phSCManager, SC_HANDLE * phService) {
     *phService = (SC_HANDLE)0x0;
     *phSCManager = (SC_HANDLE)0x0;
-    DWORD dwVersion = GetVersion();
-    if (dwVersion & 0x80000000) {
+    DWORD DVar1 = GetVersion();
+    if (DVar1 & 0x80000000) {
       return 0;
     }
 
-    SC_HANDLE hHandle = OpenSCManagerA((LPCSTR)0x0, (LPCSTR)0x0, 0xf003f);
-    *phSCManager = hHandle;
-    if (!hHandle) {
+    SC_HANDLE pSVar2 = OpenSCManagerA((LPCSTR)0x0, (LPCSTR)0x0, 0xf003f);
+    *phSCManager = pSVar2;
+    if (!pSVar2) {
       return 0;
     }
 
-    hHandle = OpenServiceA(hHandle, gszServiceName, 0xf01ff);
-    *phService = hHandle;
+    pSVar2 = OpenServiceA(pSVar2, gszServiceName, 0xf01ff);
+    *phService = pSVar2;
     return 1;
 }
 

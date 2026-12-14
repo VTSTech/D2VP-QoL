@@ -1088,10 +1088,10 @@ BOOL __fastcall OperateFuncOpenSlimeDoor(D2ObjectOperateFnArg * pOperation) {
 static BOOL __stdcall sObjmodeCheckSpawnMonsterFromSkeletonActRestriction(D2RoomStrc * pRoom, int32_t nMonClassId) {
     eD2LevelId eLevel;
     if (nMonClassId == 0xea && pRoom) {
-      eAct eActNo;
+      eAct eVar1;
       eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
-      eActNo = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
-      if (eActNo == ACT_I) {
+      eVar1 = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
+      if (eVar1 == ACT_I) {
         return 0;
       }
     }
@@ -1108,10 +1108,10 @@ static void sObjmodeSpawnMonsterFromObject(D2ObjectModeArg * pObjectModeArg, int
 
     D2RoomStrc* pRoom = D2Common::Units::UnitGetRoom(pObjectModeArg->pVictim);
     if (nMonsterId == 0xea && pRoom) {
-      eAct eActNo;
+      eAct eVar1;
       eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
-      eActNo = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
-      if (eActNo == ACT_I) {
+      eVar1 = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
+      if (eVar1 == ACT_I) {
         return;
       }
     }
@@ -1264,7 +1264,9 @@ BOOL __fastcall OperateFuncUseObelisk(D2ObjectOperateFnArg * pOperation) {
     bool bHasGemInInventory;
     uint32_t nCubeUnitGUID;
     D2SCmdItemAcceptStrc sPacket;
+#if D2_HARDENED
     memset(&sPacket, 0, sizeof(sPacket));
+#endif
     D2UnitStrc* pNpc = UNIT::SUnit::GetInteractedNpc(pOperation->sArg.pGame, pOperation->pAttacker);
     D2ClientStrc* pClient = UNIT::SUnit::UnitGetClient(pOperation->pAttacker, ".\\OBJECTS\\ObjMode.cpp", 0x6ec);
     D2UnitStrc* pVictimUnit = pOperation->sArg.pVictim;
@@ -1397,8 +1399,8 @@ D2StatListExStrc * __fastcall ApplyShrineBonus(D2UnitStrc * pUnit, D2UnitStrc * 
     stateArg.nSkillCalc = nSkillCalc;
     stateArg.eAuraState = eAuraState;
     stateArg.pFunction = pFunction;
-    D2StatListExStrc* pStatList = SKILLS::SkillsServer::SetStateWithExpiryTime(&stateArg);
-    return pStatList;
+    D2StatListExStrc* pDVar1 = SKILLS::SkillsServer::SetStateWithExpiryTime(&stateArg);
+    return pDVar1;
 }
 
 // 1.14d mac: 001f3b76
@@ -1494,7 +1496,7 @@ void __fastcall ShrinesPortalShrineFunc(D2ObjectOperateFnArg * pArguments, D2Shr
 // Two GuardStack tails: GuardStack(1) after successful spawn/removal, GuardStack(nReturnValue) where nReturnValue is explicitly set to 0 (no spawn spot) or 1 (spawned) elsewhere.
 // 1.14d mac: 001f4ff6
 static BOOL __stdcall sShrinesGemShrineSpawnGem(int32_t nItemClassId, D2UnitStrc * pUnit, ::SGAMEDATA * pGame, D2UnitStrc * pUnit2) {
-    BOOL bSpawned;
+    BOOL BVar1;
     POINT ptUnitCoords;
     POINT ptSpawnPos;
     D2ItemGenContextStrc sItemGenCtx;
@@ -1530,7 +1532,7 @@ static BOOL __stdcall sShrinesGemShrineSpawnGem(int32_t nItemClassId, D2UnitStrc
         uSpawnSlot.pSpawnedItem->eUnitFlags |= UNITFLAG_DOUPDATE;
       }
 
-      bSpawned = 1;
+      BVar1 = 1;
       if (pUnit) {
         uSpawnSlot.pSpawnedItem = 0;
         D2Common::ITEMS::Items::SetServerSideFlag(&uSpawnSlot.nGemItemFlags, 0x20, 1);
@@ -1542,11 +1544,11 @@ static BOOL __stdcall sShrinesGemShrineSpawnGem(int32_t nItemClassId, D2UnitStrc
         return 1;
       }
     } else {
-      bSpawned = 0;
+      BVar1 = 0;
       uSpawnSlot.pSpawnedItem = 0;
     }
 
-    return bSpawned;
+    return BVar1;
 }
 
 // Gem Shrine activation handler. Iterates the activating player's gem inventory (type 0x14) and upgrades the first upgradeable gem by spawning its BetterGem entry via sShrinesGemShrineSpawnGem. If no upgrade is possible (no gems or all already max-grade), picks a random chipped gem type (gcw/gcr/gcg/gcb/gcy/gcv) by seeding on the player unit and spawns it. Halts with an internal error if a gem item code fails to resolve.
@@ -2667,7 +2669,7 @@ BOOL __fastcall OperateFuncPortalToAct4(D2ObjectOperateFnArg * pOperation) {
 }
 
 // 1.14d mac: 001efce0
-void __fastcall ObjmodeClearObjectUnitLink(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pObject) {
+D2_INLINE void __fastcall ObjmodeClearObjectUnitLink(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pObject) {
     if (!pObject || UnitGetClass(pObject) != 0x151) {
       return;
     }
@@ -3162,7 +3164,9 @@ static uint32_t __stdcall sObjmodeDispatchOperateFunc(::SGAMEDATA * pGame, uint8
 // @sourcefile .\OBJECTS\ObjMode.cpp
 int __fastcall ReceiveItemToObject(::SGAMEDATA * pGame, DWORD dwPlayerGUID, DWORD dwObjectGUID, DWORD dwItemGUID, uint16_t nParam) {
     D2SCmdItemAcceptStrc sPacket;
+#if D2_HARDENED
     memset(&sPacket, 0, sizeof(sPacket));
+#endif
     D2UnitStrc* pObject = UNIT::SUnit::FindUnitFromTable(pGame, UNIT_OBJECT, dwObjectGUID);
     D2UnitStrc* pPlayer = UNIT::SUnit::FindUnitFromTable(pGame, UNIT_PLAYER, dwPlayerGUID);
     D2UnitStrc* pItem = UNIT::SUnit::FindUnitFromTable(pGame, UNIT_ITEM, dwItemGUID);
@@ -3438,7 +3442,7 @@ BOOL __fastcall OperateFuncActivateHealingWell(D2ObjectOperateFnArg * pOperation
 // Spawns a single item drop near a unit. Converts a 4-char item code to a class ID, finds the best nearby open spawn tile via FindBestSpotToSpawnItem, and calls CreateItemInstance with the given quality and a level derived from the source unit. No-ops silently if the item code is invalid or no spawn tile is found.
 // 1.14d mac: 001f04f7
 D2UnitStrc * __fastcall SpawnDrop(::SGAMEDATA * pGame, D2UnitStrc * pUnit, uint32_t sCode, eD2ItemQuality eItemQuality) {
-    D2UnitStrc* pItemUnit;
+    D2UnitStrc* pDVar1;
     POINT ptUnitPos;
     POINT ptSpawnPos;
     D2ItemGenContextStrc sItemGenCtx;
@@ -3467,8 +3471,8 @@ D2UnitStrc * __fastcall SpawnDrop(::SGAMEDATA * pGame, D2UnitStrc * pUnit, uint3
         sItemGenCtx.pDrlgRoom = pRoom;
         sItemGenCtx.usually_one = 1;
         sItemGenCtx.nItemLevel = ITEMS::Items::Drop::GetLevel(pUnit, LEVEL_None);
-        pItemUnit = ITEMS::Items::Drop::CreateItemInstance(pGame, &sItemGenCtx, 0);
-        return pItemUnit;
+        pDVar1 = ITEMS::Items::Drop::CreateItemInstance(pGame, &sItemGenCtx, 0);
+        return pDVar1;
       }
     }
 
@@ -3505,8 +3509,8 @@ D2UnitStrc * __fastcall ObjmodeDropItemAtPosition(::SGAMEDATA * pGame, D2UnitStr
     sItemGenCtx.pDrlgRoom = pSpawnRoom;
     sItemGenCtx.usually_one = 1;
     sItemGenCtx.nItemLevel = ITEMS::Items::Drop::GetLevel(pUnit, LEVEL_None);
-    D2UnitStrc* pItemUnit = ITEMS::Items::Drop::CreateItemInstance(pGame, &sItemGenCtx, 0);
-    return pItemUnit;
+    D2UnitStrc* pDVar1 = ITEMS::Items::Drop::CreateItemInstance(pGame, &sItemGenCtx, 0);
+    return pDVar1;
 }
 
 // Server-side loot roll for an opened chest object. Resolves the chest's room level, determines act and difficulty-scaled monster level tier, selects the appropriate treasure class via RollTreasureClass, and calls RollItemToDrop to generate up to 6 drop items. Returns the first dropped item unit, or NULL on any lookup failure.
@@ -3592,7 +3596,7 @@ D2UnitStrc * * __fastcall RollChestDrops(D2ObjectOperateFnArg * pUnitKill, eD2It
 void __fastcall KillUnit(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
     uint8_t byHitCount;
     int32_t nClassId;
-    D2RoomStrc* pRoom;
+    D2RoomStrc* pDVar1;
     D2UnitStrc** ppDropResult;
     eD2ObjectAnimMode eObjMode;
     D2ObjectOperateFnArg sOperation;
@@ -3619,8 +3623,8 @@ void __fastcall KillUnit(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
             sOperation.sArg.pGame = pGame;
             sOperation.sArg.pVictim = pUnit;
             sOperation.pAttacker = 0;
-            pRoom = D2Common::Units::UnitGetRoom(pUnit);
-            sOperation.pSeed = ObjectsRgn::GetObjectControlSeed(pGame, pRoom);
+            pDVar1 = D2Common::Units::UnitGetRoom(pUnit);
+            sOperation.pSeed = ObjectsRgn::GetObjectControlSeed(pGame, pDVar1);
             sOperation.nObjectClassId = UnitGetClass(pUnit);
             ppDropResult = RollChestDrops(&sOperation, QUALITY_INVALID);
             if (ppDropResult) {
@@ -3632,8 +3636,8 @@ void __fastcall KillUnit(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
             break;
           }
 
-          pRoom = D2Common::Units::UnitGetRoom(pUnit);
-          ObjectsRgn::GetObjectControlSeed(pGame, pRoom);
+          pDVar1 = D2Common::Units::UnitGetRoom(pUnit);
+          ObjectsRgn::GetObjectControlSeed(pGame, pDVar1);
           sObjmodeTriggerProximityEffect(pGame, pUnit);
           GAME::Event::SetEvent(pGame, pUnit, 9, pGame->dwGameFrame + 0x19, 0, 0);
           return;
@@ -3893,17 +3897,17 @@ BOOL __fastcall OperateFuncOpenChestSpawnMonster(D2ObjectOperateFnArg * pOperati
     int32_t nObjectHandleResult;
     D2SeedStrc* pSeed;
     uint32_t sNewSeed;
-    D2UnitStrc* pVictimUnit = pOperation->sArg.pVictim;
-    if (!pVictimUnit || UnitGetMode(pVictimUnit) == Death) {
+    D2UnitStrc* pDVar1 = pOperation->sArg.pVictim;
+    if (!pDVar1 || UnitGetMode(pDVar1) == Death) {
       ::SGAMEDATA* pGame;
       ppDropResult = RollChestDrops(pOperation, QUALITY_INVALID);
       if (ppDropResult) {
         pRoom = D2Common::Units::UnitGetRoom(pOperation->sArg.pVictim);
         D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
         D2Common::Units::ChangeAnimMode(pOperation->sArg.pVictim, 1);
-        pVictimUnit = pOperation->sArg.pVictim;
-        if (pVictimUnit) {
-          pVictimUnit->eUnitFlags &= ~UNITFLAG_TARGETABLE;
+        pDVar1 = pOperation->sArg.pVictim;
+        if (pDVar1) {
+          pDVar1->eUnitFlags &= ~UNITFLAG_TARGETABLE;
         }
 
         pTxtObjects = D2Common::DATATBLS::ObjectTbls::ObjectsGetLine(pOperation->nObjectClassId);

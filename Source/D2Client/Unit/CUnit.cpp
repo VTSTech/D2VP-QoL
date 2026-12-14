@@ -220,6 +220,7 @@
 #include "Source/D2Game/Monster/Ai/AI.h"
 #include "Source/D2Game/Skills/SkillAss.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [palette-37 R168] PALSHIFT37_Active - the gated create-time clamp below
 
 #define DEFAULT_SECURITY_COOKIE 0xBB40E64E
 
@@ -245,7 +246,7 @@ static inline D2UnitStrc * * GetClientSideHashTable(eD2UnitType eUnitType) {
 }
 
 // 1.14d mac: 000fc60e
-static D2UnitStrc * __stdcall UnitGetFromClientId(D2UnitStrc * * ppUnitHashTable, int32_t nListIndex, eD2UnitType eUnitType, int32_t nUnitGUID) {
+static D2_INLINE D2UnitStrc * __stdcall UnitGetFromClientId(D2UnitStrc * * ppUnitHashTable, int32_t nListIndex, eD2UnitType eUnitType, int32_t nUnitGUID) {
     D2UnitStrc* pCurUnit = ppUnitHashTable[nListIndex];
     while (true) {
       if (!pCurUnit) {
@@ -472,7 +473,7 @@ int32_t __fastcall GetPalShiftIndex(D2UnitStrc * pUnit) {
 // 1.14d mac: 000fe78a
 BOOL __fastcall WarpIsPointInClickArea(D2UnitStrc * pUnit, int32_t nClickX, int32_t nClickY) {
     int nAreaLeft;
-    int nAreaTop;
+    int iVar1;
     int nPosY;
     int32_t nPosX;
     if (UnitGetType(pUnit) != UNIT_WARP) {
@@ -487,8 +488,8 @@ BOOL __fastcall WarpIsPointInClickArea(D2UnitStrc * pUnit, int32_t nClickX, int3
       nPosY = D2Common::Units::GetYPosFromDynamicPathUnitInline(pUnit);
       D2Common::Drlg::Transform::CoordsMapToScreen(&nPosX, &nPosY);
       nAreaLeft = pShadowBounds->SelectX + nPosX;
-      nAreaTop = pShadowBounds->SelectY + nPosY;
-      if (nClickX >= nAreaLeft && nClickY >= nAreaTop && nClickX <= pShadowBounds->SelectDX + nAreaLeft && nClickY <= pShadowBounds->SelectDY + nAreaTop) {
+      iVar1 = pShadowBounds->SelectY + nPosY;
+      if (nClickX >= nAreaLeft && nClickY >= iVar1 && nClickX <= pShadowBounds->SelectDX + nAreaLeft && nClickY <= pShadowBounds->SelectDY + iVar1) {
         return 1;
       }
     }
@@ -1587,7 +1588,7 @@ void __fastcall TeleportUnitToPosition(D2UnitStrc * pUnit, int32_t nX, int32_t n
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x166);
       exit(-1);
     } else {
-      uint8_t bNoPer;
+      uint8_t bVar1;
       if (!(!nXSaved || !nY || pRoom)) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x168);
         exit(-1);
@@ -1642,9 +1643,9 @@ void __fastcall TeleportUnitToPosition(D2UnitStrc * pUnit, int32_t nX, int32_t n
         if (pRoom) {
           D2Common::DUNGEON::Dungeon::UpdatePops(pRoom, nXSaved, nY, (uint32_t)(pCurrentRoom != pRoom));
           eLevelId = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
-          bNoPer = D2Common::DATATBLS::LvlTbls::GetNoPer(eLevelId);
-          BOOL bPerspectiveCapable = !bNoPer;
-          D2gfx::D2GFX::SetPerspectiveCapable(bPerspectiveCapable);
+          bVar1 = D2Common::DATATBLS::LvlTbls::GetNoPer(eLevelId);
+          BOOL bNotVar1 = !bVar1;
+          D2gfx::D2GFX::SetPerspectiveCapable(bNotVar1);
           if (pCurrentRoom) {
             eLevelId = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pCurrentRoom);
 #if D2_ARCH_X86
@@ -2073,11 +2074,11 @@ static void RemoveObject(int32_t nUnitGUID, eD2UnitType eUnitType, D2UnitStrc * 
     }
 
     while (UnitGetId(pUnit) != nUnitGUID || UnitGetType(pUnit) != eUnitType) {
-      D2UnitStrc** ppListNext;
-      ppListNext = &pUnit->pListNext;
+      D2UnitStrc** ppDVar1;
+      ppDVar1 = &pUnit->pListNext;
       pPrevUnit = pUnit;
-      pUnit = *ppListNext;
-      if (!*ppListNext) {
+      pUnit = *ppDVar1;
+      if (!*ppDVar1) {
         return;
       }
     }
@@ -2095,12 +2096,12 @@ static void RemoveObject(int32_t nUnitGUID, eD2UnitType eUnitType, D2UnitStrc * 
 }
 
 // 1.14d mac: 000fc70f
-void __fastcall RemoveObjectFromServerObjectTable(uint32_t nUnitGUID, eD2UnitType eUnitType) {
+D2_INLINE void __fastcall RemoveObjectFromServerObjectTable(uint32_t nUnitGUID, eD2UnitType eUnitType) {
     CUnit::RemoveObject(nUnitGUID, eUnitType, ServerSideUnitHashTables[eUnitType], nUnitGUID & 0x7f);
 }
 
 // 1.14d mac: 000fc79e
-void __fastcall RemoveFromClientHashTable(uint32_t dwUnitGUID, int32_t nUnitType) {
+D2_INLINE void __fastcall RemoveFromClientHashTable(uint32_t dwUnitGUID, int32_t nUnitType) {
     CUnit::RemoveObject(dwUnitGUID, nUnitType, ClientSideUnitHashTables[nUnitType], dwUnitGUID & 0x7f);
 }
 
@@ -2402,8 +2403,24 @@ D2UnitStrc * __fastcall CreateMonster(D2CreateMonsterUnitStrc * pCreateData, uin
       }
     }
 
-    if (nPalShiftIdx >= 0x1e) {
-      nPalShiftIdx = 2;
+    // [R168 palette-37] retail clamps at 0x1e (30) - but the global RandTransforms
+    // table serves rows 8..37, so retail threw away eight loaded tint rows (30..37)
+    // before they could ever render (the "30 vs 37" bug, ref plan
+    // R168-30v37-Palette-Plan.md). Gate on: clamp at 0x26 (38) instead - a pure
+    // safety net for out-of-table values, no live-row discard; gate off: exactly
+    // retail. Write-site audit (plan P0.2): the only other palshift-index writers
+    // are Monster.cpp's death-palette path (idx 3/4/5 or < 8, else 2) and
+    // RosterPets' ownership recolors (0/1) - all provably in-window, so this
+    // clamp is the sole >= 38 gatekeeper and the draw-time halt stays
+    // unreachable in both gate states.
+    if (PALSHIFT37_Active()) {
+      if ((int)nPalShiftIdx >= 0x26) {
+        nPalShiftIdx = 2;
+      }
+    } else {
+      if ((int)nPalShiftIdx >= 0x1e) {
+        nPalShiftIdx = 2;
+      }
     }
 
     Engine::Gfx::SetCofDataFlags(pUnit->pGfxInfo, nPalShiftIdx);
@@ -2584,9 +2601,19 @@ uint32_t __fastcall HitTestScreen(D2UnitStrc * pUnit, int32_t nClickX, int32_t n
         }
         break;
       case UNIT_ITEM:
-        if (UnitGetMode(pUnit) != eD2PlayerAnimMode_ns::Run || UI::ui::GetUIFlag(UI_HOLDALT)) {
+        if (UnitGetMode(pUnit) != eD2PlayerAnimMode_ns::Run) {
           return 0;
         }
+        // VP-BEGIN [vanilla-plus alt-toggle] Vanilla: labels shown = ground items are
+        // click-through-blocked while alt is held (labels on = items swallow the
+        // click). With the toggle latched the labels stay on but must NOT block
+        // world clicks, so the hold-alt check alone no longer rejects (owner
+        // field report: "with items toggle on, i cant click the portal to
+        // tristram").
+        if (UI::ui::GetUIFlag(UI_HOLDALT) && !ALTTOGGLE_LabelClickThrough()) {
+          return 0;
+        }
+        // VP-END [vanilla-plus alt-toggle]
         break;
       case UNIT_WARP:
         return WarpIsPointInClickArea(pUnit, nClickX, nClickY);

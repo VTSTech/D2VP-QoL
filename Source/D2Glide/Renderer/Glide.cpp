@@ -17,6 +17,7 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: camera-zoom R156 zoom read-point
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -591,6 +592,42 @@ GrTexInfo gTexInfoBlocks1Glide = {
     /* .data = */ nullptr
 }; D2_GLOBAL_GUARD(gTexInfoBlocks1Glide, "gTexInfoBlocks1Glide");
 namespace D2Glide::Renderer::Glide {
+
+// VP-BEGIN [glide-perf f4]: cached no-op guard (chromakey half; see the
+// dither half in glSprite.cpp for the rationale). TU-private static.
+static void GlideSetChromakeyModeCached(int32_t nMode) {
+    static int gnGlideChromakeyModeCached = -1; D2_STATIC_GUARD(gnGlideChromakeyModeCached, "D2Glide::Renderer::Glide::GlideSetChromakeyModeCached::gnGlideChromakeyModeCached");
+    if (nMode != gnGlideChromakeyModeCached) {
+      gnGlideChromakeyModeCached = nMode;
+      (*GLIDEDLL_grChromakeyMode_4)(nMode);
+    }
+}
+// VP-END [glide-perf f4]
+
+// VP-BEGIN [camera-zoom R156]: the Glide zoom read-point - mirror of the D3D
+// helpers (d3dPerspective.cpp/d3dSprite.cpp). Factor = the published 8.8
+// world scale while the world-phase bracket (ViewDraw2) is open, retail
+// 0x100 otherwise - UI phase, panels, cursor and out-of-game scenes are
+// exempt by construction. TU-private statics: the fork monolith defined them
+// once; the upstream per-TU split needs a copy in each TU with zoom sites.
+static uint32_t RENDERER_GLIDE_VPZoomFactor() {
+    if (!D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+      return 0x100;
+    }
+    return (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+}
+
+// Scales one screen-space point about the window anchor - the player's
+// retail screen spot (H/2 - 0x10, the anchor the top-down MouseOffsets math
+// and the position funnel agree on; plans/CAMERA-ZOOM-PLAN.md).
+static void RENDERER_GLIDE_VPZoomScalePoint(int * pX, int * pY, uint32_t nFactor) {
+    int nAnchorX = RENDERER_nWindowWidth / 2;
+    int nAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+    *pX = nAnchorX + (*pX - nAnchorX) * (int)nFactor / 0x100;
+    *pY = nAnchorY + (*pY - nAnchorY) * (int)nFactor / 0x100;
+}
+// VP-END [camera-zoom R156]
+
 grDrawLine GLIDEDLL__grDrawLine_8 = (grDrawLine)0; D2_GLOBAL_GUARD(GLIDEDLL__grDrawLine_8, "D2Glide::Renderer::Glide::GLIDEDLL__grDrawLine_8");
 grDepthMask GLIDEDLL_grDepthMask_4 = (grDepthMask)0; D2_GLOBAL_GUARD(GLIDEDLL_grDepthMask_4, "D2Glide::Renderer::Glide::GLIDEDLL_grDepthMask_4");
 grDrawPoint GLIDEDLL_grDrawPoint_4 = (grDrawPoint)0; D2_GLOBAL_GUARD(GLIDEDLL_grDrawPoint_4, "D2Glide::Renderer::Glide::GLIDEDLL_grDrawPoint_4");
@@ -1050,7 +1087,7 @@ void __stdcall DrawLightGradient() {
 }; D2_STATIC_GUARD(gColorDebugGradientGlide, "D2Glide::Renderer::Glide::DrawLightGradient::gColorDebugGradientGlide");
 
     (*GLIDEDLL_grColorCombine_20)(1, 0, 1, 2, 0);
-    (*GLIDEDLL_grChromakeyMode_4)(0);
+    GlideSetChromakeyModeCached(0);
     // codegen-chosen: the band counters and the point coordinates grouped in local structs (frame layout)
     struct {
       int nColCount;
@@ -1076,12 +1113,12 @@ void __stdcall DrawLightGradient() {
     }
 
     (*GLIDEDLL_grColorCombine_20)(3, 1, 0, 1, 0);
-    (*GLIDEDLL_grChromakeyMode_4)(1);
+    GlideSetChromakeyModeCached(1);
 }
 
 void __stdcall DrawLightMap() {
     (*GLIDEDLL_grColorCombine_20)(1, 0, 1, 2, 0);
-    (*GLIDEDLL_grChromakeyMode_4)(0);
+    GlideSetChromakeyModeCached(0);
     for (int nCol = 0; nCol < 0x30; nCol++) {
       for (int nRow = 0; nRow < 0x30; nRow++) {
         const int nPosX = nRow * 2 + 100 - (nCol << 1);
@@ -1098,7 +1135,7 @@ void __stdcall DrawLightMap() {
     }
 
     (*GLIDEDLL_grColorCombine_20)(3, 1, 0, 1, 0);
-    (*GLIDEDLL_grChromakeyMode_4)(1);
+    GlideSetChromakeyModeCached(1);
 }
 
 void __fastcall DrawLight(DWORD * pLight, DWORD * pPlayerLight, int32_t nPosX, int32_t nPosY) {
@@ -1130,6 +1167,18 @@ void __fastcall ClearScreen(BOOL bPartial) {
     (*GLIDEDLL_grBufferClear_12)(0, '\0', 0);
 }
 
+// VP: [issue #26 / R93] TRUE on the Vanilla Plus wide-UI backbuffer sizes
+// (1280x720 / dormant 1344x700 / 1366x768 [R112] / 1920x1080 [R115]). Same
+// dims test as the R92 perspective-bounds guard below - the renderer only
+// knows its own backbuffer dims, no D2Client imports across the module
+// boundary.
+static BOOL GlideIsWideUiLayout(void) {
+    return (RENDERER_nWindowWidth == 1280 && RENDERER_nWindowHeight == 720)
+        || (RENDERER_nWindowWidth == 1344 && RENDERER_nWindowHeight == 700)
+        || (RENDERER_nWindowWidth == 1366 && RENDERER_nWindowHeight == 768) // VP [R112]: 1366x768 joins the wide class
+        || (RENDERER_nWindowWidth == 1920 && RENDERER_nWindowHeight == 1080); // VP [R115]: 1920x1080 joins the wide class
+}
+
 static inline void __stdcall sCalcScreenBounds(int32_t nViewportMode, int32_t nScreenPanels, RECT * pnBounds, int * pnXOffset) {
     if (!pnBounds) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x54);
@@ -1140,13 +1189,33 @@ static inline void __stdcall sCalcScreenBounds(int32_t nViewportMode, int32_t nS
     pnBounds->right = RENDERER_nWindowWidth;
     pnBounds->top = 0;
     pnBounds->bottom = RENDERER_nWindowHeight - 0x2f;
+    // VP: [issue #26 / R94] wide-UI layouts open the bottom band (mirror of
+    // the Direct3D CalculateViewportRect guard): retail reserves the bottom
+    // 0x2f px for the full-width bottom HUD; at 1280x720 the 800-class HUD
+    // floats 240 px inboard, the bottom corners show world, and the reserved
+    // band culled the tile geometry there (issue #26). The HUD/panels
+    // overdraw their own rects afterwards. Retail modes keep the reserved band.
+    if (GlideIsWideUiLayout()) {
+      pnBounds->bottom = RENDERER_nWindowHeight + 0x20;
+    }
     if (!nViewportMode) {
         pnBounds->left = -0x20;
         pnBounds->bottom += 0x20;
         if (nScreenPanels == 1) {
             pnBounds->right += -(RENDERER_nWindowWidth / 2);
+            // VP: [issue #26 / R93] wide-UI layouts keep the right strip: the
+            // 800-class panel floats 240 px inboard at 1280x720, so the
+            // retail half cut (edge-hugging panels at 640x480/800x600)
+            // blacked out the visible margin beyond the open panel.
+            if (GlideIsWideUiLayout()) {
+              pnBounds->right = RENDERER_nWindowWidth;
+            }
         } else if (nScreenPanels == 2) {
             pnBounds->left = RENDERER_nWindowWidth / 2 - 0x20;
+            // VP: [issue #26 / R93] mirror - keep the left strip on wide layouts.
+            if (GlideIsWideUiLayout()) {
+              pnBounds->left = -0x20;
+            }
         }
     } else {
         if (!pnXOffset) {
@@ -1155,15 +1224,33 @@ static inline void __stdcall sCalcScreenBounds(int32_t nViewportMode, int32_t nS
         }
 
         int nQuarterWidth = RENDERER_nWindowWidth / 4;
+        // VP-BEGIN [issue #26 / R92]: wide-UI layouts keep the margin side of
+        // the perspective cull open - mirror of the Direct3D viewport guard.
+        // The 800-class panel floats 240 px inboard at 1280x720, so the
+        // retail margin-side quarter cut blacked out the visible strip
+        // beyond the open panel (issue #26). Backbuffer-dims test: no
+        // D2Client imports across the module boundary.
+        BOOL bWideUiLayout = GlideIsWideUiLayout();
         if (nScreenPanels == 1) {
             *pnXOffset = -nQuarterWidth;
+            pnBounds->left += nQuarterWidth;
+            if (bWideUiLayout) {
+              pnBounds->right += nQuarterWidth;
+            } else {
+              pnBounds->right -= nQuarterWidth;
+            }
         } else if (nScreenPanels == 2) {
             *pnXOffset = nQuarterWidth;
+            pnBounds->right -= nQuarterWidth;
+            if (bWideUiLayout) {
+              pnBounds->left -= nQuarterWidth;
+            } else {
+              pnBounds->left += nQuarterWidth;
+            }
         } else {
             return;
         }
-        pnBounds->right -= nQuarterWidth;
-        pnBounds->left += nQuarterWidth;
+        // VP-END [issue #26 / R92]
     }
 }
 
@@ -1220,22 +1307,52 @@ BOOL __fastcall DrawShadowTileSimple(D2TileLibraryEntryStrc * pTile, int32_t nPo
     tClip.bottom = RENDERER_nWindowHeight - 47;
     tClip.left -= 32;
     tClip.bottom += 32;
+    // VP: [issue #26 / R94] wide-UI layouts keep the bottom band: the retail
+    // bottom cut sat under the full-width bottom HUD at 640x480/800x600; at
+    // 1280x720 the bottom corners show world and the cut rendered as a thin
+    // black strip along the screen bottom (issue #26, perspective OFF).
+    // Same dims test as R92/R93.
+    if (GlideIsWideUiLayout()) {
+      tClip.bottom = RENDERER_nWindowHeight + 0x20 + 32;
+    }
 
     BOOL bDrawn = 0;
     if (nSubtileIdx == 1) {
       tClip.right -= RENDERER_nWindowWidth / 2;
+      // VP: [issue #26 / R93] wide-UI layouts keep the right strip - the
+      // 800-class panel floats 240 px inboard at 1280x720, so the retail
+      // half cut blacked out the visible margin beyond the open panel.
+      if (GlideIsWideUiLayout()) {
+        tClip.right = RENDERER_nWindowWidth;
+      }
     } else if (nSubtileIdx == 2) {
       tClip.left += RENDERER_nWindowWidth / 2;
+      // VP: [issue #26 / R93] mirror - keep the left strip on wide layouts.
+      if (GlideIsWideUiLayout()) {
+        tClip.left = -0x20 - 32;
+      }
     }
 
     nPosY += 32;
     for (int i = 0; i < pTile->nSubTiles; ++i) {
-      const int nLeft = pTile->pSubTiles[i].nOffsetX + nPosX;
-      const int nBottom = pTile->pSubTiles[i].nOffsetY + nPosY;
-      if (nLeft >= tClip.left && nLeft < tClip.right && nBottom >= tClip.top && nBottom < tClip.bottom) {
-        const int nTop = nBottom - 32;
+      // VP-BEGIN [camera-zoom R156]: mirror of the D3D shadow builder -
+      // scale the subtile quad (position + 32 px span) about the window
+      // anchor before the cull. plans/CAMERA-ZOOM-PLAN.md.
+      int nVPLeft = pTile->pSubTiles[i].nOffsetX + nPosX;
+      int nVPBottom = pTile->pSubTiles[i].nOffsetY + nPosY;
+      uint32_t nVPZoomFactor = RENDERER_GLIDE_VPZoomFactor();
+      int nVPSpan = 0x20;
+      if (nVPZoomFactor != 0x100) {
+        RENDERER_GLIDE_VPZoomScalePoint(&nVPLeft, &nVPBottom, nVPZoomFactor);
+        nVPSpan = 0x20 * (int)nVPZoomFactor >> 8;
+      }
+      // VP-END [camera-zoom R156]
+      if (nVPLeft >= tClip.left && nVPLeft < tClip.right && nVPBottom >= tClip.top && nVPBottom < tClip.bottom) {
+        const int nLeft = nVPLeft;
+        const int nBottom = nVPBottom;
+        const int nTop = nBottom - nVPSpan;
         bDrawn = 1;
-        const int nRight = nLeft + 32;
+        const int nRight = nLeft + nVPSpan;
         glBlocks::LoadWallSubtileTexture(&pTile->pSubTiles[i]);
         gGlidePerspectiveVertexBuffer[0].fX = (float)nLeft;
         gGlidePerspectiveVertexBuffer[0].fY = (float)nTop;
@@ -1360,12 +1477,23 @@ static BOOL __thiscall sDrawWallTileSimple(int32_t nScreenPanels, D2TileLibraryE
       int nSubtileX = pTile->pSubTiles[i].nOffsetX;
       int nScreenX = nPosX + nSubtileX;
       int nScreenY = pTile->pSubTiles[i].nOffsetY + nPosY;
+      // VP-BEGIN [camera-zoom R156]: mirror of the D3D flat wall builder -
+      // scale the subtile quad (position + 32 px span) about the window
+      // anchor before the cull; the color-table index below stays on the
+      // raw local offset. plans/CAMERA-ZOOM-PLAN.md.
+      uint32_t nVPZoomFactor = RENDERER_GLIDE_VPZoomFactor();
+      int nVPSpan = 0x20;
+      if (nVPZoomFactor != 0x100) {
+        RENDERER_GLIDE_VPZoomScalePoint(&nScreenX, &nScreenY, nVPZoomFactor);
+        nVPSpan = 0x20 * (int)nVPZoomFactor >> 8;
+      }
+      // VP-END [camera-zoom R156]
       if (nScreenX >= tBounds.left && nScreenX < tBounds.right && nScreenY >= tBounds.top && nScreenY < tBounds.bottom) {
         int nColumn = nSubtileX >> 5;
         D2GfxLightStrc dwColor0 = pColorTable[nColumn];
         D2GfxLightStrc dwColor1 = pColorTable[nColumn + 1];
-        int nTopY = nScreenY - 0x20;
-        int nRightX = nScreenX + 0x20;
+        int nTopY = nScreenY - nVPSpan;
+        int nRightX = nScreenX + nVPSpan;
         bDrawn = 1;
         glBlocks::LoadWallSubtileTexture(&pTile->pSubTiles[i]);
         gGlidePerspectiveVertexBuffer[0].fX = (float)nScreenX;

@@ -188,6 +188,7 @@ static int gArmTypeTokens[3] = {}; D2_STATIC_GUARD(gArmTypeTokens, "gArmTypeToke
 #include "Source/D2Common/Units/Units.twin.inline.h"
 #include "Source/D2Client/Engine/Gfx.inline.h"
 #include "Source/D2Headers/D2UnitAccess.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [issue #26 / R100] PANELSHIFT_* no-panel-shift
 
 namespace D2Client::Engine::GfxUtil {
 
@@ -424,14 +425,14 @@ void __fastcall NormalizeItemMode(D2UnitStrc * pUnitStrc, uint32_t * pnMode) {
 // NOTE: Register param types inferred (medium confidence): pUnitStrc (ECX): D2UnitStrc *, pInventory (EDX): D2InventoryStrc *
 // 1.14d mac: 00069e0d
 void __fastcall GetArmorAppearanceFromTorso(D2UnitStrc * pUnitStrc, D2InventoryStrc * pInventory, BOOL bCheckBroken, uint8_t * pOutAppearance) {
-    BOOL bNotBrokenNotDisabled;
+    BOOL BVar1;
     uint32_t nItemClassId;
     if (!pInventory) {
       return;
     }
 
     D2UnitStrc* pTorsoItem = D2Common::INVENTORY::Inventory::GetItemByGridOffset(pInventory, 3);
-    if (!bCheckBroken && (bNotBrokenNotDisabled = D2Common::ITEMS::Items::CheckIfItemIsNotBrokenAndNotDisabled(pTorsoItem) , bNotBrokenNotDisabled != 0)) {
+    if (!bCheckBroken && (BVar1 = D2Common::ITEMS::Items::CheckIfItemIsNotBrokenAndNotDisabled(pTorsoItem) , BVar1 != 0)) {
       D2ItemsTxt* pItemsTxt;
       if (!pTorsoItem) {
         nItemClassId = -1;
@@ -479,7 +480,7 @@ uint32_t __fastcall IsDC6BlockOnScreen(DC6Block * pDC6Block, int32_t nDrawX, int
 
 // @sourcefile .\ENGINE\GfxUtil.cpp
 static void sSetItemGfxFile(D2GfxDataStrc * pGfxData, D2UnitStrc * pUnit) {
-    int nItemFileIndex;
+    int iVar1;
     D2UniqueItemsTxt* pUniqueItemsTxtFlippy;
     D2SetItemsTxt* pSetItemsTxtFlippy;
     char* szGfxFile;
@@ -540,13 +541,13 @@ static void sSetItemGfxFile(D2GfxDataStrc * pGfxData, D2UnitStrc * pUnit) {
     pGfxData->szFilename = pItemsTxt->szFlippyFile;
     nQuality2 = D2Common::ITEMS::Items::GetItemQuality(pUnit);
     if (nQuality2 == 7) {
-      nItemFileIndex = D2Common::ITEMS::Items::GetItemDataFileIndex(pUnit);
-      if (nItemFileIndex < 0) {
+      iVar1 = D2Common::ITEMS::Items::GetItemDataFileIndex(pUnit);
+      if (iVar1 < 0) {
         return;
       }
 
-      nItemFileIndex = D2Common::ITEMS::Items::GetItemDataFileIndex(pUnit);
-      pUniqueItemsTxtFlippy = D2Common::DATATBLS::ItemTbls::InvGetUniqueItemsTxtLine(nItemFileIndex);
+      iVar1 = D2Common::ITEMS::Items::GetItemDataFileIndex(pUnit);
+      pUniqueItemsTxtFlippy = D2Common::DATATBLS::ItemTbls::InvGetUniqueItemsTxtLine(iVar1);
       if (!pUniqueItemsTxtFlippy) {
         return;
       }
@@ -558,8 +559,8 @@ static void sSetItemGfxFile(D2GfxDataStrc * pGfxData, D2UnitStrc * pUnit) {
         return;
       }
 
-      nItemFileIndex = D2Common::ITEMS::Items::GetItemDataFileIndex(pUnit);
-      pSetItemsTxtFlippy = D2Common::DATATBLS::ItemTbls::GetSetItemsLine(nItemFileIndex);
+      iVar1 = D2Common::ITEMS::Items::GetItemDataFileIndex(pUnit);
+      pSetItemsTxtFlippy = D2Common::DATATBLS::ItemTbls::GetSetItemsLine(iVar1);
       if (!pSetItemsTxtFlippy) {
         return;
       }
@@ -949,7 +950,7 @@ BOOL __fastcall GetEtherealTransparency(D2UnitStrc * pUnit, int32_t nComponent, 
     D2UnitStrc* pItem;
     D2UnitStrc* pCarriedItem;
     int nPlayerFade;
-    D2UnitStrc* pValue;
+    D2UnitStrc* pDVar1;
     D2InventoryStrc* pInventory;
     eD2UnitType eUnitType = Source::ClientEngine::GetEffectiveUnitType(pUnit);
     switch (eUnitType) {
@@ -1015,10 +1016,10 @@ BOOL __fastcall GetEtherealTransparency(D2UnitStrc * pUnit, int32_t nComponent, 
     if (eUnitType != UNIT_PLAYER) {
       return 0;
     }
-    if (!pUnit || !FlagBit_D2UnitStrc_eUnitFlagsEx_3(pUnit) || (_bIsEthereal = D2Common::DATATBLS::ItemStats::CheckUnitHasStateFlagIndex(pUnit, 0x25) , !_bIsEthereal || (pValue = UNIT::CUnit::MissileGetOwnerUnit(pUnit) , !pValue))) {
+    if (!pUnit || !FlagBit_D2UnitStrc_eUnitFlagsEx_3(pUnit) || (_bIsEthereal = D2Common::DATATBLS::ItemStats::CheckUnitHasStateFlagIndex(pUnit, 0x25) , !_bIsEthereal || (pDVar1 = UNIT::CUnit::MissileGetOwnerUnit(pUnit) , !pDVar1))) {
       pInventory = pUnit->pInventory;
     } else {
-      pInventory = pValue->pInventory;
+      pInventory = pDVar1->pInventory;
     }
     if (!pInventory) {
       return 0;
@@ -1027,9 +1028,9 @@ BOOL __fastcall GetEtherealTransparency(D2UnitStrc * pUnit, int32_t nComponent, 
     switch (nComponent) {
       case 5:
         {
-          pValue = D2Common::INVENTORY::Inventory::FindWornItemByType(pInventory, 5);
-          if (pValue) {
-            _bIsEthereal = D2Common::ITEMS::Items::CheckItemFlag(pValue, ITEMFLAG_ETHEREAL, 0x611, ".\\ENGINE\\GfxUtil.cpp");
+          pDVar1 = D2Common::INVENTORY::Inventory::FindWornItemByType(pInventory, 5);
+          if (pDVar1) {
+            _bIsEthereal = D2Common::ITEMS::Items::CheckItemFlag(pDVar1, ITEMFLAG_ETHEREAL, 0x611, ".\\ENGINE\\GfxUtil.cpp");
             if (_bIsEthereal) {
               *pOutTransTable = 1;
               return 1;
@@ -1040,9 +1041,9 @@ BOOL __fastcall GetEtherealTransparency(D2UnitStrc * pUnit, int32_t nComponent, 
         }
       case 6:
         {
-          pValue = D2Common::INVENTORY::Inventory::FindWornItemByType(pInventory, 6);
-          if (pValue) {
-            _bIsEthereal = D2Common::ITEMS::Items::CheckItemFlag(pValue, ITEMFLAG_ETHEREAL, 0x61c, ".\\ENGINE\\GfxUtil.cpp");
+          pDVar1 = D2Common::INVENTORY::Inventory::FindWornItemByType(pInventory, 6);
+          if (pDVar1) {
+            _bIsEthereal = D2Common::ITEMS::Items::CheckItemFlag(pDVar1, ITEMFLAG_ETHEREAL, 0x61c, ".\\ENGINE\\GfxUtil.cpp");
             if (_bIsEthereal) {
               *pOutTransTable = 1;
               return 1;
@@ -1053,9 +1054,9 @@ BOOL __fastcall GetEtherealTransparency(D2UnitStrc * pUnit, int32_t nComponent, 
         }
       case 7:
         {
-          pValue = D2Common::INVENTORY::Inventory::FindWornItemByType(pInventory, 7);
-          if (pValue) {
-            _bIsEthereal = D2Common::ITEMS::Items::CheckItemFlag(pValue, ITEMFLAG_ETHEREAL, 0x627, ".\\ENGINE\\GfxUtil.cpp");
+          pDVar1 = D2Common::INVENTORY::Inventory::FindWornItemByType(pInventory, 7);
+          if (pDVar1) {
+            _bIsEthereal = D2Common::ITEMS::Items::CheckItemFlag(pDVar1, ITEMFLAG_ETHEREAL, 0x627, ".\\ENGINE\\GfxUtil.cpp");
             if (_bIsEthereal) {
               *pOutTransTable = 2;
               return 1;
@@ -1139,7 +1140,7 @@ uint32_t __fastcall GetUnitCofDirectionOnScreen(D2UnitStrc * pUnit, uint32_t nUn
       pYAdjust = &nScreenY;
       pXAdjust = &nScreenX;
       D2gfx::D2GFX::AdjustPerspectivePosition(D2Common::Units::GetPrecisionX(pUnit), D2Common::Units::GetPrecisionY(pUnit), 0, pXAdjust, pYAdjust);
-      nResult = UI::Path::DrawGetTypeOfBorder();
+      nResult = PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder()); // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
       switch (nResult) {
         case 1:
           {
@@ -1356,7 +1357,7 @@ found_layer:
 }
 
 // 1.14d mac: 00069f2b
-int32_t __fastcall DC6AssignParams(D2GfxDataStrc * pGfxData, D2UnitStrc * pUnit, DC6 * pDC6, int32_t nDirection, int32_t nFrameNumber, int * pnOutItemClassId, uint8_t nComponentType, int32_t nMode) {
+D2_INLINE int32_t __fastcall DC6AssignParams(D2GfxDataStrc * pGfxData, D2UnitStrc * pUnit, DC6 * pDC6, int32_t nDirection, int32_t nFrameNumber, int * pnOutItemClassId, uint8_t nComponentType, int32_t nMode) {
     pGfxData->pDC6 = pDC6;
     pGfxData->nDirection = nDirection;
     pGfxData->nFrameNumber = nFrameNumber;

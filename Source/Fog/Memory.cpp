@@ -87,7 +87,7 @@ void OutOfMemoryHandler(char * format, ...) {
 }
 #endif
 
-static int32_t sCalcSizeClassIndex(int32_t nSize) {
+static D2_INLINE int32_t sCalcSizeClassIndex(int32_t nSize) {
     if (nSize <= 0x10) {
       return 0;
     }
@@ -782,11 +782,6 @@ void * __fastcall Alloc(D2PoolManagerStrc * pMemory, size_t MemSize, char * szFi
     if (pMemory->nPoolId) {
       return PoolAllocOverflowBlock(pMemory, (int32_t)MemSize, szFile, Line);
     }
-#if REDIVIVUS_SANITIZE_MALLOC
-    // A sanitizer build: every block its own malloc, as a manager with a pool id gets, so
-    // AddressSanitizer sees its bounds. Free and ReAlloc find no pool block and take it back.
-    return PoolAllocOverflowBlock(pMemory, (int32_t)MemSize, szFile, Line);
-#endif
 
     int32_t nSizeClass = sCalcSizeClassIndex((int32_t)MemSize);
     if (nSizeClass >= (int)pMemory->nPools) {

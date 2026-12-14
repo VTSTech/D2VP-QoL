@@ -234,6 +234,18 @@ typedef void (__stdcall *fnBinkFrameCallback)();
 
 namespace D2Glide::Renderer::Glide {
 
+// VP-BEGIN [glide-perf f4]: cached no-op guard (chromakey half; see the
+// dither half in glSprite.cpp for the rationale). TU-private static.
+static void GlideSetChromakeyModeCached(int32_t nMode) {
+    static int gnGlideChromakeyModeCached = -1; D2_STATIC_GUARD(gnGlideChromakeyModeCached, "D2Glide::Renderer::Glide::GlideSetChromakeyModeCached::gnGlideChromakeyModeCached");
+    if (nMode != gnGlideChromakeyModeCached) {
+      gnGlideChromakeyModeCached = nMode;
+      (*GLIDEDLL_grChromakeyMode_4)(nMode);
+    }
+}
+// VP-END [glide-perf f4]
+
+
 BOOL __fastcall BeginScene(BOOL bClear, BYTE nRed, BYTE nGreen, BYTE nBlue) {
     if (gnRenderState) {
       return 0;
@@ -253,7 +265,7 @@ BOOL __fastcall BeginScene(BOOL bClear, BYTE nRed, BYTE nGreen, BYTE nBlue) {
     gnGlideColorCombineMode = 0;
     gnGlideAlphaBlendMode = 0;
     gnGlideTextureFilteringMode = 0;
-    (*GLIDEDLL_grChromakeyMode_4)(1);
+    GlideSetChromakeyModeCached(1);
     Glide::SetGlobalLight(0xff, 0xff, 0xff);
     return 1;
 }
@@ -263,12 +275,24 @@ BOOL __fastcall SetGamma(int32_t nGamma) {
     if (gbWINDOWED > 0) {
       FxU32 nTableSize;
       FxI32 nGammaBits;
+      // [vanilla-plus fix 15] This global actually carries the video-options
+      // CONTRAST weight (written by SetOption(0xb, ...)); the decompiler
+      // named it gbWINDOWED. The FillArrayWithRandomInts call below feeds it
+      // as a [0,100] percentage, and FOG halts (halt line 16) on anything
+      // larger. An out-of-range registry "Contrast" (planted by the
+      // mis-decompiled esc-menu slider) therefore halted every -3dfx boot.
+      // Clamp the weight so the halt is unreachable; the registry/source
+      // clamps upstream make this a second line of defense.
+      uint32_t nContrastWeight = gbWINDOWED;
+      if (nContrastWeight > 100) {
+        nContrastWeight = 100;
+      }
       nResult = (*GLIDEDLL_grGet_12)(5, 4, (FxI32*)&nTableSize);
       if (nResult) {
         nResult = (*GLIDEDLL_grGet_12)(0x2a, 4, &nGammaBits);
         if (nResult) {
           FxU32* pGammaTable = (FxU32*)Storm::Source::SMem::SMemAlloc(nTableSize * sizeof(FxU32), ".\\Src\\glCore.cpp", 0x42f, 0);
-          Fog::Src::DataArrays::FillArrayWithRandomInts(nGamma, pGammaTable, (double)gbWINDOWED, 4, nTableSize, (1 << D2_SHIFT_COUNT(nGammaBits)) - 1);
+          Fog::Src::DataArrays::FillArrayWithRandomInts(nGamma, pGammaTable, (double)nContrastWeight, 4, nTableSize, (1 << D2_SHIFT_COUNT(nGammaBits)) - 1); // VP: clamped contrast weight (upstream regen passes gbWINDOWED; fork feature keeps the clamped local)
           (*GLIDEDLL_grLoadGammaTable_16)(nTableSize, pGammaTable, pGammaTable, pGammaTable);
           return Storm::Source::SMem::SMemFree(pGammaTable, ".\\Src\\glCore.cpp", 0x43a, 0);
         }
@@ -687,10 +711,56 @@ static BOOL sInitWindow(int32_t nParam, HWND hWnd) {
       RENDERER_nWindowWidth = 800;
       RENDERER_nWindowHeight = 600;
       refresh_rate = gnGlideRefreshRate800;
+      // VP: mode table + perspective path - retail clamped every non-640
+      // stop to an 800x600 surface and only ever exercised mode 2 through
+      // the perspective=1 path. The Vanilla Plus stops need real sizes here:
+      // mode 4 = Vanilla Plus 1280x720, mode 3 = the dormant 1344x700,
+      // mode 5 = 1366x768 [R112], mode 6 = 1920x1080 [R115].
+      // grSstWinOpen resolution enum gains 16 = 1280x720, 17 = 1344x700,
+      // 18 = 1366x768 and 19 = 1920x1080; the paired Glide3xVK wrapper
+      // (repo Glide3xVK, g3x_resolution_size) maps them. Older wrapper
+      // builds fail soft: 640x480 surface plus an "unknown resolution"
+      // line in glide3x.log (wrapper 0.4.6 shipped 16/17; 0.4.7 added 18;
+      // 0.4.8 adds 19). Upstream's switch below has no skip path, so all
+      // modes take the fully-initialized path (the D3D black-screen trap -
+      // caches gated on width==800 && height==600 - does not exist in this
+      // structure; the perspective branch is VRAM-budget based and
+      // resolution-independent).
+      if (nParam == 4) {
+        screen_resolution = 16; // Vanilla Plus 1280x720 (Glide3xVK g3x_resolution_size entry 16)
+        RENDERER_nWindowWidth = 1280;
+        RENDERER_nWindowHeight = 720;
+      } else if (nParam == 3) {
+        screen_resolution = 17; // dormant 1344x700 (Glide3xVK g3x_resolution_size entry 17)
+        RENDERER_nWindowWidth = 1344;
+        RENDERER_nWindowHeight = 700;
+      } else if (nParam == 5) {
+        // Vanilla Plus [R112]: 1366x768. Wrapper side: g3x_resolution_size
+        // needs entry 18 = {0x556, 0x300} (wrapper 0.4.7 ships it; older
+        // wrappers fail soft to 640x480 + "unknown resolution" log
+        // line, same soft-fail shape as entries 16/17).
+        screen_resolution = 18; // Vanilla Plus 1366x768 (Glide3xVK g3x_resolution_size entry 18)
+        RENDERER_nWindowWidth = 0x556;
+        RENDERER_nWindowHeight = 0x300;
+      } else if (nParam == 6) {
+        // Vanilla Plus [R115]: 1920x1080 (0x780 x 0x438). Wrapper side:
+        // g3x_resolution_size needs entry 19 = {0x780, 0x438} (wrapper
+        // 0.4.8 ships it; older wrappers fail soft to 640x480 + "unknown
+        // resolution" log line, same contract as 16/17/18).
+        screen_resolution = 19; // Vanilla Plus 1920x1080 (Glide3xVK g3x_resolution_size entry 19)
+        RENDERER_nWindowWidth = 0x780;
+        RENDERER_nWindowHeight = 0x438;
+      }
     }
+    // VP: modes 2/3/4/5/6 are the 800x600-class UI and take the SAME
+    // fully-initialized perspective=1 path as retail 800x600 [R112]/[R115].
     switch (nParam) {
     case 0:
     case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
       gbGlidePerspectiveMode = 1;
       break;
     default:

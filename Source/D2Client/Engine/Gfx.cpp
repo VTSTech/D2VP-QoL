@@ -258,6 +258,7 @@ static int gnCofCacheMemLimit = 0; D2_STATIC_GUARD(gnCofCacheMemLimit, "gnCofCac
 static int gnGfxThrottleUpdateFrameCountDynamic = 0; D2_STATIC_GUARD(gnGfxThrottleUpdateFrameCountDynamic, "gnGfxThrottleUpdateFrameCountDynamic");
 
 #include "Source/D2Client/Engine/Gfx.inline.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [issue #26 / R100] PANELSHIFT_* no-panel-shift
 
 namespace D2Client::Engine::Gfx {
 
@@ -271,7 +272,7 @@ static D2_FORCEINLINE uint32_t FlagBit_D2UnitStrc_eUnitFlagsEx_3(D2UnitStrc * p)
 
 // 1.14d mac: 000695f4
 static uint32_t sHashTextureName(char * pArchive) {
-    char nChar;
+    char DVar1;
     int nLen = (int)strlen(pArchive);
     if ((uint32_t)nLen >= 8) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x79);
@@ -351,9 +352,9 @@ static void * __stdcall sLoadCofFile(D2CofCacheStrc * pTextureCache, char * szPa
 
 // @sourcefile .\ENGINE\Gfx.cpp
 static void __stdcall sLoadAndHashCofArchive(char * szPath, D2CofCacheStrc * pCache) {
-    uint32_t* pnFileSize;
+    uint32_t* puVar1;
     uint32_t nBucket;
-    char nChar;
+    char DVar1;
     if (pCache->nFrameCount) {
       return;
     }
@@ -371,7 +372,7 @@ static void __stdcall sLoadAndHashCofArchive(char * szPath, D2CofCacheStrc * pCa
     unsigned char* pRecordCursor = (unsigned char*)pEntry;
     int nRemaining = pCache->nCacheEntryCount;
     gnCofCacheMemUsage += nRemaining;
-    for (; nRemaining; nRemaining += -0x18 - *pnFileSize) {
+    for (; nRemaining; nRemaining += -0x18 - *puVar1) {
       pEntry = (D2CofTextureCacheEntryStrc*)pRecordCursor;
       uint32_t nHash;
       if (pEntry->dwFlags) {
@@ -397,8 +398,8 @@ static void __stdcall sLoadAndHashCofArchive(char * szPath, D2CofCacheStrc * pCa
       nBucket &= 0x1ff;
       pEntry->pNext = pCache->apBuckets[nBucket];
       pCache->apBuckets[nBucket] = pEntry;
-      pnFileSize = &pEntry->nFileSize;
-      pRecordCursor += *pnFileSize;
+      puVar1 = &pEntry->nFileSize;
+      pRecordCursor += *puVar1;
     }
 
 #elif D2_ARCH_X64 || D2_ARCH_ARM64
@@ -604,21 +605,21 @@ void __fastcall SetOverlayFrame(D2UnitStrc * pUnit, int32_t nOverlayId, int32_t 
       exit(-1);
     }
 
-    D2GfxUnknown_0xa8* pOverlay = pGfxInfo->pOverlayList;
+    D2GfxUnknown_0xa8* pDVar1 = pGfxInfo->pOverlayList;
     do {
-      if (!pOverlay) {
+      if (!pDVar1) {
         return;
       }
-      if (pOverlay->neOverlayId == nOverlayId) {
-        if (pOverlay->nOverlayType != 1) {
+      if (pDVar1->neOverlayId == nOverlayId) {
+        if (pDVar1->nOverlayType != 1) {
           Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x205);
           exit(-1);
         }
 
-        pOverlay->nValue0 = nFrame;
+        pDVar1->nValue0 = nFrame;
       }
 
-      pOverlay = pOverlay->pNext;
+      pDVar1 = pDVar1->pNext;
     } while (true);
 }
 
@@ -700,7 +701,7 @@ void __stdcall DrawUnitStates(D2UnitStrc * pUnit, int32_t nBlendMode, int32_t bS
       }
     } else {
       D2gfx::D2GFX::AdjustPerspectivePosition(D2Common::Units::GetPrecisionX(pUnit), D2Common::Units::GetPrecisionY(pUnit), 0, &nScreenX, &nScreenY);
-      switch (UI::Path::DrawGetTypeOfBorder()) {
+      switch (PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
         case 1:
           nScreenX -= UI::ui::ScreenSizeX / 4;
           break;
@@ -768,7 +769,7 @@ void __stdcall DrawUnitStatesHaltTail(int nLine) {
 }
 
 // 1.14d mac: 000649f0
-uint8_t * __fastcall GetGfxInfoCofData(D2UnitStrc * pUnit, int32_t pAnimMode) {
+D2_INLINE uint8_t * __fastcall GetGfxInfoCofData(D2UnitStrc * pUnit, int32_t pAnimMode) {
     D2GfxInfoUnkStrc* pCur;
     D2GfxInfoStrc* pGfxInfo = UNIT::CUnit::GetGfxInfo(pUnit);
     if (!pGfxInfo) {
@@ -2566,7 +2567,7 @@ static BOOL __stdcall sDrawUnitComponents(int32_t nWorldX, uint32_t nLightColor,
     int nDrawX = nWorldX - UI::Path::DrawGetWorldOffsetX();
     int nDrawY = nWorldY - UI::Path::DrawGetWorldOffsetY();
     uint32_t bPerspective = D2gfx::D2GFX::IsPerspectiveActive();
-    uint32_t nBorderType = UI::Path::DrawGetTypeOfBorder();
+    uint32_t nBorderType = PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder()); // VP: [issue #26 / R100] no-panel-shift
     if (bPerspective) {
       switch (nBorderType) {
         case 1:
@@ -2769,7 +2770,7 @@ BOOL __fastcall DrawUnitShadow(D2UnitStrc * pUnit) {
     int nDrawX = nOffsetX - UI::Path::DrawGetWorldOffsetX() + D2Common::Units::GetScreenX(pUnit) + Particle::GetPosXShifted(pUnit);
     int nDrawY = nOffsetY - UI::Path::DrawGetWorldOffsetY() + D2Common::Units::GetScreenY(pUnit) + Particle::GetPosYShifted(pUnit);
     if (bPerspective) {
-      switch (UI::Path::DrawGetTypeOfBorder()) {
+      switch (PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
         case 1:
           nDrawX += -(UI::ui::ScreenSizeX / 4);
           break;
@@ -2879,7 +2880,7 @@ int32_t __fastcall DrawUnitShadows(D2UnitStrc * pUnit) {
     }
 
     if (bPerspective) {
-      switch (UI::Path::DrawGetTypeOfBorder()) {
+      switch (PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
         case 1:
           nDrawX += -(UI::ui::ScreenSizeX / 4);
           break;
@@ -2985,7 +2986,7 @@ BOOL __fastcall DrawUnitColoredShape(D2UnitStrc * pUnit) {
     int nDrawX = nOffsetX - UI::Path::DrawGetWorldOffsetX() + D2Common::Units::GetScreenX(pUnit);
     int nDrawY = nOffsetY - UI::Path::DrawGetWorldOffsetY() + D2Common::Units::GetScreenY(pUnit);
     if (bPerspective) {
-      switch (UI::Path::DrawGetTypeOfBorder()) {
+      switch (PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
         case 1:
           nDrawX += -(UI::ui::ScreenSizeX / 4);
           break;
@@ -3026,7 +3027,7 @@ BOOL __fastcall DrawUnitSelectionShape(D2UnitStrc * pUnit) {
       if (bPerspective) {
         int32_t nZ = Particle::GetScreenZ(pUnit);
         D2gfx::D2GFX::AdjustPerspectivePosition(D2Common::Units::GetPrecisionX(pUnit), D2Common::Units::GetPrecisionY(pUnit), nZ, &nX, &nY);
-        switch (UI::Path::DrawGetTypeOfBorder()) {
+        switch (PANELSHIFT_BorderForWorld(UI::Path::DrawGetTypeOfBorder())) { // VP: [issue #26 / R100] no-panel-shift - unit sprite path rides the border-0 camera
           case 1:
             nX += -(UI::ui::ScreenSizeX / 4);
             break;

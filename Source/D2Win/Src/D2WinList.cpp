@@ -142,18 +142,18 @@ int __fastcall GetSelectedIndex(::D2WinList * pList) {
       exit(-1);
     }
 
-    D2WinListEntry* pEntry = pList->sEntriesControl.pFirstEntry;
+    D2WinListEntry* pDVar1 = pList->sEntriesControl.pFirstEntry;
     int nIndex = 0;
-    while (pEntry) {
-      if (pList->sEntriesControl.pSelectedEntry == pEntry) {
+    while (pDVar1) {
+      if (pList->sEntriesControl.pSelectedEntry == pDVar1) {
         break;
       }
 
-      pEntry = pEntry->pNext;
+      pDVar1 = pDVar1->pNext;
       nIndex++;
     }
 
-    if (!pEntry) {
+    if (!pDVar1) {
       return -1;
     }
 
@@ -169,21 +169,21 @@ D2WinListEntry * __fastcall GetEntryByIndex(::D2WinList * pList, int nIndex) {
     }
 
     int nCurIndex = 0;
-    D2WinListEntry* pEntry = pList->sEntriesControl.pFirstEntry;
-    while (pEntry) {
+    D2WinListEntry* pDVar1 = pList->sEntriesControl.pFirstEntry;
+    while (pDVar1) {
       if (nCurIndex == nIndex) {
         break;
       }
 
-      pEntry = pEntry->pNext;
+      pDVar1 = pDVar1->pNext;
       nCurIndex++;
     }
 
-    if (!pEntry) {
+    if (!pDVar1) {
       return nullptr;
     }
 
-    return pEntry;
+    return pDVar1;
 }
 
 // Returns the list's item count (+0x50 sEntriesControl.nItemCount, incremented by AddListItem); halts (D2WinList.cpp line 248, eType == D2WIN_LIST) on a non-list control.
@@ -298,9 +298,9 @@ BOOL __stdcall Push(D2ControlMsg * pControlMsg) {
     }
 
     gdwListLastClickTick = dwTickCount;
-    OnPress pfnOnPress = pList->sControl.fpOnPress;
-    if (pfnOnPress) {
-      bCallbackResult = (*pfnOnPress)(pControlMsg);
+    OnPress pOVar1 = pList->sControl.fpOnPress;
+    if (pOVar1) {
+      bCallbackResult = (*pOVar1)(pControlMsg);
       return bCallbackResult;
     }
 

@@ -245,14 +245,14 @@ void __fastcall SetMonStatsTxtAndType(D2UnitStrc * pUnit, uint16_t wParam) {
       return;
     }
 
-    D2UnitDataMonsterStrc* pMonsterData = pUnit->pUnitData.pUnitDataMonster;
-    if (!pMonsterData) {
+    D2UnitDataMonsterStrc* pDVar1 = pUnit->pUnitData.pUnitDataMonster;
+    if (!pDVar1) {
       return;
     }
 
-    pMonsterData->pAiGeneralOrClientFlags.wClientFlags = wParam;
+    pDVar1->pAiGeneralOrClientFlags.wClientFlags = wParam;
     int nClassId = UnitGetClass(pUnit);
-    pMonsterData->pMonStatsTxt = nClassId >= 0 && nClassId < D2Common::ITEMS::Items::sgptDataTable->nTxtMonStatsSize ? D2Common::ITEMS::Items::sgptDataTable->pTxtMonStats + nClassId : 0;
+    pDVar1->pMonStatsTxt = nClassId >= 0 && nClassId < D2Common::ITEMS::Items::sgptDataTable->nTxtMonStatsSize ? D2Common::ITEMS::Items::sgptDataTable->pTxtMonStats + nClassId : 0;
 }
 
 } // namespace D2Client::UNIT::Monster
@@ -2305,13 +2305,13 @@ void __fastcall MonsterMessage(int32_t nMessageType, D2UnitStrc * pUnit, D2Serve
 }
 
 D2UnitStrc * __fastcall FindOwnerPlayer(D2UnitStrc * pUnit) {
-    D2UnitStrc* pOwnerPlayer;
+    D2UnitStrc* pDVar1;
     if (UnitGetType(pUnit) == UNIT_MONSTER && pUnit->pUnitData.pUnitDataMonster) {
       int nUnitGUID;
       nUnitGUID = pUnit->pUnitData.pUnitDataMonster->nOwnerGUID;
       if (nUnitGUID != -1) {
-        pOwnerPlayer = CUnit::UnitGetFromId(nUnitGUID, UNIT_PLAYER);
-        return pOwnerPlayer;
+        pDVar1 = CUnit::UnitGetFromId(nUnitGUID, UNIT_PLAYER);
+        return pDVar1;
       }
     }
 

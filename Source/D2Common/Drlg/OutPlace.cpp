@@ -1012,7 +1012,7 @@ namespace D2Common::Drlg::OutPlace {
 
 // Looks up road preset ID from direction data tables.
 // 1.14d mac: 00158400
-int32_t __fastcall GetRoadPresetId(int32_t nDirX, int32_t nDirY, int32_t nRoadType) {
+D2_INLINE int32_t __fastcall GetRoadPresetId(int32_t nDirX, int32_t nDirY, int32_t nRoadType) {
     int32_t nDirection = gaRoadPresetDirectionLookup[nDirX + nDirY * 3 + 4];
     if (nRoadType >= 4) {
       return gRoadPresetIdLookupTable[nRoadType - 4 + nDirection * 2];
@@ -1023,7 +1023,7 @@ int32_t __fastcall GetRoadPresetId(int32_t nDirX, int32_t nDirY, int32_t nRoadTy
 
 // Extended road preset lookup with directional offsets.
 // 1.14d mac: 00158441
-int32_t __fastcall GetAdjacentRoadPresetId(int32_t nDirX, int32_t nDirY, int32_t nPrevDirX, int32_t nPrevDirY, int32_t nRoadType) {
+D2_INLINE int32_t __fastcall GetAdjacentRoadPresetId(int32_t nDirX, int32_t nDirY, int32_t nPrevDirX, int32_t nPrevDirY, int32_t nRoadType) {
     if (nDirX < 0) {
       nDirX += -2;
     } else if (0 < nDirX) {
@@ -1290,7 +1290,7 @@ static unsigned int gdwDrlgLevelPlacementFlags; D2_STATIC_GUARD_BSS(gdwDrlgLevel
 // Adjusts position by +/-16 or +/-8 based on sub-variant.
 // UNREFERENCED - likely dead code or cut from final build.
 // 1.14d mac: 0015b242
-static void __stdcall sCalcEdgeBorderCoords(D2DrlgCoordsStrc * pOutCoords, D2DrlgCoordsStrc * pLevelCoords, int32_t nVariant, int32_t nDirection) {
+static D2_INLINE void __stdcall sCalcEdgeBorderCoords(D2DrlgCoordsStrc * pOutCoords, D2DrlgCoordsStrc * pLevelCoords, int32_t nVariant, int32_t nDirection) {
     switch (nDirection) {
       case 0:
         pOutCoords->WorldPosition.x = pLevelCoords->WorldPosition.x;
@@ -1335,7 +1335,7 @@ static void __stdcall sCalcEdgeBorderCoords(D2DrlgCoordsStrc * pOutCoords, D2Drl
 // nDirection = direction (0-3), pOutCoords = output rect.
 // UNREFERENCED - likely dead code or cut from final build.
 // 1.14d mac: 0015b300
-static void __stdcall sCalcEdgeBorderCoordsFlipped(D2DrlgCoordsStrc * pOutCoords, D2DrlgCoordsStrc * pLevelCoords, int32_t nVariant, int32_t nDirection) {
+static D2_INLINE void __stdcall sCalcEdgeBorderCoordsFlipped(D2DrlgCoordsStrc * pOutCoords, D2DrlgCoordsStrc * pLevelCoords, int32_t nVariant, int32_t nDirection) {
     switch (nDirection) {
       case 0:
         pOutCoords->WorldPosition.x = pLevelCoords->WorldPosition.x + pLevelCoords->WorldSize.x - pOutCoords->WorldSize.x;
@@ -1689,23 +1689,23 @@ BOOL __fastcall LDE5(D2DrlgLevelPlacementStrc * pLevelPlacement) {
     pLevelPlacement->aInitialDir[pLevelPlacement->nCurrentNode] = 0;
     pLevelPlacement->aCurrentDir[pLevelPlacement->nCurrentNode] = pLevelPlacement->aInitialDir[pLevelPlacement->nCurrentNode];
     int nCurrentNode = pLevelPlacement->nCurrentNode;
-    D2DrlgCoordsStrc* pCoordsPrev = pLevelPlacement->aCoordsAndSize + pLevelPlacement->pLevelData->aEntry[nCurrentNode].nNodeLevelEntryIdPrev;
+    D2DrlgCoordsStrc* pDVar1 = pLevelPlacement->aCoordsAndSize + pLevelPlacement->pLevelData->aEntry[nCurrentNode].nNodeLevelEntryIdPrev;
     switch (pLevelPlacement->aCurrentDir[nCurrentNode]) {
       case 0:
-        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pCoordsPrev->WorldPosition.x;
-      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pCoordsPrev->WorldSize.y + pCoordsPrev->WorldPosition.y;
+        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pDVar1->WorldPosition.x;
+      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pDVar1->WorldSize.y + pDVar1->WorldPosition.y;
       return 1;
       case 1:
-        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pCoordsPrev->WorldPosition.x - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.x;
-      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pCoordsPrev->WorldPosition.y;
+        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pDVar1->WorldPosition.x - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.x;
+      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pDVar1->WorldPosition.y;
       return 1;
       case 2:
-        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pCoordsPrev->WorldSize.x - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.x + pCoordsPrev->WorldPosition.x;
-      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pCoordsPrev->WorldPosition.y - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.y;
+        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pDVar1->WorldSize.x - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.x + pDVar1->WorldPosition.x;
+      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pDVar1->WorldPosition.y - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.y;
       return 1;
       case 3:
-        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pCoordsPrev->WorldSize.x + pCoordsPrev->WorldPosition.x;
-      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pCoordsPrev->WorldSize.y - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.y + pCoordsPrev->WorldPosition.y;
+        pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.x = pDVar1->WorldSize.x + pDVar1->WorldPosition.x;
+      pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldPosition.y = pDVar1->WorldSize.y - pLevelPlacement->aCoordsAndSize[nCurrentNode].WorldSize.y + pDVar1->WorldPosition.y;
     }
 
     return 1;
@@ -2852,8 +2852,8 @@ static void sActMiscInitAct3(D2DrlgStrc * pDrlg) {
 static void ActMiscInitAct4(D2DrlgStrc * pDrlg) {
     sParseLevelData(&ACT4_D2DrlgLevelData1, (fpLevelDataFn1)CheckPlacementList1C, nullptr, pDrlg);
     sParseLevelData(&ACT4_D2DrlgLevelData2, (fpLevelDataFn1)CheckPlacementList2B, nullptr, pDrlg);
-    D2DrlgLevelStrc* pLevel = GetLevelAndAlloc(pDrlg, 0x68);
-    pLevel->pDrlgLevelData.pTxtLvlMaze->Level |= gdwDrlgLevelPlacementFlags;
+    D2DrlgLevelStrc* pDVar1 = GetLevelAndAlloc(pDrlg, 0x68);
+    pDVar1->pDrlgLevelData.pTxtLvlMaze->Level |= gdwDrlgLevelPlacementFlags;
     sAllocDrlgLevelFromLevelIdToLevelId(pDrlg, LEVEL_CityOfTheDamned, LEVEL_ThePandemoniumFortress);
 }
 

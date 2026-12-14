@@ -20,9 +20,9 @@
 #define _FILE_DEFINED
 #endif
 
-#include "Redivivus/Platform/MacClassic/MacClassicUniToolbox.h"
-#include "Redivivus/Platform/MacClassic/MacClassicUniDrawSprocket.h"
-#include "Redivivus/Platform/MacClassic/MacClassicUniRad.h"
+#include "D2VP/Platform/MacClassic/MacClassicUniToolbox.h"
+#include "D2VP/Platform/MacClassic/MacClassicUniDrawSprocket.h"
+#include "D2VP/Platform/MacClassic/MacClassicUniRad.h"
 #else
 #include "Source/D2Uni/Src/uniPosix.h"
 // The 1.14d record, whose cel UniGetCel reads (uniSprite.cpp).

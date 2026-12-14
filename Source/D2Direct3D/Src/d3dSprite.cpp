@@ -17,10 +17,13 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: camera-zoom R155 zoom read-point
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
 #include "Source/D2Direct3D/Renderer/Direct3D.data.h"
+#include "Source/D2Win/Src/D2WinPalette.h" // VP [fix 27]: transpose buffer base accessor
+#include "D2VP/d2_boot.h" // [d2boot] upload-halt marks
 #include "Source/D2CMP/D2GfxCellNodeStrc.h"
 
 static_assert(sizeof(void*) != 4 || sizeof(DDSURFACEDESC2) == 0x7c, "DDSURFACEDESC2: dwSize and the clear after it must be the 0x7c bytes 1.14d uses");
@@ -77,6 +80,27 @@ static IDirect3DVertexBuffer * g_pD3DSpriteQuadVB = 0; D2_STATIC_GUARD(g_pD3DSpr
 static int gd3dVertexBufferOffset = 0; D2_STATIC_GUARD(gd3dVertexBufferOffset, "gd3dVertexBufferOffset");
 
 namespace D2Direct3D::Renderer {
+// VP-BEGIN [camera-zoom R155]: the D3D zoom read-point + scale-point -
+// mirror of the Direct3D monolith helpers; TU-private statics per the
+// upstream per-TU split (one copy per TU with zoom call sites).
+static uint32_t RENDERER_D3D_VPZoomFactor() {
+    if (!D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+      return 0x100;
+    }
+    return (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+}
+
+// Scales one screen-space point about the D3D window anchor - the player's
+// retail screen spot (the top-down MouseOffsets anchor and the perspective
+// position funnel's H/2-0x10 constant agree on it).
+static void RENDERER_D3D_VPZoomScalePoint(int * pX, int * pY, uint32_t nFactor) {
+    int nAnchorX = RENDERER_nWindowWidth / 2;
+    int nAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+    *pX = nAnchorX + (*pX - nAnchorX) * (int)nFactor / 0x100;
+    *pY = nAnchorY + (*pY - nAnchorY) * (int)nFactor / 0x100;
+}
+// VP-END [camera-zoom R155]
+
 
 void __stdcall ReleaseTexturePools() {
     IDirect3DTexture2* pSpriteTexture;
@@ -193,6 +217,104 @@ static void __stdcall CalcTextureSize(D2D3DSpriteInfoStrc * pStruct) {
     pStruct->nTexArea = pStruct->nTexHeight * pStruct->nTexWidth;
 }
 
+// VP-BEGIN [vanilla-plus fix 22 / fix 27, ported from the fork monolith]:
+// upload-halt diagnostics + the transpose-palette flush trio.
+// [fix 22] Names a texture upload halt from the log alone (what decided
+// round 10 and rooted fix 23). Zero behavior change when nothing halts.
+static void UploadHaltDump(const char* szSite, D2D3DSpriteInfoStrc* pTexInfo, int32_t nMode, int32_t nMipIdx, int32_t nClass, int32_t nNodeIdx, D3DTextureCacheStrc* pCache) {
+    D2BOOT_MarkFmt("upload-halt %s: mode=%d mip=%d class=%d node=%d w=%d h=%d area=%u", // [d2boot]
+      szSite, nMode, nMipIdx, nClass, nNodeIdx,
+      pTexInfo ? pTexInfo->nWidth : -1, pTexInfo ? pTexInfo->nHeight : -1,
+      pTexInfo ? (unsigned)pTexInfo->nTexArea : 0u);
+    if (!pCache) {
+      return;
+    }
+
+    D2BOOT_MarkFmt("upload-halt %s: pool=%p max=%d used=%d freeHead=%p freeTail=%p usedHead=%p usedTail=%p nodes=%p", // [d2boot]
+      szSite, (void*)pCache, pCache->nMaxNodes, pCache->nUsedCount,
+      (void*)pCache->pFreeHead, (void*)pCache->pFreeTail,
+      (void*)pCache->pUsedHead, (void*)pCache->pUsedTail, (void*)pCache->pNodeBuffer);
+    if (pCache->pNodeBuffer && 1 <= nNodeIdx && nNodeIdx <= pCache->nMaxNodes) {
+      D3DTextureCacheNodeStrc* pNode = &pCache->pNodeBuffer[nNodeIdx - 1];
+      D2BOOT_MarkFmt("upload-halt %s: node[%d] pos=%d tile=%p mip=%p pal=%p surf=%p tex=%p next=%p prev=%p", // [d2boot]
+        szSite, nNodeIdx, pNode->nIndex, pNode->pAssociatedTilePtr, pNode->nTileSlotIndex,
+        pNode->pPalette, (void*)pNode->pSurface, (void*)pNode->pTexture,
+        (void*)pNode->pNext, (void*)pNode->pPrev);
+    }
+
+    if (1 <= nClass && nClass <= 3) {
+      D2BOOT_MarkFmt("upload-halt %s: spriteTex[class-1]=%p spriteTex[class+2]=%p", // [d2boot]
+        szSite, (void*)gD3DGenericTextureCache.apSpriteTextures[nClass - 1],
+        (void*)gD3DGenericTextureCache.apSpriteTextures[nClass + 2]);
+    }
+}
+
+// [vanilla-plus fix 27] Flush every cached texture that was baked through a
+// pl2 UI-transpose palette (gpPaletteTable[0x34..0x40], the 13 per-palette
+// text-color remaps consumed by DrawShiftedImage). Those palettes reload IN
+// PLACE on every palette load: the pointer stays stable while the contents
+// change, so the cache's pointer-identity check cannot see a palette change
+// and would keep serving texels baked under the previous palette family
+// forever (the same class as the pre-fix-27 never-rebake text defect).
+// Mirrors the eviction path: clear the sprite descriptor binding, unlink
+// from the used chain, push onto the free tail; surfaces stay allocated for
+// reuse so the re-bake costs only a decode + upload.
+static void FlushTransposedTextureNodes() {
+    uint8_t* pTransposeBase = D2Win::Src::D2WinPalette::VP_GetTransposeBase(); // VP: buffer TU-private since 962f88d5
+    uint8_t* pTransposeLo = pTransposeBase;
+    uint8_t* pTransposeHi = pTransposeBase + 0xD00;
+    for (int nClass = 0; nClass < 3; nClass++) {
+        D3DTextureCacheStrc* pCache = &gD3DGenericTextureCache.aCaches[nClass];
+        D3DTextureCacheNodeStrc* pNode = pCache->pUsedHead;
+        int nGuard = 0;
+        while (pNode && nGuard++ <= pCache->nMaxNodes) {
+            D3DTextureCacheNodeStrc* pNextNode = pNode->pNext;
+            uint8_t* pPal = (uint8_t*)pNode->pPalette;
+            if (pPal >= pTransposeLo && pPal < pTransposeHi) {
+                if (pNode->pAssociatedTilePtr) {
+                    *(uint32_t*)((int)pNode->pAssociatedTilePtr + (int)pNode->nTileSlotIndex * 8) = 0;
+                    *(uint32_t*)((int)pNode->pAssociatedTilePtr + (int)pNode->nTileSlotIndex * 8 + 4) = 0;
+                    pNode->pAssociatedTilePtr = nullptr;
+                }
+                if (pNode->pPrev) {
+                    pNode->pPrev->pNext = pNode->pNext;
+                } else {
+                    pCache->pUsedHead = pNode->pNext;
+                }
+                if (pNextNode) {
+                    pNextNode->pPrev = pNode->pPrev;
+                } else {
+                    pCache->pUsedTail = pNode->pPrev;
+                }
+                pNode->pNext = nullptr;
+                pNode->pPrev = nullptr;
+                if (!pCache->pFreeHead) {
+                    pCache->pFreeHead = pNode;
+                } else {
+                    pCache->pFreeTail->pNext = pNode;
+                    pNode->pPrev = pCache->pFreeTail;
+                }
+                pCache->pFreeTail = pNode;
+                pCache->nUsedCount--;
+            }
+            pNode = pNextNode;
+        }
+    }
+}
+
+// [vanilla-plus fix 27] Mixed stamp of family-discriminating g_Palette32Bit
+// sentinels. act1/sky share 0x20/0x40/0x80/0xC0 and differ only at 0xF0;
+// fechar differs at all of them; multiplicative mixing avoids trivial
+// aliasing between near-identical palettes.
+static uint32_t ComputeLutFamilyStamp() {
+    return g_Palette32Bit[0x20] * 0x9E3779B1u
+         ^ g_Palette32Bit[0x40] * 0x85EBCA77u
+         ^ g_Palette32Bit[0x80] * 0xC2B2AE3Du
+         ^ g_Palette32Bit[0xC0] * 0x27D4EB2Fu
+         ^ g_Palette32Bit[0xF0] * 0x165667B1u;
+}
+// VP-END [vanilla-plus fix 22 / fix 27]
+
 // Direct3D texture cache: uploads a DC6 frame to video memory. Determines mipmap level based on size, allocates cache slot, renders frame to memory surface, copies to texture via LockRect/memcpy, and sets as active texture.
 static int32_t __stdcall UploadTextureToCache(D2D3DSpriteInfoStrc * pTexInfo, BYTE * pPalette, uint8_t nOutlineColor, int32_t nMode) {
     DC6Block* pDC6Block = pTexInfo->pSprite->pDC6Block;
@@ -207,7 +329,30 @@ static int32_t __stdcall UploadTextureToCache(D2D3DSpriteInfoStrc * pTexInfo, BY
       nMode = 1;
     }
 
+    // [vanilla-plus fix 27] Drop transpose-baked nodes when the LUT family
+    // changes (see FlushTransposedTextureNodes). Runs before any cache
+    // lookup; identical reloads (same palette contents) are no-ops.
+    {
+        static uint32_t s_dwD3DLutFamilyStamp = 0xFFFFFFFFu;
+        uint32_t dwLutStamp = ComputeLutFamilyStamp();
+        if (dwLutStamp != s_dwD3DLutFamilyStamp) {
+            s_dwD3DLutFamilyStamp = dwLutStamp;
+            FlushTransposedTextureNodes();
+        }
+    }
+    // [vanilla-plus fix 21, fork monolith form] Mirror of glide fix 3
+    // (field-verified in the glide series): the per-frame descriptor slots
+    // live in a non-zeroing/recycled pool, so a first-use header can carry
+    // pool garbage in the size-class slot. The exact-zero test below still
+    // skips the recompute for any garbage NONZERO value, and a garbage class
+    // > 3 walks off aCaches[0..2] into the packed struct's
+    // apSpriteTextures/apSpriteSurfaces. Treat an out-of-range class like an
+    // unset one (zero the slot) so the recompute below sticks, instead of
+    // skipping the upload forever.
     D2GfxCellModeCacheStrc* pModeCache = &pCellNode->aModes[nMode];
+    if (pModeCache->nSizeClass < 1 || 3 < pModeCache->nSizeClass) {
+      pModeCache->nSizeClass = 0;
+    }
     if (!pModeCache->nSizeClass) {
       if (pTexInfo->nWidth <= 0x20 && pTexInfo->nHeight <= 0x20) {
         pModeCache->nSizeClass = 3;
@@ -384,6 +529,21 @@ static void __stdcall DrawShadowQuad(D2D3DSpriteInfoStrc * pTextureInfo, int nPo
       nHalfHeight = g_aSmackerSurfaceArray * nHalfHeight / 256;
     }
 
+    // VP-BEGIN [camera-zoom R155]: top-down world shadows - scale the local
+    // sprite geometry and the anchor position about the window anchor, the
+    // same shape as the perspective smacker-scale block above. Perspective
+    // mode skips this: there the position arrives pre-scaled through the
+    // perspective funnel and retail's depth-size factor is left untouched
+    // (v1: blob shadows keep retail size - plans/CAMERA-ZOOM-PLAN.md).
+    uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+    if (!bPerspectiveEnabled && nVPZoomFactor != 0x100) {
+      nCenterX = nCenterX * (int)nVPZoomFactor >> 8;
+      nTopYOffset = nTopYOffset * (int)nVPZoomFactor >> 8;
+      nQuadWidth = nQuadWidth * (int)nVPZoomFactor >> 8;
+      nHalfHeight = nHalfHeight * (int)nVPZoomFactor >> 8;
+      RENDERER_D3D_VPZoomScalePoint(&nPosX, &nPosY, nVPZoomFactor);
+    }
+    // VP-END [camera-zoom R155]
     int nScreenX = nCenterX + nPosX;
     int nTop = nTopYOffset + nPosY;
     fQuadTopY = (float)nTop;
@@ -452,6 +612,22 @@ static void __stdcall DrawPalettedQuad(D2D3DSpriteInfoStrc * pTextureInfo, int n
       nScaledOffsetX = g_aSmackerSurfaceArray * nScaledOffsetX / 256;
       nScaledHeight = g_aSmackerSurfaceArray * nScaledHeight / 256;
     }
+
+    // VP-BEGIN [camera-zoom R155]: top-down world sprite quads - the four
+    // local geometry quantities ride the factor and the anchor position
+    // scales about the window anchor, the same shape as the perspective
+    // smacker-scale block above. Perspective mode skips this: there the
+    // position arrives pre-scaled through the perspective funnel and the
+    // sizes ride retail's depth factor untouched.
+    uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+    if (!bPerspective && nVPZoomFactor != 0x100) {
+      nLockResult = nLockResult * (int)nVPZoomFactor >> 8;
+      nScaledWidth = nScaledWidth * (int)nVPZoomFactor >> 8;
+      nScaledOffsetX = nScaledOffsetX * (int)nVPZoomFactor >> 8;
+      nScaledHeight = nScaledHeight * (int)nVPZoomFactor >> 8;
+      RENDERER_D3D_VPZoomScalePoint(&nPosX, &nPosY, nVPZoomFactor);
+    }
+    // VP-END [camera-zoom R155]
 
     int nLeft = nPosX + nLockResult;
     float fQuadLeftX = (float)nLeft;

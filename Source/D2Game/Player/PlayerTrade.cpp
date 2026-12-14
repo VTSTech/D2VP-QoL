@@ -13,6 +13,7 @@
 #include "Source/D2Game/Items/Items/Drop.h"
 #include "Source/D2Game/Player/Player.h"
 #include "Source/D2Game/Player/PlayerSave.h"
+#include "Source/D2Game/PLAYER/VanillaPlusStash.h" // VP: [vanilla-plus shared-stash] VPSHARED_* page toggle
 #include "Source/D2Game/Quests/A1Q4.h"
 #include "Source/D2Game/Quests/A2Q2.h"
 #include "Source/D2Game/Quests/A3Q2.h"
@@ -57,7 +58,7 @@ namespace D2Game::PLAYER::PlayerTrade {
 
 // Sets a cube output item's class id when the item exists.
 // 00564cc0 is the out-of-line copy, with no callers; CubeGenerateOutput expands it.
-void __fastcall SetItemClassId(D2UnitStrc * pItem, int nClassId) {
+D2_INLINE void __fastcall SetItemClassId(D2UnitStrc * pItem, int nClassId) {
     if (pItem) {
       pItem->nClassId = nClassId;
     }
@@ -1624,15 +1625,15 @@ static D2_FORCEINLINE void WalkUidPairs(D2UnitStrc * pUnit) {
 }
 
 static bool __stdcall sSetUidOther(int * pnUIDOther, int32_t szText, D2UnitStrc * pUnit) {
-    D2TradeItemUidPairStrc* pUidPair;
-    D2UnitDataPlayerStrc* pPlayerData = D2Common::Units::GetPlayerData(pUnit);
-    if (!(pPlayerData && pPlayerData->pTradeCopyInventory)) {
+    D2TradeItemUidPairStrc* pDVar2;
+    D2UnitDataPlayerStrc* pDVar1 = D2Common::Units::GetPlayerData(pUnit);
+    if (!(pDVar1 && pDVar1->pTradeCopyInventory)) {
       return false;
     }
 
-    for (pUidPair = pPlayerData->pTradeCopyInventory->pUidPairList; pUidPair; pUidPair = pUidPair->pNext) {
-      if (pUidPair->nUID == szText) {
-        *pnUIDOther = pUidPair->nUIDOther;
+    for (pDVar2 = pDVar1->pTradeCopyInventory->pUidPairList; pDVar2; pDVar2 = pDVar2->pNext) {
+      if (pDVar2->nUID == szText) {
+        *pnUIDOther = pDVar2->nUIDOther;
         return true;
       }
     }
@@ -1644,7 +1645,7 @@ static bool __stdcall sSetUidOther(int * pnUIDOther, int32_t szText, D2UnitStrc 
 // @sourcefile .\PLAYER\PlrTrade.cpp
 // 1.14d mac: 00212264
 void __fastcall TradeTransferItemToCursor(::SGAMEDATA * pGame, D2UnitStrc * pUnit, D2UnitStrc * pItem) {
-    D2TradeRecordStrc* pTradeRecord;
+    D2TradeRecordStrc* pDVar2;
     bool bUidSet;
     D2ClientStrc* pClient;
     D2UnitDataPlayerStrc* pDataSelf;
@@ -1684,10 +1685,10 @@ void __fastcall TradeTransferItemToCursor(::SGAMEDATA * pGame, D2UnitStrc * pUni
 
     pDataSelf = D2Common::Units::GetPlayerData(pUnit);
     D2UnitDataPlayerStrc* pOtherPlayerData = D2Common::Units::GetPlayerData(pOtherUnit);
-    pTradeRecord = pDataSelf->pTradeCopyInventory; // steer-ok: both trade records are fetched before the shared tick stamps them
+    pDVar2 = pDataSelf->pTradeCopyInventory; // steer-ok: both trade records are fetched before the shared tick stamps them
     pTradeCopyOther = pOtherPlayerData->pTradeCopyInventory;
     dwTick = GetTickCount();
-    pTradeRecord->dwAcceptLockEndTick = dwTick + 10000;
+    pDVar2->dwAcceptLockEndTick = dwTick + 10000;
     pTradeCopyOther->dwAcceptLockEndTick = dwTick + 10000;
     pClient = UNIT::SUnit::UnitGetClient(pUnit, ".\\PLAYER\\PlrTrade.cpp", 0xcf9);
     GAME::SCmd::SendTradeRequest(pClient, 0xe);
@@ -1831,9 +1832,9 @@ BOOL __fastcall CheckNoEquippedTradeItems(::SGAMEDATA * pGameStrc, D2UnitStrc * 
     }
 
     for (pItemNode = D2Common::INVENTORY::Inventory::GetFirstItem(pUnit->pInventory); pItemNode; pItemNode = D2Common::INVENTORY::Inventory::GetNextItem(pItemNode)) {
-      int32_t nGridType;
-      nGridType = D2Common::INVENTORY::Inventory::ItemGetItemDataD2InventoryGridType(pItemNode);
-      if (nGridType == 2) {
+      int32_t iVar1;
+      iVar1 = D2Common::INVENTORY::Inventory::ItemGetItemDataD2InventoryGridType(pItemNode);
+      if (iVar1 == 2) {
         return 0;
       }
     }
@@ -2071,6 +2072,21 @@ eD2ServerIncomingStatus __fastcall ClickButton(::SGAMEDATA * pGame, D2UnitStrc *
     if (!pUnit) {
       return SERVERSTATUS_BAD_TARGET;
     }
+
+    // VP-BEGIN [vanilla-plus shared-stash] the shared-page toggle rides an
+    // ini-configured button id, outside every retail range handled below in
+    // single-player, so a retail server would reject it as a harmless
+    // trade-path error; ours parks or restores the shared stash page
+    // (D2Game/PLAYER/VanillaPlusStash.cpp). [R205] On realms the id must be
+    // one d2server.dll's cheat validator whitelists (the stock 0x7D is
+    // dropped before D2Game), so the packet's pad word carries a magic and
+    // only our toggles match it - a genuine click of the same id has no
+    // magic and falls through to the retail trade path unchanged.
+    if (VPSHARED_ShouldInterceptClickButton(pGame, pUnit, (int16_t)nButtonId, nGoldAmount)) {
+      VPSHARED_OnClickButton(pGame, pUnit, (int16_t)nButtonId, nGoldAmount);
+      return SERVERSTATUS_OK;
+    }
+    // VP-END [vanilla-plus shared-stash]
 
     eD2UnitType eInteractType;
     uint32_t dwInteractGUID;

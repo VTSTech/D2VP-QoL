@@ -17,6 +17,8 @@
 #include "Source/globals/globals.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2gfx/D2gfx.public.h"
+#include "Source/D2gfx/Src/D2GFX.h" // VP: camera-zoom R155 zoom read-point
+#include "D2VP/d2_boot.h" // [d2boot] VP R98 flat-wall probe marks
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
@@ -464,23 +466,56 @@ static void __thiscall CalcViewportRect(int nScreenPanels, RECT * pRect, int * p
       }
 
       nQuarterWidth = RENDERER_nWindowWidth / 4;
+      // VP-BEGIN [issue #26 / R92]: wide-UI layouts (Vanilla Plus 1280x720 /
+      // dormant 1344x700 / 1366x768 [R112] / 1920x1080 [R115]) keep the
+      // margin side of the perspective cull open.
+      // Retail cuts both sides by a quarter window because the open panel
+      // reaches the screen edge at 640x480/800x600; the 800-class panel
+      // floats 240 px inboard at 1280x720, so the margin-side cut blacked out
+      // the visible strip beyond the open panel (issue #26). The inner-side
+      // cut stays: after the -/+quarter pan it lands exactly on the screen
+      // edge. The renderer only knows its own backbuffer dims, hence the
+      // explicit size test (no D2Client imports across the module boundary).
+      BOOL bWideUiLayout = (RENDERER_nWindowWidth == 1280 && RENDERER_nWindowHeight == 720)
+                        || (RENDERER_nWindowWidth == 1344 && RENDERER_nWindowHeight == 700)
+                        || (RENDERER_nWindowWidth == 1366 && RENDERER_nWindowHeight == 768) // VP [R112]: 1366x768 joins the wide class
+                        || (RENDERER_nWindowWidth == 1920 && RENDERER_nWindowHeight == 1080); // VP [R115]: 1920x1080 joins the wide class
+      // VP: [issue #26 / R94] wide-UI layouts open the bottom band of the
+      // perspective cull too. Retail reserves the bottom 0x2f px for the
+      // full-width bottom HUD; at 1280x720 the 800-class HUD floats 240 px
+      // inboard, the bottom corners show world, and the reserved band culled
+      // the shadow/wall geometry there (issue #26 perspective-ON margin
+      // artifacts). The HUD/panels overdraw their own rects afterwards.
+      // Retail modes keep the reserved band.
+      if (bWideUiLayout) {
+        pRect->bottom = RENDERER_nWindowHeight + 0x20;
+      }
       switch (nScreenPanels) {
         case 1:
           {
             *pOffset = -nQuarterWidth;
-            pRect->right -= nQuarterWidth;
             pRect->left += nQuarterWidth;
+            if (bWideUiLayout) {
+              pRect->right += nQuarterWidth;
+            } else {
+              pRect->right -= nQuarterWidth;
+            }
             break;
           }
         case 2:
           {
             *pOffset = nQuarterWidth;
             pRect->right -= nQuarterWidth;
-            pRect->left += nQuarterWidth;
+            if (bWideUiLayout) {
+              pRect->left -= nQuarterWidth;
+            } else {
+              pRect->left += nQuarterWidth;
+            }
             return;
           }
       }
     }
+    // VP-END [issue #26 / R92]
 }
 
 // Initializes perspective rendering system. Builds 3x6 vertex grid at 0x00971630 with texture coordinates for ground tile cache. Transforms coordinate lookup table at 0x0074c110 (shifts all entries left 16 bits for fixed-point math). Sets up identity matrices and default vertex colors.
@@ -528,6 +563,36 @@ void __stdcall InitPerspectiveVertexBuffer() {
     }
 }
 
+// VP-BEGIN [camera-zoom R155]: the D3D zoom read-point + scale-point -
+// mirror of the d3dPerspective.cpp/d3dSprite.cpp helpers; TU-private
+// statics per the upstream per-TU split (one copy per TU with zoom sites).
+static uint32_t RENDERER_D3D_VPZoomFactor() {
+    if (!D2gfx::D2GFX::GetCameraZoomWorldPass()) {
+      return 0x100;
+    }
+    return (uint32_t)D2gfx::D2GFX::GetCameraZoomFactor();
+}
+
+static void RENDERER_D3D_VPZoomScalePoint(int * pX, int * pY, uint32_t nFactor) {
+    int nAnchorX = RENDERER_nWindowWidth / 2;
+    int nAnchorY = RENDERER_nWindowHeight / 2 - 0x10;
+    *pX = nAnchorX + (*pX - nAnchorX) * (int)nFactor / 0x100;
+    *pY = nAnchorY + (*pY - nAnchorY) * (int)nFactor / 0x100;
+}
+// VP-END [camera-zoom R155]
+
+// VP: [issue #26 / R93] TRUE on the Vanilla Plus wide-UI backbuffer sizes
+// (1280x720 / dormant 1344x700 / 1366x768 [R112] / 1920x1080 [R115]). Same
+// dims test as the R92 perspective-rect guard in CalcViewportRect - the
+// renderer only knows its own backbuffer dims, no D2Client imports across
+// the module boundary.
+static BOOL D3DIsWideUiLayout(void) {
+    return (RENDERER_nWindowWidth == 1280 && RENDERER_nWindowHeight == 720)
+        || (RENDERER_nWindowWidth == 1344 && RENDERER_nWindowHeight == 700)
+        || (RENDERER_nWindowWidth == 1366 && RENDERER_nWindowHeight == 768) // VP [R112]: 1366x768 joins the wide class
+        || (RENDERER_nWindowWidth == 1920 && RENDERER_nWindowHeight == 1080); // VP [R115]: 1920x1080 joins the wide class
+}
+
 // NOTE: Register params: pTileLibraryEntryStrc (ECX): D2TileLibraryEntryStrc *, nTilePosX (EDX): int
 int32_t __fastcall BuildShadowTileVertices(D2TileLibraryEntryStrc * pTileLibraryEntryStrc, int nTilePosX, int32_t nTilePosY, uint8_t byLightRow, uint8_t byAlpha, int32_t nScreenSplitIndex) {
     RECT tClip;
@@ -537,25 +602,59 @@ int32_t __fastcall BuildShadowTileVertices(D2TileLibraryEntryStrc * pTileLibrary
     tClip.bottom = RENDERER_nWindowHeight - 47;
     tClip.left -= 32;
     tClip.bottom += 32;
+    // VP: [issue #26 / R94] wide-UI layouts keep the bottom band: the retail
+    // bottom cut sat under the full-width bottom HUD at 640x480/800x600; at
+    // 1280x720 the bottom corners show world and the cut rendered as a thin
+    // black strip along the screen bottom (issue #26, perspective OFF: "a
+    // little bit of black on the bottom"). Same dims test as the R92/R93
+    // guards.
+    if (D3DIsWideUiLayout()) {
+      tClip.bottom = RENDERER_nWindowHeight + 0x20 + 32;
+    }
 
     BOOL bRendered = 0;
     switch (nScreenSplitIndex) {
       case 1:
         tClip.right -= RENDERER_nWindowWidth / 2;
+        // VP: [issue #26 / R93] mirror - keep the right strip on wide layouts.
+        if (D3DIsWideUiLayout()) {
+          tClip.right = RENDERER_nWindowWidth;
+        }
         break;
       case 2:
         tClip.left += RENDERER_nWindowWidth / 2;
+        // VP: [issue #26 / R93] wide-UI layouts keep the outer strip: the
+        // 800-class panel floats 240 px inboard at 1280x720, so the retail
+        // left-half cut (the open panel reaches the screen edge at
+        // 640x480/800x600) blacked out the visible margin beyond it. The
+        // panel art overdraws its own rect afterwards, so the full-width
+        // clip is safe.
+        if (D3DIsWideUiLayout()) {
+          tClip.left = -0x20 - 32;
+        }
         break;
     }
 
     nTilePosY += 32;
     for (int i = 0; i < pTileLibraryEntryStrc->nSubTiles; ++i) {
-      const int nLeft = pTileLibraryEntryStrc->pSubTiles[i].nOffsetX + nTilePosX;
-      const int nBottom = pTileLibraryEntryStrc->pSubTiles[i].nOffsetY + nTilePosY;
-      if (nLeft >= tClip.left && nLeft < tClip.right && nBottom >= tClip.top && nBottom < tClip.bottom) {
-        const int nTop = nBottom - 32;
+      // VP-BEGIN [camera-zoom R155]: mirror of the flat wall builder -
+      // scale the subtile quad (position + 32 px span) about the window
+      // anchor before the cull. plans/CAMERA-ZOOM-PLAN.md.
+      int nVPLeft = pTileLibraryEntryStrc->pSubTiles[i].nOffsetX + nTilePosX;
+      int nVPBottom = pTileLibraryEntryStrc->pSubTiles[i].nOffsetY + nTilePosY;
+      uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+      int nVPSpan = 0x20;
+      if (nVPZoomFactor != 0x100) {
+        RENDERER_D3D_VPZoomScalePoint(&nVPLeft, &nVPBottom, nVPZoomFactor);
+        nVPSpan = 0x20 * (int)nVPZoomFactor >> 8;
+      }
+      // VP-END [camera-zoom R155]
+      if (nVPLeft >= tClip.left && nVPLeft < tClip.right && nVPBottom >= tClip.top && nVPBottom < tClip.bottom) {
+        const int nLeft = nVPLeft;
+        const int nBottom = nVPBottom;
+        const int nTop = nBottom - nVPSpan;
         bRendered = 1;
-        const int nRight = nLeft + 32;
+        const int nRight = nLeft + nVPSpan;
         d3dFloorCache::DrawSubtileToTexture(&pTileLibraryEntryStrc->pSubTiles[i]);
         gaD3DPerspectiveVertices[0].fX = (float)nLeft;
         gaD3DPerspectiveVertices[0].fY = (float)nTop;
@@ -679,12 +778,31 @@ static BOOL __stdcall BuildWallTileVerticesNoPerspective(D2TileLibraryEntryStrc 
     tClip.bottom = RENDERER_nWindowHeight - 47;
     tClip.left -= 32;
     tClip.bottom += 32;
+    // VP: [issue #26 / R94] mirror of the BuildShadowTileVertices bottom-band
+    // guard: wide-UI layouts anchor wall subtiles past the bottom edge so
+    // the screen-bottom strip renders world (issue #26, perspective OFF).
+    if (D3DIsWideUiLayout()) {
+      tClip.bottom = RENDERER_nWindowHeight + 0x20 + 32;
+    }
     switch (nScreenPanels) {
       case 1:
         tClip.right -= RENDERER_nWindowWidth / 2;
+        // VP: [issue #26 / R93] mirror - keep the right strip on wide layouts.
+        if (D3DIsWideUiLayout()) {
+          tClip.right = RENDERER_nWindowWidth;
+        }
         break;
       case 2:
         tClip.left += RENDERER_nWindowWidth / 2;
+        // VP: [issue #26 / R93] wide-UI layouts keep the outer strip - the
+        // 800-class panel floats 240 px inboard at 1280x720, so the retail
+        // left-half cut blacked out the visible margin beyond the open panel
+        // (issue #26). Panel art overdraws its rect afterwards. D2's D3D
+        // video mode defaults to perspective OFF, so this non-perspective
+        // clip is the live path.
+        if (D3DIsWideUiLayout()) {
+          tClip.left = -0x20 - 32;
+        }
         break;
     }
 
@@ -693,17 +811,41 @@ static BOOL __stdcall BuildWallTileVerticesNoPerspective(D2TileLibraryEntryStrc 
     // known to run. Indexing pSubTiles[i] lets VC8 keep i * sizeof in a register across the back edge.
     int i = 0;
     if (pTile->nSubTiles > 0) {
+      // VP: [issue #26 / R98] confirmation probe - tiles with more than 12
+      // subtile records are exactly the population the old byte-width
+      // iterator wrapped on. Bounded to the first 8 marks per session. [R98]
+      // (The R98 widening itself is upstream-faithful here: this loop already
+      // indexes typed D2GroundSubTileStrc records.)
+      if (pTile->nSubTiles > 12) {
+        static int gnVP98FlatWallWideTileMarks; D2_STATIC_GUARD_BSS(gnVP98FlatWallWideTileMarks, "D2Direct3D::Renderer::Direct3D::BuildWallTileVerticesNoPerspective::gnVP98FlatWallWideTileMarks");
+        if (gnVP98FlatWallWideTileMarks < 8) {
+          D2BOOT_MarkFmt("d3d: flat wall subtiles=%d tile=%p [R98]", (int)pTile->nSubTiles, (void*)pTile); // [d2boot]
+        }
+        gnVP98FlatWallWideTileMarks++;
+      }
       int nSubTileOffset = 0;
       do {
         const int nOffsetX = ((D2GroundSubTileStrc*)((char*)pTile->pSubTiles + nSubTileOffset))->nOffsetX;
-        const int nX = nPosX + nOffsetX;
-        const int nY = nPosY + ((D2GroundSubTileStrc*)((char*)pTile->pSubTiles + nSubTileOffset))->nOffsetY;
+        int nX = nPosX + nOffsetX;
+        int nY = nPosY + ((D2GroundSubTileStrc*)((char*)pTile->pSubTiles + nSubTileOffset))->nOffsetY;
+        // VP-BEGIN [camera-zoom R155]: scale the subtile quad about the
+        // window anchor before the cull - position and the 32 px span both
+        // ride the factor, so the wall grid stays seamless under the zoom.
+        // Cull runs on the scaled coords (zoom-in only moves tiles away
+        // from the anchor, so nothing retail drew inside stays culled).
+        uint32_t nVPZoomFactor = RENDERER_D3D_VPZoomFactor();
+        int nVPSpan = 0x20;
+        if (nVPZoomFactor != 0x100) {
+          RENDERER_D3D_VPZoomScalePoint(&nX, &nY, nVPZoomFactor);
+          nVPSpan = 0x20 * (int)nVPZoomFactor >> 8;
+        }
+        // VP-END [camera-zoom R155]
         if (nX >= tClip.left && nX < tClip.right && nY >= tClip.top && nY < tClip.bottom) {
           const int nColumn = nOffsetX >> 5;
           const uint32_t nLeftLight = pLight[nColumn];
           const uint32_t nRightLight = pLight[nColumn + 1];
-          const int nTop = nY - 32;
-          const int nRight = nX + 32;
+          const int nTop = nY - nVPSpan;
+          const int nRight = nX + nVPSpan;
           bRendered = 1;
           d3dFloorCache::DrawSubtileToTexture((D2GroundSubTileStrc*)((char*)pTile->pSubTiles + nSubTileOffset));
           gaD3DPerspectiveVertices[0].fX = (float)nX;

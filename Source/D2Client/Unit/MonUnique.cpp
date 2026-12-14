@@ -37,7 +37,7 @@ namespace D2Client::UNIT::MonUnique {
 // A unit's monster data, null when it is not a monster.
 // 004ac730 is the out-of-line copy, with no callers; GetMonUModList and the name-seed and boss-id
 // getters and setters expand it.
-D2UnitDataMonsterStrc * __fastcall GetMonsterData(D2UnitStrc * pUnit) {
+D2_INLINE D2UnitDataMonsterStrc * __fastcall GetMonsterData(D2UnitStrc * pUnit) {
     return pUnit && UnitGetType(pUnit) == UNIT_MONSTER ? pUnit->pUnitData.pUnitDataMonster : nullptr;
 }
 
@@ -988,9 +988,9 @@ void __fastcall SpawnSuicideExplosion(D2UnitStrc * pUnit, int32_t nUMod, uint32_
       pMonStatsTxt = D2Common::ITEMS::Items::sgptDataTable->pTxtMonStats + nClassId;
     }
 
-    uint8_t nDifficulty;
-    nDifficulty = GAME::Game::GetDificulity();
-    nClassId = (int)pMonStatsTxt->aip[0][nDifficulty];
+    uint8_t bVar1;
+    bVar1 = GAME::Game::GetDificulity();
+    nClassId = (int)pMonStatsTxt->aip[0][bVar1];
     D2Common::Units::GetShiftedFrameMetrics(pUnit, &nCurrentFrame, &nTotalFrames);
     if (pUnit && UnitGetMode(pUnit) != Death) {
       return;

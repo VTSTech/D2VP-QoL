@@ -554,7 +554,7 @@ void __fastcall DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pBuffer, 
     Smack* nResult;
     void* _Dst;
     uint32_t dwLoadResult;
-    int nValue;
+    int iVar2;
     uint8_t aPaletteBuf[1024];
     uint32_t nImgWidth;
     uint32_t nImgBitDepth;
@@ -581,22 +581,22 @@ void __fastcall DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pBuffer, 
         return;
       }
     } else {
-      uint8_t byPalIndex;
+      uint8_t bVar1;
       gnSmackerGlideYOffset.pFrameBuffer = D2_ALLOC_AT(0x6db0, ".\\Src\\gdiSmack.cpp", 0x51);
       memset(gnSmackerGlideYOffset.pFrameBuffer, 0, 0x6db0);
       pVersion = 0;
       nFileSize = 0;
       dwLoadResult = Storm::Source::SFile::SFileLoadFileEx(nullptr, szSmacker, &pVersion, &nFileSize, 0, 3, (LPOVERLAPPED)0x0);
       if (dwLoadResult && pVersion) {
-        nValue = Storm::Source::SBMP::SBmpDecodeImage(2, pVersion, nFileSize, aPaletteBuf, (uint8_t*)gnSmackerGlideYOffset.pFrameBuffer, 0x6db0, &nImgWidth, &nImgHeight, &nImgBitDepth);
+        iVar2 = Storm::Source::SBMP::SBmpDecodeImage(2, pVersion, nFileSize, aPaletteBuf, (uint8_t*)gnSmackerGlideYOffset.pFrameBuffer, 0x6db0, &nImgWidth, &nImgHeight, &nImgBitDepth);
         Storm::Source::SMem::SMemFree(pVersion, ".\\Src\\gdiSmack.cpp", 0x78, 0);
-        if (nValue && nImgWidth == 0x1d4 && nImgHeight == 0x3c && nImgBitDepth == 8) {
-          nValue = 0;
+        if (iVar2 && nImgWidth == 0x1d4 && nImgHeight == 0x3c && nImgBitDepth == 8) {
+          iVar2 = 0;
           do {
-            byPalIndex = D2CMP::Draw::FindNearestPaletteIndex((LPPALETTEENTRY)gaDirectDrawDitherPaletteRemap, 0x100, (uint32_t)aPaletteBuf[nValue * 4], (uint32_t)aPaletteBuf[nValue * 4 + 1], (uint32_t)aPaletteBuf[nValue * 4 + 2]);
-            gnSmackerGlideYOffset.aPaletteLUT[nValue] = byPalIndex;
-            nValue++;
-          } while (nValue < 0x100);
+            bVar1 = D2CMP::Draw::FindNearestPaletteIndex((LPPALETTEENTRY)gaDirectDrawDitherPaletteRemap, 0x100, (uint32_t)aPaletteBuf[iVar2 * 4], (uint32_t)aPaletteBuf[iVar2 * 4 + 1], (uint32_t)aPaletteBuf[iVar2 * 4 + 2]);
+            gnSmackerGlideYOffset.aPaletteLUT[iVar2] = bVar1;
+            iVar2++;
+          } while (iVar2 < 0x100);
 
           return;
         }
@@ -615,7 +615,7 @@ void __fastcall DecodeSmacker(char * szSmacker, D2SmackerContextStrc * pBuffer, 
 }
 
 void __fastcall PlayerSmacker(D2SmackerContextStrc * pContext) {
-    uint8_t byPalIndex;
+    uint8_t bVar1;
     int bSmackWait;
     uint8_t* pbPalEntry;
     Smack* hSmack;
@@ -630,8 +630,8 @@ void __fastcall PlayerSmacker(D2SmackerContextStrc * pContext) {
             bSmackWait = 0;
             pbPalEntry = hSmack->Palette + 1;
             do {
-              byPalIndex = D2CMP::Draw::FindNearestPaletteIndex((LPPALETTEENTRY)gaDirectDrawDitherPaletteRemap, 0x100, (uint32_t)pbPalEntry[-1], (uint32_t)*pbPalEntry, (uint32_t)pbPalEntry[1]);
-              gnSmackerGlideYOffset.aPaletteLUT[bSmackWait] = byPalIndex;
+              bVar1 = D2CMP::Draw::FindNearestPaletteIndex((LPPALETTEENTRY)gaDirectDrawDitherPaletteRemap, 0x100, (uint32_t)pbPalEntry[-1], (uint32_t)*pbPalEntry, (uint32_t)pbPalEntry[1]);
+              gnSmackerGlideYOffset.aPaletteLUT[bSmackWait] = bVar1;
               bSmackWait++;
               pbPalEntry += 3;
             } while (bSmackWait < 0x100);

@@ -56,12 +56,12 @@ static D2UniqueCandidatePoolStrc gUniqueCandidatePool = {}; D2_STATIC_GUARD(gUni
 namespace D2Game::ITEMS::Items::Drop {
 
 int GetItemsTxtCount() {
-    D2ItemsTableStrc* pItemsTable = D2Common::DATATBLS::ItemTbls::ItemsGetSize();
-    if (!pItemsTable) {
+    D2ItemsTableStrc* pDVar1 = D2Common::DATATBLS::ItemTbls::ItemsGetSize();
+    if (!pDVar1) {
       return 0;
     }
 
-    return pItemsTable->nSize;
+    return pDVar1->nSize;
 }
 
 void __fastcall AddToDropList(int * pnDropCount, uint32_t * pDropListArr, uint32_t dwItemTxtEntry, uint32_t dwWeightOffset) {
@@ -108,7 +108,7 @@ void __fastcall InitDroppedItem(D2UnitStrc * pUnit, ::SGAMEDATA * pGame, int32_t
 }
 
 // 1.14d mac: 001c18b7
-D2RoomStrc * __fastcall FindBestSpotToSpawnItem(D2RoomStrc * pRoom, POINT * pPoint, POINT * pNewPosition, uint32_t nCollisionMask, uint8_t nMaxSearchRadius) {
+D2_INLINE D2RoomStrc * __fastcall FindBestSpotToSpawnItem(D2RoomStrc * pRoom, POINT * pPoint, POINT * pNewPosition, uint32_t nCollisionMask, uint8_t nMaxSearchRadius) {
     int nX = pPoint->x + 2;
     int nY = pPoint->y + 3;
     D2RoomStrc* pFoundRoom = D2Common::Collision::DungeonFindRoomGame(pRoom, nX, nY);
@@ -1006,8 +1006,8 @@ static BOOL sFallbackToSuperiorQuality(D2ItemGenContextStrc * pItemGenContext, D
     pSeed = D2Common::ITEMS::Items::GetItemSeed(*ppUnit);
     int32_t nNewSeedLow = D2Common::Seed::GetSeedSeedLow2(pSeed);
     *pnSeed = nNewSeedLow;
-    BOOL bRolled = SKILLS::Items::RollSuperiorQualityMods(*ppUnit, pItemGenContext);
-    return bRolled;
+    BOOL BVar1 = SKILLS::Items::RollSuperiorQualityMods(*ppUnit, pItemGenContext);
+    return BVar1;
 }
 
 // Downgrades the item being generated to QUALITY_MAGIC: clears its magic affixes, re-seeds mod and item seed from *pnParam (seed high 0x29A), rerolls the quality fields, sets the quality on the item and gen context, writes the new seed low back to *pnParam, and returns the result of sRollMagicPrefixSuffix (tested by ApplyQualityAndAffixes at 557647/557783/557915).
@@ -1023,8 +1023,8 @@ static BOOL __stdcall sFallbackToMagicQuality(D2ItemGenContextStrc * pItemGenCon
     pSeed = D2Common::ITEMS::Items::GetItemSeed(*ppUnit);
     uint32_t nNewSeedLow = D2Common::Seed::GetSeedSeedLow2(pSeed);
     *pnSeed = nNewSeedLow;
-    BOOL bRolled = sRollMagicPrefixSuffix(pItemGenContext, ppUnit);
-    return bRolled;
+    BOOL BVar1 = sRollMagicPrefixSuffix(pItemGenContext, ppUnit);
+    return BVar1;
 }
 
 // Re-generates the item as QUALITY_RARE: clears its magic affixes, re-seeds mod and item seed from *pnParam (seed high 0x29A), rerolls the quality fields, sets the quality on the item and gen context, writes the new seed low back to *pnParam, and returns the result of RollingItem.
@@ -1039,8 +1039,8 @@ static BOOL sFallbackToRareQuality(D2ItemGenContextStrc * pItemGenContext, D2Uni
     pSeed = D2Common::ITEMS::Items::GetItemSeed(*ppUnit);
     uint32_t nNewSeedLow = D2Common::Seed::GetSeedSeedLow2(pSeed);
     *pnSeed = nNewSeedLow;
-    BOOL bRolled = SKILLS::Items::RollingItem(*ppUnit, pItemGenContext);
-    return bRolled;
+    BOOL BVar1 = SKILLS::Items::RollingItem(*ppUnit, pItemGenContext);
+    return BVar1;
 }
 
 // Apply quality tier to item and generate affixes based on quality type (magic/rare/set/unique/superior)
@@ -1367,8 +1367,8 @@ int __fastcall InitItemBaseStats(::SGAMEDATA * pGame, D2UnitStrc * * ppItem, D2I
 
 // 1.14d mac: 001c5481
 void __fastcall FreeItemInventoryAndTimers(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
-    int32_t bHasInv = D2Common::ITEMS::Items::GetItemsTxtHasInv(pUnit);
-    if (bHasInv) {
+    int32_t iVar1 = D2Common::ITEMS::Items::GetItemsTxtHasInv(pUnit);
+    if (iVar1) {
       UNIT::SUnit::FreeInventoryItems(pGame, pUnit);
       D2Common::INVENTORY::Inventory::FreeInventory(pUnit->pInventory);
     }
@@ -2118,13 +2118,13 @@ D2UnitStrc * __fastcall ITEMSCreateEx(::SGAMEDATA * pGame, D2RoomStrc * pRoom, u
       return nullptr;
     }
 
-    D2UnitDataItemDetailsStrc* pDetails = pUnitDataItemDetails;
+    D2UnitDataItemDetailsStrc* pDVar1 = pUnitDataItemDetails;
     if ((int)pUnitDataItemDetails->classId >= 0) {
       D2ItemsTableStrc* pnItemsTxtSize;
       pnItemsTxtSize = D2Common::DATATBLS::ItemTbls::ItemsGetSize();
       nItemsTableSize = !pnItemsTxtSize ? 0 : pnItemsTxtSize->nSize; // steer-ok: the table size is loaded before the classId compare, as the asm orders it
-      if ((int)pDetails->classId < nItemsTableSize) {
-        pUnit = UNIT::SUnit::CreateUnit(UNIT_ITEM, pDetails->classId, (uint32_t)pDetails->x, (uint32_t)pDetails->y, pGame, pRoom, 1, (uint32_t)pDetails->nAnimMode, 0);
+      if ((int)pDVar1->classId < nItemsTableSize) {
+        pUnit = UNIT::SUnit::CreateUnit(UNIT_ITEM, pDVar1->classId, (uint32_t)pDVar1->x, (uint32_t)pDVar1->y, pGame, pRoom, 1, (uint32_t)pDVar1->nAnimMode, 0);
         if (!pUnit) {
           return nullptr;
         }
@@ -2927,7 +2927,7 @@ static D2UnitStrc * __stdcall sCreateItemFromClassIdAndQuality(int32_t nItemClas
     POINT ptSpawnPos;
     ::SGAMEDATA* pGameSaved;
     D2ItemGenContextStrc sItemGenCtx;
-    int nUnused;
+    int local_8;
     if (nItemClassId < 0) {
       return nullptr;
     }

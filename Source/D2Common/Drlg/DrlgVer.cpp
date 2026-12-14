@@ -30,7 +30,7 @@ namespace D2Common::Drlg::DrlgVer {
 // Allocates 0x14-byte vertex node.
 // @sourcefile .\DRLG\DrlgVer.cpp
 // 1.14d mac: 001508c0
-D2DrlgVertexStrc * __fastcall AllocVertex(D2PoolManagerStrc * pMemory, uint8_t nDirection) {
+D2_INLINE D2DrlgVertexStrc * __fastcall AllocVertex(D2PoolManagerStrc * pMemory, uint8_t nDirection) {
     D2DrlgVertexStrc* pVertex = D2_NEW_POOL_AT(pMemory, D2DrlgVertexStrc, ".\\DRLG\\DrlgVer.cpp", 0x13);
     memset(pVertex, 0, sizeof(*pVertex));
     pVertex->nDirection = nDirection;
@@ -242,16 +242,16 @@ void __fastcall FreeVertices(D2PoolManagerStrc * pMemory, D2DrlgVertexStrc * * p
 }
 
 void __fastcall ReverseVertexList(D2DrlgVertexStrc * * ppVertices) {
-    D2DrlgVertexStrc* pCurVertex;
-    D2DrlgVertexStrc* pNextVertex = *ppVertices;
-    D2DrlgVertexStrc* pPrevVertex = 0;
-    while (pCurVertex = pNextVertex) {
-      pNextVertex = pCurVertex->pNext;
-      pCurVertex->pNext = pPrevVertex;
-      pPrevVertex = pCurVertex;
+    D2DrlgVertexStrc* pDVar2;
+    D2DrlgVertexStrc* pDVar1 = *ppVertices;
+    D2DrlgVertexStrc* pDVar3 = 0;
+    while (pDVar2 = pDVar1) {
+      pDVar1 = pDVar2->pNext;
+      pDVar2->pNext = pDVar3;
+      pDVar3 = pDVar2;
     }
 
-    *ppVertices = pPrevVertex;
+    *ppVertices = pDVar3;
 }
 
 // 1.14d mac: 00150e1c

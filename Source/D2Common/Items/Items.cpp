@@ -182,7 +182,7 @@ void __stdcall Free(D2PoolManagerStrc * pMemory, D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016f8cf
-eD2BodyLoc __stdcall GetBodyLocation(D2UnitStrc * pUnit) {
+D2_INLINE eD2BodyLoc __stdcall GetBodyLocation(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->eBodyLoc;
     }
@@ -191,7 +191,7 @@ eD2BodyLoc __stdcall GetBodyLocation(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016f8ef
-void __stdcall SetBodyLoc(D2UnitStrc * pUnit, eD2BodyLoc eBodyLoc) {
+D2_INLINE void __stdcall SetBodyLoc(D2UnitStrc * pUnit, eD2BodyLoc eBodyLoc) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->eBodyLoc = eBodyLoc;
     }
@@ -269,14 +269,14 @@ int __stdcall GetItemQuality(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016fa20
-void __stdcall SetItemQuality(D2UnitStrc * pUnit, eD2ItemQuality eItemQuality) {
+D2_INLINE void __stdcall SetItemQuality(D2UnitStrc * pUnit, eD2ItemQuality eItemQuality) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->eQuality = eItemQuality;
     }
 }
 
 // 1.14d mac: 0016fa3d
-uint16_t __stdcall GetMagicPrefix(D2UnitStrc * pUnit, int32_t nIndex) {
+D2_INLINE uint16_t __stdcall GetMagicPrefix(D2UnitStrc * pUnit, int32_t nIndex) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->wMagicPrefix[nIndex];
     }
@@ -291,7 +291,7 @@ void __stdcall SetMagixPrefix(D2UnitStrc * pUnit, int16_t wMagicPrefix, int32_t 
 
 // Returns nAutoMagic (offset 0x36) from D2UnitDataItemStrc. Returns 0 if unit is null, not an item, or has no item data.
 // 1.14d mac: 0016fa86
-uint16_t __stdcall GetAutoMagic(D2UnitStrc * pUnit) {
+D2_INLINE uint16_t __stdcall GetAutoMagic(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->wAutoMagic;
     }
@@ -300,7 +300,7 @@ uint16_t __stdcall GetAutoMagic(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016faa7
-void __stdcall SetAutoMagic(D2UnitStrc * pUnit, int16_t wAutoMagic) {
+D2_INLINE void __stdcall SetAutoMagic(D2UnitStrc * pUnit, int16_t wAutoMagic) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->wAutoMagic = wAutoMagic;
     }
@@ -329,7 +329,7 @@ static D2_FORCEINLINE uint16_t GetMagicSuffixInline(D2UnitStrc * pUnit, int nInd
 }
 
 // 1.14d mac: 0016faec
-void __stdcall SetMagicSuffix(D2UnitStrc * pUnit, int16_t wMagicSuffix, int32_t nIndex) {
+D2_INLINE void __stdcall SetMagicSuffix(D2UnitStrc * pUnit, int16_t wMagicSuffix, int32_t nIndex) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->wMagicSuffix[nIndex] = wMagicSuffix;
     }
@@ -379,7 +379,7 @@ BOOL __stdcall CheckItemFlag(D2UnitStrc * pUnit, eD2ItemFlag neD2ItemFlag, int32
 }
 
 // 1.14d mac: 0016fbb2
-void __stdcall EditItemDataItemFlag(D2UnitStrc * pUnit, eD2ItemFlag eItemFlag, BOOL bSet) {
+D2_INLINE void __stdcall EditItemDataItemFlag(D2UnitStrc * pUnit, eD2ItemFlag eItemFlag, BOOL bSet) {
     if (!(pUnit && UnitGetType(pUnit) == UNIT_ITEM)) {
       return;
     }
@@ -480,7 +480,7 @@ int32_t __stdcall GetItemDataItemLevel(D2UnitStrc * pUnit) {
 using ::D2Common::Units::GetTypeInline;
 
 // 1.14d mac: 0016fc73
-void __stdcall SetItemDataItemLevel(D2UnitStrc * pUnit, int32_t nLevel) {
+D2_INLINE void __stdcall SetItemDataItemLevel(D2UnitStrc * pUnit, int32_t nLevel) {
     if (!(GetTypeInline(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem)) {
       return;
     }
@@ -492,7 +492,7 @@ void __stdcall SetItemDataItemLevel(D2UnitStrc * pUnit, int32_t nLevel) {
 }
 
 // 1.14d mac: 0016fc9b
-eInventoryPage __stdcall GetContainingInventoryPage(D2UnitStrc * pUnit) {
+D2_INLINE eInventoryPage __stdcall GetContainingInventoryPage(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->ePage;
     }
@@ -501,7 +501,7 @@ eInventoryPage __stdcall GetContainingInventoryPage(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016fcbb
-void __stdcall SetItemDataPage(D2UnitStrc * pUnit, eInventoryPage ePage) {
+D2_INLINE void __stdcall SetItemDataPage(D2UnitStrc * pUnit, eInventoryPage ePage) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->ePage = ePage;
     }
@@ -543,7 +543,7 @@ void __stdcall SetItemDataPreviousPage(D2UnitStrc * pUnit, uint8_t ePreviousPage
 }
 
 // 1.14d mac: 0016fd35
-char * __stdcall GetItemDataPlayerName(D2UnitStrc * pUnit) {
+D2_INLINE char * __stdcall GetItemDataPlayerName(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->szPlayerName;
     }
@@ -568,7 +568,7 @@ void __stdcall SetPlayerName(D2UnitStrc * pItem, char * szName) {
 }
 
 // 1.14d mac: 0016fd84
-uint8_t __stdcall GetItemDataEarLevel(D2UnitStrc * pUnit) {
+D2_INLINE uint8_t __stdcall GetItemDataEarLevel(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->nEarLevel;
     }
@@ -577,14 +577,14 @@ uint8_t __stdcall GetItemDataEarLevel(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016fda4
-void __stdcall SetItemDataEarLevel(D2UnitStrc * pUnit, uint8_t nEarLevel) {
+D2_INLINE void __stdcall SetItemDataEarLevel(D2UnitStrc * pUnit, uint8_t nEarLevel) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->nEarLevel = nEarLevel;
     }
 }
 
 // 1.14d mac: 0016fdc2
-uint8_t __stdcall GetItemDataVariant(D2UnitStrc * pUnit) {
+D2_INLINE uint8_t __stdcall GetItemDataVariant(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       return pUnit->pUnitData.pUnitDataItem->bVariant;
     }
@@ -593,7 +593,7 @@ uint8_t __stdcall GetItemDataVariant(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016fde2
-void __stdcall SetItemDataVariant(D2UnitStrc * pUnit, BYTE bVariant) {
+D2_INLINE void __stdcall SetItemDataVariant(D2UnitStrc * pUnit, BYTE bVariant) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem) {
       pUnit->pUnitData.pUnitDataItem->bVariant = bVariant;
     }
@@ -888,10 +888,10 @@ BOOL __stdcall Getb2Handed(uint32_t nClassId) {
 // Returns a full 32-bit value: every return path writes all of EAX (MOV EAX,imm32 / XOR EAX,EAX / MOVZX EAX,<narrow>).
 BOOL __stdcall IsTwoHanded(D2UnitStrc * pUnit) {
     if (pUnit && UnitGetType(pUnit) == UNIT_ITEM) {
-      BOOL bIsTwoHanded;
+      BOOL BVar1;
       int nClassId = UnitGetClass(pUnit);
-      bIsTwoHanded = Getb2Handed(nClassId);
-      return bIsTwoHanded;
+      BVar1 = Getb2Handed(nClassId);
+      return BVar1;
     }
 
     return 0;
@@ -989,7 +989,7 @@ using ::D2Common::Units::GetClassIdInline;
 // 1.14d mac: 00171932
 BOOL __stdcall InventoryCheckIfItemCanBeAutoBelted(D2InventoryStrc * pInventory, D2UnitStrc * pUnit) {
     D2ItemsTxt* pItemsTxt;
-    BOOL bCanAutoBelt;
+    BOOL BVar1;
     if (!pUnit) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x9a6);
       exit(-1);
@@ -1003,8 +1003,8 @@ BOOL __stdcall InventoryCheckIfItemCanBeAutoBelted(D2InventoryStrc * pInventory,
         exit(-1);
       }
       if (pItemsTxt->bAutoBelt == '\0') {
-        bCanAutoBelt = INVENTORY::Inventory::CanAutoBeltItem(pInventory, pUnit);
-        if (bCanAutoBelt == -1) {
+        BVar1 = INVENTORY::Inventory::CanAutoBeltItem(pInventory, pUnit);
+        if (BVar1 == -1) {
           return 0;
         }
       }
@@ -1480,7 +1480,7 @@ BOOL __stdcall GetHavInv(uint32_t nItemClassId) {
 
 // Returns a full 32-bit value: every return path writes all of EAX (MOV EAX,imm32 / XOR EAX,EAX / MOVZX EAX,<narrow>).
 // 1.14d mac: 001740ea
-int32_t __stdcall GetItemsTxtHasInv(D2UnitStrc * pUnit) {
+D2_INLINE int32_t __stdcall GetItemsTxtHasInv(D2UnitStrc * pUnit) {
     if (Units::GetTypeInline(pUnit) != UNIT_ITEM) {
       return 0;
     }
@@ -1556,7 +1556,7 @@ uint32_t __stdcall GetItemsTxtGemApplyType(D2UnitStrc * pUnit) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0xf3d);
       exit(-1);
     } else {
-      uint32_t nApplyType;
+      uint32_t uVar1;
       if (UnitGetType(pUnit) != UNIT_ITEM) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0xf3e);
         exit(-1);
@@ -1564,8 +1564,8 @@ uint32_t __stdcall GetItemsTxtGemApplyType(D2UnitStrc * pUnit) {
 
       {
         int nClassId = UnitGetClass(pUnit);
-        nApplyType = GetGemApplyType(nClassId);
-        return nApplyType;
+        uVar1 = GetGemApplyType(nClassId);
+        return uVar1;
       }
     }
 }
@@ -1884,7 +1884,7 @@ int32_t __stdcall CheckItemsTxtTransmogrify(D2UnitStrc * pUnit) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x1162);
       exit(-1);
     } else {
-      BOOL bCanTransmogrify;
+      BOOL BVar1;
       if (UnitGetType(pUnit) != UNIT_ITEM) {
         Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x1163);
         exit(-1);
@@ -1892,8 +1892,8 @@ int32_t __stdcall CheckItemsTxtTransmogrify(D2UnitStrc * pUnit) {
 
       {
         int nClassId = UnitGetClass(pUnit);
-        bCanTransmogrify = CheckTransmogrify(nClassId);
-        return bCanTransmogrify;
+        BVar1 = CheckTransmogrify(nClassId);
+        return BVar1;
       }
     }
 }
@@ -1968,7 +1968,7 @@ int32_t __stdcall BarbarianCheckItemDataB1or2HandedIsTrue(D2UnitStrc * pUnit, D2
     }
 }
 
-static char sCheckItemQualityCode(int32_t nCode, uint32_t nQuality) {
+static D2_INLINE char sCheckItemQualityCode(int32_t nCode, uint32_t nQuality) {
     if (nCode <= 0 || nCode >= 9 || (int32_t)nQuality < 0 || (int32_t)nQuality >= 0x15) {
       return '\0';
     }
@@ -2085,9 +2085,9 @@ uint32_t __stdcall GetEquippedSetItemsMask(D2UnitStrc * pUnit, D2UnitStrc * pIte
 
     uint32_t nSetMask = 0;
     for (pCurItem = INVENTORY::Inventory::GetFirstItem(pUnitInventory); pCurItem; pCurItem = INVENTORY::Inventory::GetNextItem(pCurItem)) {
-      int32_t nGridType;
-      nGridType = INVENTORY::Inventory::ItemGetItemDataD2InventoryGridType(pCurItem);
-      if (nGridType == 3) {
+      int32_t iVar1;
+      iVar1 = INVENTORY::Inventory::ItemGetItemDataD2InventoryGridType(pCurItem);
+      if (iVar1 == 3) {
         pCarriedItem = INVENTORY::Inventory::GetCarriedItem(pCurItem);
         if (pCarriedItem && UnitGetType(pCarriedItem) == UNIT_ITEM && (bIncludeItem || pCarriedItem != pItem)) {
           nFileIndex = GetItemQuality(pCarriedItem);
@@ -2133,7 +2133,7 @@ D2SetItemsTxt * __stdcall GetSetItemsLine(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 00175c78
-BOOL __stdcall CheckIfItemIsNotBrokenAndNotDisabled(D2UnitStrc * pUnit) {
+D2_INLINE BOOL __stdcall CheckIfItemIsNotBrokenAndNotDisabled(D2UnitStrc * pUnit) {
     if (pUnit && !(GetTypeInline(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem ? pUnit->pUnitData.pUnitDataItem->dwItemFlags & ITEMFLAG_BROKEN : 0) && !(GetTypeInline(pUnit) == UNIT_ITEM && pUnit->pUnitData.pUnitDataItem ? pUnit->pUnitData.pUnitDataItem->dwItemFlags & ITEMFLAG_DISABLED : 0)) {
       return 1;
     }
@@ -2161,7 +2161,7 @@ static inline eInventoryPage GetContainingInventoryPageInline(D2UnitStrc * pUnit
 // Counts unidentified items in a player's inventory and equipped slots. Iterates all inventory slots; counts carried items on INVENTORY_GRID_TYPE_INVENTORY pages (INVPAGE_INVENTORY or INVPAGE_CUBE) and body-loc slots whose ITEMFLAG_IDENTIFIED is not set. Returns the count.
 // 1.14d mac: 00175d39
 int32_t __stdcall PlayerGetUnidentifiedItemsCount(D2UnitStrc * pUnit) {
-    int32_t nGridType;
+    int32_t iVar1;
     int32_t nCount = 0;
     D2InventoryStrc* pInventory = pUnit->pInventory;
     D2UnitStrc* pCurItem = INVENTORY::Inventory::GetFirstItem(pInventory);
@@ -2170,8 +2170,8 @@ int32_t __stdcall PlayerGetUnidentifiedItemsCount(D2UnitStrc * pUnit) {
       do {
         pCarriedItem = INVENTORY::Inventory::GetCarriedItem(pCurItem);
         if (!CheckItemFlagInline(pCarriedItem, ITEMFLAG_IDENTIFIED)) {
-          nGridType = INVENTORY::Inventory::ItemGetItemDataD2InventoryGridType(pCurItem);
-          if (nGridType == INVENTORY_GRID_TYPE_INVENTORY) {
+          iVar1 = INVENTORY::Inventory::ItemGetItemDataD2InventoryGridType(pCurItem);
+          if (iVar1 == INVENTORY_GRID_TYPE_INVENTORY) {
             if (GetTypeInline(pCarriedItem) == UNIT_ITEM) {
               if (GetContainingInventoryPageInline(pCarriedItem) == INVPAGE_INVENTORY) {
                 nCount++;
@@ -2179,7 +2179,7 @@ int32_t __stdcall PlayerGetUnidentifiedItemsCount(D2UnitStrc * pUnit) {
                 nCount++;
               }
             }
-          } else if (nGridType == INVENTORY_GRID_TYPE_BODYLOC) {
+          } else if (iVar1 == INVENTORY_GRID_TYPE_BODYLOC) {
             nCount++;
           }
         }
@@ -2232,7 +2232,7 @@ int32_t __stdcall GetBonusManaBasedOnClass(D2UnitStrc * pPlayer, int32_t nValue)
 }
 
 // 1.14d mac: 0017377c
-uint16_t __stdcall GetItemDataItemVersion(D2UnitStrc * pUnit) {
+D2_INLINE uint16_t __stdcall GetItemDataItemVersion(D2UnitStrc * pUnit) {
     if (!pUnit) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x1504);
       exit(-1);
@@ -2455,7 +2455,7 @@ static int __stdcall sDeserializeItemHeader(int32_t bIsOnGround, uint32_t nFileV
 // Reads one item stat from a bit-buffer during .d2s / stash deserialization. Applies legacy file-version fixups (versions below 0x58/0x5a/0x5d remap specific stats and narrow their bit-widths), reads the param-lo nibble if the stat has a size field, then calls D2AddStatToStatsListEx to append the decoded stat to pStatList.
 // 1.14d mac: 0017b1c1
 static void __stdcall sDeserializeSingleStat(D2BitBufferStrc * pBitBuffer, D2StatListExStrc * pStatList, D2ItemStatCostTxt * pItemStatCost, eD2UnitStat eUnitStat, uint32_t nFileVersion, int32_t nStatIndex) {
-    uint32_t nRawValue;
+    uint32_t uVar1;
     int32_t nSaveParamBits = pItemStatCost->saveAdd[nStatIndex + 2];
     uint32_t nSaveBits = (uint32_t)pItemStatCost->saveBits[nStatIndex];
     int32_t nSaveAdd = pItemStatCost->saveAdd[nStatIndex];
@@ -2539,12 +2539,12 @@ static void __stdcall sDeserializeSingleStat(D2BitBufferStrc * pBitBuffer, D2Sta
     }
 
     if (nSaveParamBits > 0) {
-      nRawValue = Fog::BitBuffer::ReadUnsigned(pBitBuffer, nSaveParamBits);
-      nParamLo = (uint16_t)nRawValue;
+      uVar1 = Fog::BitBuffer::ReadUnsigned(pBitBuffer, nSaveParamBits);
+      nParamLo = (uint16_t)uVar1;
     }
 
-    nRawValue = Fog::BitBuffer::ReadUnsigned(pBitBuffer, nSaveBits);
-    Stats::StatsEx::D2AddStatToStatsListEx(pStatList, eUnitStat, nRawValue - nSaveAdd << D2_SHIFT_COUNT(pItemStatCost->valshift), nParamLo);
+    uVar1 = Fog::BitBuffer::ReadUnsigned(pBitBuffer, nSaveBits);
+    Stats::StatsEx::D2AddStatToStatsListEx(pStatList, eUnitStat, uVar1 - nSaveAdd << D2_SHIFT_COUNT(pItemStatCost->valshift), nParamLo);
 }
 
 // Deserializes the header fields of a D2 item from a packed bit-stream into a D2UnitDataItemDetailsStrc. Reads flags (32 bits), skips 10 bits (version + destination prefix), decodes the 3-bit destination: if stored/socketed (3 or 5) reads 16-bit x/y grid coords; otherwise reads body-loc, x, y, and inventory page. Handles the BODYPART (ear) special case for the item code tag, applies a legacy "nec " -> "neg " fixup for saves pre-version 0x5D, converts the 4-char code to a classId, and reads the socket count for non-compact non-crude items.
@@ -2702,7 +2702,7 @@ int32_t __stdcall GetTxtSetItemsSetIndex(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0016ff60
-eD2ItemTypes __stdcall GetItemDataType(D2UnitStrc * pUnit) {
+D2_INLINE eD2ItemTypes __stdcall GetItemDataType(D2UnitStrc * pUnit) {
     if (!pUnit) {
       Fog::Src::ErrorManager::UnrecoverableInternalErrorHalt("", Fog::Src::ErrorManager::GetInstructionPointer(), 0x67d);
       exit(-1);
@@ -2991,7 +2991,7 @@ int __stdcall GetSpellIcon(D2UnitStrc * pUnit) {
 }
 
 // 1.14d mac: 0017411b
-int32_t __stdcall GetTxtItemTypesStaffmods(D2UnitStrc * pUnit) {
+D2_INLINE int32_t __stdcall GetTxtItemTypesStaffmods(D2UnitStrc * pUnit) {
     if (!(pUnit && UnitGetType(pUnit) == UNIT_ITEM)) {
       return CLASS_COUNT;
     }
@@ -3601,7 +3601,7 @@ static void __stdcall sResolvePercentStatToBaseValue(eD2UnitStat nRecipeType, D2
     uint32_t bIsType;
     int32_t nCurStat;
     int nValue;
-    int32_t bThrowable;
+    int32_t iVar1;
     int nClassId;
     uint8_t nTxtMax;
     int* pnClassId = &nClassId;
@@ -3645,8 +3645,8 @@ static void __stdcall sResolvePercentStatToBaseValue(eD2UnitStat nRecipeType, D2
         }
 
         nCurStat = Stats::StatsEx::GetUnitStat(pUnit, UNITSTAT_item_throw_maxdamage, 0);
-        bThrowable = GetTxtItemTypesThrowable(pUnit);
-        if (bThrowable) {
+        iVar1 = GetTxtItemTypesThrowable(pUnit);
+        if (iVar1) {
           nTxtMax = pItemsTxt->nMaxMisDam;
           if (nTxtMax && nCurStat < (int)(uint32_t)nTxtMax) {
             Stats::StatsEx::SetUnitStat(pUnit, UNITSTAT_item_throw_maxdamage, (uint32_t)nTxtMax, 0);
@@ -3674,8 +3674,8 @@ static void __stdcall sResolvePercentStatToBaseValue(eD2UnitStat nRecipeType, D2
         }
 
         nCurStat = Stats::StatsEx::GetUnitStat(pUnit, UNITSTAT_item_throw_mindamage, 0);
-        bThrowable = GetTxtItemTypesThrowable(pUnit);
-        if (bThrowable) {
+        iVar1 = GetTxtItemTypesThrowable(pUnit);
+        if (iVar1) {
           nTxtMax = pItemsTxt->nMinMisDam;
           if (nTxtMax && nCurStat < (int)(uint32_t)nTxtMax) {
             Stats::StatsEx::SetUnitStat(pUnit, UNITSTAT_item_throw_mindamage, (uint32_t)nTxtMax, 0);
@@ -5399,7 +5399,7 @@ int32_t __stdcall CalcRepairAllCost(::SGAMEDATA * unk, D2UnitStrc * pPlayer, int
     uint32_t bCanRepair;
     int32_t nRepairCost;
     int nMaxStack;
-    BOOL bTemp;
+    BOOL BVar1;
     int nCurStack;
     BOOL nChargedCount;
     BOOL bRepairNeeded;
@@ -5431,8 +5431,8 @@ int32_t __stdcall CalcRepairAllCost(::SGAMEDATA * unk, D2UnitStrc * pPlayer, int
           }
         }
 
-        bTemp = sIsReplenishable(pItem);
-        if (bTemp) {
+        BVar1 = sIsReplenishable(pItem);
+        if (BVar1) {
           nMaxStack = GetMaxStack(pItem);
           nCurStack = Stats::StatsEx::StatsGetCurrentStat(pItem, UNITSTAT_quantity, 0);
           if (nCurStack < nMaxStack) {
@@ -5441,8 +5441,8 @@ int32_t __stdcall CalcRepairAllCost(::SGAMEDATA * unk, D2UnitStrc * pPlayer, int
         }
 
         nChargedCount = 0;
-        bTemp = CheckChargedSkillFullyCharged(pItem, &nChargedCount);
-        if (bTemp && !nChargedCount || bRepairNeeded) {
+        BVar1 = CheckChargedSkillFullyCharged(pItem, &nChargedCount);
+        if (BVar1 && !nChargedCount || bRepairNeeded) {
           nRepairCost = CalcTransactionCost(pPlayer, pItem, nDifficulty, pBitBuffer, nNpcId, 3);
           nTotalCost += nRepairCost;
           if (pfnCallback) {

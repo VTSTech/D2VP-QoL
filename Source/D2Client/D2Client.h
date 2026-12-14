@@ -904,7 +904,7 @@ struct D2EscMenuItemStrc {
     /* 0x128 */ int bSelected; // Boolean: is this item selected
     /* 0x12C */ char szSubImagePath[4][260]; // Paths of the sub-images (nSubImageCount of them, max 4)
     /* 0x53C */ struct DC6 * pDC6Main; // Loaded main DC6 image
-    /* 0x540 */ struct DC6 * pDC6SubImages[4]; // Array of loaded sub-image DC6 pointers
+    /* 0x540 */ struct DC6 * pDC6SubImages[6]; // Array of loaded sub-image DC6 pointers (VP [R115]: grown to 6 for the video-options slider's sixth stop; KEEP IN SYNC with the UI/EscMenu.h copy - same guard, whichever header a TU includes first defines the layout)
 };
 #endif // D2_DEFINED_D2EscMenuItemStrc
 #ifndef D2_DEFINED_D2EscMenuUIFlagStrc

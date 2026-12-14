@@ -66,7 +66,7 @@ static D2BNetClientCallbacksStrc * sgpUnknownSequence = 0; D2_STATIC_GUARD(sgpUn
 namespace D2Client::Warden {
 
 // Swaps two bytes. 0047f8b0 is the out-of-line copy, with no callers; RC4Decrypt expands it.
-void __fastcall SwapBytes(uint8_t * pA, uint8_t * pB) {
+D2_INLINE void __fastcall SwapBytes(uint8_t * pA, uint8_t * pB) {
     uint8_t bySwapTmp = *pA;
     *pA = *pB;
     *pB = bySwapTmp;
@@ -497,8 +497,8 @@ static BOOL __stdcall sDecryptAndLoadModule(void * pSrcData, void * pRc4Key, uin
 
     WardenRC4Init(&rc4State, (uint8_t*)pRc4Key, 0x10);
     RC4Decrypt(&rc4State, (uint8_t*)pDecrypted, nSize);
-    BOOL bSignatureValid = sVerifyModuleSignature(nSize, szModuleName, (uint8_t*)pDecrypted, gabWardenModuleRsaModulus, &gdwWardenModuleRsaExponent, 4, 0, 0x100);
-    if (!bSignatureValid) {
+    BOOL BVar1 = sVerifyModuleSignature(nSize, szModuleName, (uint8_t*)pDecrypted, gabWardenModuleRsaModulus, &gdwWardenModuleRsaExponent, 4, 0, 0x100);
+    if (!BVar1) {
       Storm::Source::SMem::SMemFree(pDecrypted, ".\\WARDEN\\WardenClient.cpp", 0x17c, 0);
       return 0;
     }
@@ -916,7 +916,7 @@ void __fastcall ActivatePendingModule() {
     D2WardenModuleStrc* pModule;
     uint32_t initArg;
     while (gpWardenPendingModule) {
-      D2WardenModuleStrc* pPendingModule;
+      D2WardenModuleStrc* pDVar1;
       if (gpWardenActiveModule) {
         gpWardenActiveModule->pModuleObject->Unload();
         FreeModuleLibraries(gpWardenActiveModule);
@@ -927,10 +927,10 @@ void __fastcall ActivatePendingModule() {
         }
       }
 
-      pPendingModule = gpWardenPendingModule;
+      pDVar1 = gpWardenPendingModule;
       gpWardenActiveModule = gpWardenPendingModule;
       gpWardenPendingModule = 0;
-      pVtable = pPendingModule->pfnCreateInterface(&gWardenClient);
+      pVtable = pDVar1->pfnCreateInterface(&gWardenClient);
       gpWardenActiveModule->pModuleObject = pVtable;
       initArg = gpWardenModuleParam;
       gpWardenActiveModule->pModuleObject->GenerateRC4Keys(&initArg, 4);

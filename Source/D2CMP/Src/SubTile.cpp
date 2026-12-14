@@ -130,9 +130,9 @@ void __fastcall AllocAndCompress(uint32_t * pRawData, int bIsRaw) {
 }
 
 void __fastcall ConvertToIndexed(D2GroundSubTileStrc * pDstFrame, D2GroundSubTileStrc * pSrcFrame, uint32_t dwColorKey, pfnRGBToPaletteIndex pfnGetPaletteIndex) {
-    short int sUnused;
-    uint8_t byUnused;
-    uint16_t wUnused;
+    short int sVar1;
+    uint8_t bVar2;
+    uint16_t uVar3;
     uint8_t cIndexed;
     uint8_t* pSrcRGB;
     uint8_t* pDstIdx;
@@ -224,16 +224,16 @@ static char * __stdcall ConvertRGBToIndexed(char * pSrcRGBData, int nRGBDataSize
     return (char*)pIndexedBuf;
 }
 
-int __fastcall IsBlockEmpty(uint8_t * pData) {
-    int nIndex = 0;
+D2_INLINE int __fastcall IsBlockEmpty(uint8_t * pData) {
+    int iVar1 = 0;
     do {
       if (*pData != '\0') {
         return 0;
       }
 
-      nIndex++;
+      iVar1++;
       pData++;
-    } while (nIndex < 0x200);
+    } while (iVar1 < 0x200);
 
     return 1;
 }

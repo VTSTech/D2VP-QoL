@@ -718,8 +718,8 @@ int32_t __stdcall LevelDefsGetLevelType(eD2LevelId eLevel) {
 }
 
 int __fastcall GetDrlgTypeFromLevelId(eD2LevelId eLevel) {
-    D2LevelDefsTxt* pLevelDefsTxt = DATATBLS::LvlTbls::LevelDefsGetLine(eLevel);
-    return pLevelDefsTxt->DrlgType;
+    D2LevelDefsTxt* pDVar1 = DATATBLS::LvlTbls::LevelDefsGetLine(eLevel);
+    return pDVar1->DrlgType;
 }
 
 // Walks the drlg's level list to its end. Unreferenced in 1.14d.
@@ -953,7 +953,7 @@ D2DrlgLevelStrc * __fastcall AllocDrlgLevel(D2DrlgStrc * pDrlg, eD2LevelId eLeve
 
 // Finds a D2DrlgLevelStrc by level ID in the pDrlg->pLevel linked list. If not found, allocates a new level via AllocDrlgLevel.
 // 1.14d mac: 0014c639
-D2DrlgLevelStrc * __stdcall GetLevelAndAlloc(D2DrlgStrc * pDrlg, int eLevelId) {
+D2_INLINE D2DrlgLevelStrc * __stdcall GetLevelAndAlloc(D2DrlgStrc * pDrlg, int eLevelId) {
     for (D2DrlgLevelStrc* pLevel = pDrlg->pLevel; pLevel; pLevel = pLevel->pLevelNext) {
       if (pLevel->eD2LevelId == eLevelId) {
         return pLevel;
@@ -1379,8 +1379,8 @@ BOOL __fastcall OrientedFixedOffset(D2DrlgLevelPlacementStrc * pLevelPlacement) 
 
 // 1.14d mac: 0015c3d3
 BOOL __fastcall OrientedAbsolutePos(D2DrlgLevelPlacementStrc * pLevelPlacement) {
-    uint32_t nSeedRoll = D2_SeedRoll(&pLevelPlacement->sSeed);
-    uint32_t nOrientDir = nSeedRoll & 1;
+    uint32_t DVar1 = D2_SeedRoll(&pLevelPlacement->sSeed);
+    uint32_t nOrientDir = DVar1 & 1;
     pLevelPlacement->aCurrentDir[pLevelPlacement->nCurrentNode] = nOrientDir;
     pLevelPlacement->aInitialDir[pLevelPlacement->nCurrentNode] = nOrientDir;
     D2DrlgCoordsStrc* pCurrentNode = pLevelPlacement->aCoordsAndSize + pLevelPlacement->nCurrentNode;
@@ -1441,7 +1441,7 @@ BOOL __fastcall OrientedTableLookup(D2DrlgLevelPlacementStrc * pLevelPlacement) 
 // The 8-bit mask of the set cells around the centre of a 3x3 neighbour buffer, 0 when the centre
 // cell is clear. 006808f0 is the out-of-line copy, with no callers;
 // CalcWallOrientations expands it.
-int __fastcall GetNeighborMask(int * pNeighborBuffer) {
+D2_INLINE int __fastcall GetNeighborMask(int * pNeighborBuffer) {
     if (!pNeighborBuffer[4]) {
       return 0;
     }

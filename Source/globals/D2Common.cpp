@@ -9,6 +9,29 @@
 #include "Source/D2Headers/d2_platform.h"
 #include "Source/D2Common/Chat/Ignorelist/IgnoreList.h"
 #include "Source/D2Common/Drlg/DrlgGrid.h"
+#if defined(_MSC_VER) && _MSC_VER < 1800
+namespace D2Common::DATATBLS::MonsterTbls {
+// VC8: the table's storage in address order, with the skills table pointer (+0xB98) and
+// count (+0xBA0) as globals of their own (see Source/D2Common/DataTbls/DataTbls.cpp).
+// VC8 lays an object's .bss out first-fit in definition order, a 4-byte item filling the
+// first hole an 8-aligned array left: defined first in the file, before any other data,
+// the parts are contiguous (head 0, pointer +0xB98, link, count +0xBA0, then the rest,
+// split at +0xBA8 where the array alignment would leave a hole). The full table's name is
+// bound to the first part for the linker.
+// codegen-chosen: separate symbols for two members of sgtDataTable
+typedef char sgtDataTableSkillsAt0xB98[offsetof(D2DataTableTxtStrc, pTxtSkills) == 0xB98 && offsetof(D2DataTableTxtStrc, nTxtSkillsCount) == 0xBA0 ? 1 : -1];
+namespace Parts {
+// The table's own name for the first part, which the data audit pairs by name.
+uint32_t sgtDataTable[0xB98 / 4] = {};
+} // namespace Parts
+D2SkillsTxt * gpTxtSkills = 0;
+uint32_t sgtDataTableSkillsLink[1] = {};
+int gnTxtSkillsCount = 0;
+uint32_t sgtDataTableTail0[1] = {};
+uint32_t sgtDataTableTail[(sizeof(D2DataTableTxtStrc) - 0xBA8) / 4] = {};
+#pragma comment(linker, "/alternatename:?sgtDataTable@MonsterTbls@DATATBLS@D2Common@@3UD2DataTableTxtStrc@@A=?sgtDataTable@Parts@MonsterTbls@DATATBLS@D2Common@@3PAIA")
+} // namespace D2Common::DATATBLS::MonsterTbls
+#endif
 
 namespace Storm::Source::SFile {
 extern uint8_t RTTI_Type_Descriptor;
@@ -34,64 +57,13 @@ extern uint8_t RTTI_Type_Descriptor;
 // =============================================================================
 
 namespace D2Common::Merc {
-// 13 six-byte records at 00746708 (sequence, mode, frame, dir, event).
-static D2MonSeqTxt gaMonSeqMonsterTblData_Unknown[13] = {
-    { 0x0, 0x7, 0x0, 0x0, 0x0 },
-    { 0x0, 0x7, 0x1, 0x0, 0x0 },
-    { 0x0, 0x7, 0x2, 0x0, 0x0 },
-    { 0x0, 0x7, 0x3, 0x0, 0x0 },
-    { 0x0, 0x7, 0x4, 0x0, 0x0 },
-    { 0x0, 0x7, 0x5, 0x0, 0x0 },
-    { 0x0, 0x7, 0x6, 0x0, 0x0 },
-    { 0x0, 0x7, 0x7, 0x0, 0x0 },
-    { 0x0, 0x7, 0x8, 0x0, 0x1 },
-    { 0x0, 0x7, 0x9, 0x0, 0x0 },
-    { 0x0, 0x7, 0xa, 0x0, 0x0 },
-    { 0x0, 0x7, 0xb, 0x0, 0x0 },
-    { 0x0, 0x7, 0xc, 0x0, 0x0 }
-}; D2_STATIC_GUARD(gaMonSeqMonsterTblData_Unknown, "D2Common::Merc::gaMonSeqMonsterTblData_Unknown");
+static uint8_t gaMonSeqMonsterTblData_Unknown; D2_STATIC_GUARD_BSS(gaMonSeqMonsterTblData_Unknown, "D2Common::Merc::gaMonSeqMonsterTblData_Unknown");
 } // namespace D2Common::Merc
 namespace D2Common::Merc {
-// 14 six-byte records at 00746758 (sequence, mode, frame, dir, event).
-static D2MonSeqTxt gaMonSeqAnimData[14] = {
-    { 0x0, 0x7, 0x0, 0x0, 0x0 },
-    { 0x0, 0x7, 0x1, 0x0, 0x0 },
-    { 0x0, 0x7, 0x2, 0x0, 0x0 },
-    { 0x0, 0x7, 0x3, 0x0, 0x0 },
-    { 0x0, 0x7, 0x4, 0x0, 0x0 },
-    { 0x0, 0x7, 0x5, 0x0, 0x0 },
-    { 0x0, 0x7, 0x6, 0x0, 0x0 },
-    { 0x0, 0x7, 0x7, 0x0, 0x1 },
-    { 0x0, 0x7, 0x8, 0x0, 0x0 },
-    { 0x0, 0x7, 0x9, 0x0, 0x0 },
-    { 0x0, 0x7, 0xa, 0x0, 0x0 },
-    { 0x0, 0x7, 0xb, 0x0, 0x0 },
-    { 0x0, 0x7, 0xc, 0x0, 0x0 },
-    { 0x0, 0x7, 0xd, 0x0, 0x0 }
-}; D2_STATIC_GUARD(gaMonSeqAnimData, "D2Common::Merc::gaMonSeqAnimData");
+static uint8_t gaMonSeqAnimData; D2_STATIC_GUARD_BSS(gaMonSeqAnimData, "D2Common::Merc::gaMonSeqAnimData");
 } // namespace D2Common::Merc
 namespace D2Common::Merc {
-// 18 six-byte records at 007467b0 (sequence, mode, frame, dir, event).
-static D2MonSeqTxt DWORD_007467b0[18] = {
-    { 0x0, 0x7, 0x5, 0x0, 0x0 },
-    { 0x0, 0x7, 0x6, 0x0, 0x3 },
-    { 0x0, 0x7, 0x8, 0x0, 0x0 },
-    { 0x0, 0x7, 0x9, 0x0, 0x1 },
-    { 0x0, 0x7, 0xa, 0x0, 0x0 },
-    { 0x0, 0x7, 0xb, 0x0, 0x0 },
-    { 0x0, 0x7, 0xd, 0x0, 0x0 },
-    { 0x0, 0x8, 0x6, 0x0, 0x3 },
-    { 0x0, 0x8, 0x8, 0x0, 0x0 },
-    { 0x0, 0x8, 0x9, 0x0, 0x1 },
-    { 0x0, 0x7, 0xa, 0x0, 0x0 },
-    { 0x0, 0x7, 0xb, 0x0, 0x0 },
-    { 0x0, 0x7, 0xd, 0x0, 0x0 },
-    { 0x0, 0x8, 0x6, 0x0, 0x3 },
-    { 0x0, 0x8, 0x8, 0x0, 0x0 },
-    { 0x0, 0x8, 0x9, 0x0, 0x1 },
-    { 0x0, 0x8, 0xa, 0x0, 0x0 },
-    { 0x0, 0x8, 0xd, 0x0, 0x0 }
-}; D2_STATIC_GUARD(DWORD_007467b0, "D2Common::Merc::DWORD_007467b0");
+static uint32_t DWORD_007467b0 = 0x5070000; D2_STATIC_GUARD(DWORD_007467b0, "D2Common::Merc::DWORD_007467b0");
 } // namespace D2Common::Merc
 
 // =============================================================================
@@ -4057,7 +4029,9 @@ namespace D2Common::DATATBLS::MonsterTbls {
 // Initialized data (arrays, structs, tables)
 // =============================================================================
 
+#if !(defined(_MSC_VER) && _MSC_VER < 1800)
 D2DataTableTxtStrc sgtDataTable = {}; D2_GLOBAL_GUARD(sgtDataTable, "D2Common::DATATBLS::MonsterTbls::sgtDataTable");
+#endif
 
 // =============================================================================
 // Initialized scalars

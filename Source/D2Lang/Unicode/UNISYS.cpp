@@ -475,7 +475,7 @@ BOOL __fastcall CheckLineBreakPosition(uint16_t * pWszText, int32_t nPos) {
 
 // 1.14d mac: 002b79ee
 uint16_t * __fastcall StringConvertCharToWchar(uint16_t * pwszBuffer, char * pszBuffer, int32_t nSize) {
-    uint16_t* pwszSrc;
+    uint16_t* pWVar2;
     int nWideLen;
     uint16_t wszBuffer[1024];
     char cTmp;
@@ -490,15 +490,15 @@ uint16_t * __fastcall StringConvertCharToWchar(uint16_t * pwszBuffer, char * psz
     wszBuffer[nWideLen] = L'\0';
     nCharsCopied = 0;
     if (nSize > 0) {
-      uint16_t* pwszDst;
+      uint16_t* pWVar1;
       do {
-        pwszSrc = wszBuffer + nCharsCopied;
-        if (*pwszSrc == L'\0') {
+        pWVar2 = wszBuffer + nCharsCopied;
+        if (*pWVar2 == L'\0') {
           break;
         }
 
-        pwszDst = pwszBuffer + nCharsCopied;
-        *pwszDst = *pwszSrc;
+        pWVar1 = pwszBuffer + nCharsCopied;
+        *pWVar1 = *pWVar2;
         nCharsCopied++;
       } while (nCharsCopied < nSize);
     }

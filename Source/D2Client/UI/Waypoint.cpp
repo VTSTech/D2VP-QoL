@@ -20,6 +20,7 @@ extern int gWaypointPhasePad0, gWaypointPhasePad1, gWaypointPhasePad2, gWaypoint
 #include "Source/D2Client/UI/MiniPanel.h"
 #include "Source/D2Client/UI/npcmenu.h"
 #include "Source/D2Client/UI/ui.h"
+#include "Source/D2Client/UI/VanillaPlusCore.h" // VP: [resolution site-6] waypoint panel wide-UI offsets
 #include "Source/D2Client/Unit/Player.h"
 #include "Source/D2Common/D2Common.h"
 #include "Source/D2Lang/D2Lang.h"
@@ -183,7 +184,7 @@ void __stdcall InitWaypoints() {
 }
 
 // 1.14d mac: 000fbd68
-void __stdcall SendClosePacket() {
+D2_INLINE void __stdcall SendClosePacket() {
     if (D2Client::Waypoint::bNeedAllocation) {
       return;
     }
@@ -347,13 +348,13 @@ void __stdcall SetWaypointAreaToPlayerAct() {
     eD2LevelId eLevel;
     D2UnitStrc* pUnit = UNIT::Player::GetPlayerUnitUI();
     if (pUnit) {
-      eAct eActNo;
+      eAct eVar1;
       pRoom = D2Common::Units::UnitGetRoom(pUnit);
       if (pRoom) {
         eLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(pRoom);
         if (eLevel != LEVEL_None) {
-          eActNo = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
-          sSetWaypointArea((uint32_t)eActNo);
+          eVar1 = D2Common::Drlg::GetActNoFromLevelNumber(eLevel);
+          sSetWaypointArea((uint32_t)eVar1);
           PopulateList();
           return;
         }
@@ -388,7 +389,7 @@ void __stdcall DrawWaypoint() {
     int nMouseX = Cursor::GetMouseX();
     int nMouseY = Cursor::GetMouseY();
     nMouseX -= Inv::gnPanelOffsetX;
-    nMouseY += Inv::gnPanelOffsetY;
+    nMouseY += Inv::gnPanelOffsetY - VPRES_GetWideUiOffsetY(); // VP: [resolution site-6]
     sGfxData.pDC6 = WaypointWayGateTabs;
     int nActCount = 5;
     int nTabYOffset = 0;
@@ -446,12 +447,12 @@ void __stdcall DrawWaypoint() {
         sGfxData.nFrameNumber = nAct * 2 + 1;
       }
 
-      D2gfx::D2GFX::DrawImage(&sGfxData, anTabX[nAct] + Inv::gnPanelOffsetX, nTabYOffset - Inv::gnPanelOffsetY + 0x21, -1, DRAW_SOLID, nullptr);
+      D2gfx::D2GFX::DrawImage(&sGfxData, anTabX[nAct] + Inv::gnPanelOffsetX, nTabYOffset - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY() + 0x21, -1, DRAW_SOLID, nullptr);
     }
 
     sGfxData.pDC6 = ui::GetBuySellBtnDC6();
     sGfxData.nFrameNumber = 10 + (gbWaypointButtonPressed != 0);
-    D2gfx::D2GFX::DrawImage(&sGfxData, Inv::gnPanelOffsetX + 0x111, 0x1a1 - Inv::gnPanelOffsetY, -1, DRAW_SOLID, nullptr);
+    D2gfx::D2GFX::DrawImage(&sGfxData, Inv::gnPanelOffsetX + 0x111, 0x1a1 - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), -1, DRAW_SOLID, nullptr);
     eD2LevelId eCurrentLevel = D2Common::DUNGEON::Dungeon::DrlgRoomGetLevelIdFromRoom(D2Common::Units::UnitGetRoom(UNIT::Player::GetPlayerUnitUI()));
     sGfxData.pDC6 = WaypointWaygateIcons;
     for (int nRow = 0; nRow < MaximumAmountOfWaypointInSelectedAct; ++nRow) {
@@ -463,7 +464,7 @@ void __stdcall DrawWaypoint() {
           sGfxData.nFrameNumber = 3 + (ClickingDownOnWaypointEntry == nRow);
         }
 
-        D2gfx::D2GFX::DrawImage(&sGfxData, gaWaypointRowLayout[nRow].nIconX + Inv::gnPanelOffsetX, gaWaypointRowLayout[nRow].nIconY - Inv::gnPanelOffsetY, -1, DRAW_SOLID, nullptr);
+        D2gfx::D2GFX::DrawImage(&sGfxData, gaWaypointRowLayout[nRow].nIconX + Inv::gnPanelOffsetX, gaWaypointRowLayout[nRow].nIconY - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), -1, DRAW_SOLID, nullptr); // VP: [resolution site-6]
         nColor = 0;
       } else {
         nColor = 5;
@@ -476,27 +477,27 @@ void __stdcall DrawWaypoint() {
       if (gaWaypointListEntries[nRow].eLevelId == eCurrentLevel) {
         nColor = 3;
         sGfxData.nFrameNumber = 0;
-        D2gfx::D2GFX::DrawImage(&sGfxData, gaWaypointRowLayout[nRow].nIconX + Inv::gnPanelOffsetX, gaWaypointRowLayout[nRow].nIconY - Inv::gnPanelOffsetY, -1, DRAW_SOLID, nullptr);
+        D2gfx::D2GFX::DrawImage(&sGfxData, gaWaypointRowLayout[nRow].nIconX + Inv::gnPanelOffsetX, gaWaypointRowLayout[nRow].nIconY - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), -1, DRAW_SOLID, nullptr); // VP: [resolution site-6]
       }
 
-      D2Win::Src::D2WinFont::D2WinFontDrawText(ui::GetLevelNameByLevelId(gaWaypointListEntries[nRow].eLevelId), gaWaypointRowLayout[nRow].nTextX + Inv::gnPanelOffsetX, gaWaypointRowLayout[nRow].nTextY - Inv::gnPanelOffsetY, nColor, 0);
+      D2Win::Src::D2WinFont::D2WinFontDrawText(ui::GetLevelNameByLevelId(gaWaypointListEntries[nRow].eLevelId), gaWaypointRowLayout[nRow].nTextX + Inv::gnPanelOffsetX, gaWaypointRowLayout[nRow].nTextY - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), nColor, 0);
     }
 
     if (IsOnCloseButton(nMouseX, nMouseY)) {
       uint16_t* pwszText = D2Lang::StrTable::strtable::GetLocaleString(0x1022);
       int nWidth = D2Win::Src::D2WinFont::DrawText0(pwszText);
-      D2gfx::D2GFX::DrawSolidRectEx(Inv::gnPanelOffsetX - nWidth / 2 + 0x11f, 0x172 - Inv::gnPanelOffsetY, nWidth / 2 + Inv::gnPanelOffsetX + 0x126, 0x183 - Inv::gnPanelOffsetY, 0, DRAW_LESSTRANSPARENT);
-      D2Win::Src::D2WinFont::D2WinFontDrawText(pwszText, Inv::gnPanelOffsetX - nWidth / 2 + 0x124, 0x181 - Inv::gnPanelOffsetY, 0, 0);
+      D2gfx::D2GFX::DrawSolidRectEx(Inv::gnPanelOffsetX - nWidth / 2 + 0x11f, 0x172 - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), nWidth / 2 + Inv::gnPanelOffsetX + 0x126, 0x183 - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), 0, DRAW_LESSTRANSPARENT);
+      D2Win::Src::D2WinFont::D2WinFontDrawText(pwszText, Inv::gnPanelOffsetX - nWidth / 2 + 0x124, 0x181 - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), 0, 0);
     }
 
     if (!NoOtherWaypointAvailableBool) {
       uint16_t* pwszText = D2Lang::StrTable::strtable::GetLocaleString(0xf97);
       int nWidth = D2Win::Src::D2WinFont::DrawText0(pwszText);
-      D2Win::Src::D2WinFont::D2WinFontDrawText(pwszText, Inv::gnPanelOffsetX - nWidth / 2 + 0xa0, 0x30 - Inv::gnPanelOffsetY, 0, 0);
+      D2Win::Src::D2WinFont::D2WinFontDrawText(pwszText, Inv::gnPanelOffsetX - nWidth / 2 + 0xa0, 0x30 - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), 0, 0);
     } else {
       uint16_t* pwszText = D2Lang::StrTable::strtable::GetLocaleString(0xf96);
       int nWidth = D2Win::Src::D2WinFont::DrawText0(pwszText);
-      D2Win::Src::D2WinFont::D2WinFontDrawText(pwszText, Inv::gnPanelOffsetX - nWidth / 2 + 0xa0, 0x30 - Inv::gnPanelOffsetY, 0, 0);
+      D2Win::Src::D2WinFont::D2WinFontDrawText(pwszText, Inv::gnPanelOffsetX - nWidth / 2 + 0xa0, 0x30 - Inv::gnPanelOffsetY + VPRES_GetWideUiOffsetY(), 0, 0);
     }
 }
 
@@ -578,7 +579,7 @@ void __stdcall InputWaypointMouseUp(D2UIMouseMsgStrc * pMsg) {
 
     if (nMouseX <= ui::ScreenSizeX && nMouseY <= Inv::ScreenSizeY - 0x31) {
       nMouseX -= Inv::gnPanelOffsetX;
-      nMouseY += Inv::gnPanelOffsetY;
+      nMouseY += Inv::gnPanelOffsetY - VPRES_GetWideUiOffsetY(); // VP: [resolution site-6]
       if (gbWaypointButtonPressed) {
         if (IsOnCloseButton(nMouseX, nMouseY)) {
           ui::SetUIFlag(UI_WAYPOINT, UI_RESET, 0);
@@ -628,7 +629,7 @@ void __stdcall InputWaypointMouseDown(D2UIMouseMsgStrc * pMsg) {
     }
 
     nMouseX -= Inv::gnPanelOffsetX;
-    nMouseY += Inv::gnPanelOffsetY;
+    nMouseY += Inv::gnPanelOffsetY - VPRES_GetWideUiOffsetY(); // VP: [resolution site-6]
     int32_t nAct = sGetActIndexFromMouse(nMouseX, nMouseY);
     if (nAct != -1) {
       if (nAct != WaypointCurrentSelectedAct) {

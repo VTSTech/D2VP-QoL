@@ -590,7 +590,7 @@ uint32_t __fastcall GetPartiedUnitsLevelSum(::SGAMEDATA * pGame, D2UnitStrc * pU
 }
 
 // 1.14d mac: 00276f4e
-uint32_t __fastcall GetLivingPartyMemberCountInSameLevel(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
+D2_INLINE uint32_t __fastcall GetLivingPartyMemberCountInSameLevel(::SGAMEDATA * pGame, D2UnitStrc * pUnit) {
     DWORD dwCount = 0;
     IteratePartyMembersInSameLevel(pGame, pUnit, (pfnPartyMemberFilter)CountLivingUnitsCallback, &dwCount);
     return dwCount;
