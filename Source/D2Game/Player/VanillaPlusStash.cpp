@@ -94,7 +94,7 @@
 //   cache lives per D2Game instance, so two concurrent games of the same
 //   account last-writer-win on the file.
 
-#include "Source/D2Game/PLAYER/VanillaPlusStash.h"
+#include "Source/D2Game/Player/VanillaPlusStash.h"
 
 #include "Source/D2Client/D2ClientStrc.h"
 #include "Source/D2Client/Game/Game/SGAMEDATA.h"

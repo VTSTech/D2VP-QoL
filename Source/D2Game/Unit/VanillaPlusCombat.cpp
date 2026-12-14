@@ -8,7 +8,7 @@
 // there is no options-page cache bust - a flip applies on the next <= 2 s
 // poll.
 
-#include "Source/D2Game/UNIT/VanillaPlusCombat.h"
+#include "Source/D2Game/Unit/VanillaPlusCombat.h"
 
 #include "Source/D2Client/UI/VanillaPlusCore.h" // ALTTOGGLE_BuildIniPath (shared ini path helper)
 

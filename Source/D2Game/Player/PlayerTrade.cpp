@@ -13,7 +13,7 @@
 #include "Source/D2Game/Items/Items/Drop.h"
 #include "Source/D2Game/Player/Player.h"
 #include "Source/D2Game/Player/PlayerSave.h"
-#include "Source/D2Game/PLAYER/VanillaPlusStash.h" // VP: [vanilla-plus shared-stash] VPSHARED_* page toggle
+#include "Source/D2Game/Player/VanillaPlusStash.h" // VP: [vanilla-plus shared-stash] VPSHARED_* page toggle
 #include "Source/D2Game/Quests/A1Q4.h"
 #include "Source/D2Game/Quests/A2Q2.h"
 #include "Source/D2Game/Quests/A3Q2.h"

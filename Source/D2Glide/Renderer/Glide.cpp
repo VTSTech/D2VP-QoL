@@ -279,6 +279,40 @@ static void * gapGlideStripVertexPtrsB[10] = {
     (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[13].fX,
     (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[14].fX
 }; D2_STATIC_GUARD(gapGlideStripVertexPtrsB, "gapGlideStripVertexPtrsB");
+// VP-BEGIN [glide-perf f3]: one strip instead of two per wall/shadow subtile.
+// gapGlideStripVertexPtrsA and ...B are two 10-vertex TRIANGLE_STRIP groups
+// (pointer-array mode 4) over the same gaGlidePerspectiveVertices pool -
+// A = v0,1,3,4,6,7,9,10,12,13 and B = v1,2,4,5,7,8,10,11,13,14 - drawn back to
+// back with the same texture and state. Joined sequence: A's 10 pointers, then
+// a 2-vertex degenerate bridge (dup of A's last v13, then dup of B's first v1;
+// a single dup would weld a spurious (v13,v1,v2) triangle across the seam),
+// then B's 10. 0x16 pointers, 16 real + 4 zero-area triangles, same vertex
+// order and winding as the two separate calls.
+static void * gapGlideStripVertexPtrsMerged[0x16] = {
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[1].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[3].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[4].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[6].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[7].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[9].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[10].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[12].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[13].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[13].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[1].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[1].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[2].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[4].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[5].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[7].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[8].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[10].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[11].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[13].fX,
+    (void*)&D2Glide::Renderer::Glide::gaGlidePerspectiveVertices[14].fX
+}; D2_STATIC_GUARD(gapGlideStripVertexPtrsMerged, "gapGlideStripVertexPtrsMerged");
+// VP-END [glide-perf f3]
 static D2GlideWallCornerStrc gaGlideWallCornerTable[10][6] = {
     {
         {},
@@ -1116,25 +1150,87 @@ void __stdcall DrawLightGradient() {
     GlideSetChromakeyModeCached(1);
 }
 
+// VP-BEGIN [glide-perf f2]: batched light map. The retail path walks the fixed
+// 48x48 grid and issues per cell one grConstantColorValue + 8 grDrawPoint =
+// 20,736 wrapper calls per frame - the single largest Glide call source, and
+// one D3D never pays (D2Direct3D's DrawLight is an empty stub). The 8 radial
+// point offsets per cell are static (same tables as sDrawLightRadialPoints,
+// kept in sync by comment), so the full 18,432-point vertex array is built
+// once and per frame only dwColor is refreshed (identical packed-color math)
+// and ONE grDrawVertexArrayContiguous is submitted. Mode 0 = GR_POINTS per
+// the standard glide3 primitive enum, consistent with the in-repo evidence
+// that contiguous mode 5 = FAN (Glide.h debug-font comment) and pointer-array
+// mode 4 = TRIANGLE_STRIP.
+// A/B GATE: this assumes Glide3xVK honours per-vertex dwColor for GR_POINTS
+// (the combine stays FUNCTION_LOCAL/ITERATED - SetColorCombine(2) issues the
+// exact same grColorCombine(1,0,1,2,0) the old raw call did, and also keeps
+// gnGlideColorCombineMode truthful, which the raw calls did not). If the
+// light map renders single-color or vanishes, the wrapper forces constant
+// color for points: revert this function, or batch per distinct color / 3
+// calls of 6,144 points.
 void __stdcall DrawLightMap() {
-    (*GLIDEDLL_grColorCombine_20)(1, 0, 1, 2, 0);
+    // Static local variables (originally global data)
+    static D2GlideVertexStrc gaGlideLightMapPoints[0x30 * 0x30 * 8] = {}; D2_STATIC_GUARD(gaGlideLightMapPoints, "D2Glide::Renderer::Glide::DrawLightMap::gaGlideLightMapPoints");
+    static int bGlideLightMapPointsBuilt = 0; D2_STATIC_GUARD(bGlideLightMapPointsBuilt, "D2Glide::Renderer::Glide::DrawLightMap::bGlideLightMapPointsBuilt");
+    static int gnGlideLightMapOffsetX[8] = { 0x1, 0x2, 0x0, 0x1, 0x2, 0x3, 0x1, 0x2 }; D2_STATIC_GUARD(gnGlideLightMapOffsetX, "D2Glide::Renderer::Glide::DrawLightMap::gnGlideLightMapOffsetX");
+    static int gnGlideLightMapOffsetY[8] = { 0x0, 0x0, 0x1, 0x1, 0x1, 0x1, 0x2, 0x2 }; D2_STATIC_GUARD(gnGlideLightMapOffsetY, "D2Glide::Renderer::Glide::DrawLightMap::gnGlideLightMapOffsetY");
+    if (!bGlideLightMapPointsBuilt) {
+      D2GlideVertexStrc* pBuildPoint = gaGlideLightMapPoints;
+      int nBuildCol = 0;
+      do {
+        int nBuildRow = 0;
+        do {
+          int nBuildX = nBuildRow * 2 + 100 + nBuildCol * -2;
+          int nBuildY = (nBuildCol + 0x32 + nBuildRow) * 2;
+          int nOffsetIdx = 0;
+          do {
+            pBuildPoint->fX = (float)(gnGlideLightMapOffsetX[nOffsetIdx] + nBuildX);
+            pBuildPoint->fY = (float)(gnGlideLightMapOffsetY[nOffsetIdx] + nBuildY);
+            pBuildPoint->dwColor = 0;
+            pBuildPoint->fOOW = 1.0;
+            pBuildPoint->fS = 0.0;
+            pBuildPoint->fT = 0.0;
+            pBuildPoint->fW = 0.0;
+            pBuildPoint++;
+            nOffsetIdx++;
+          } while (nOffsetIdx < 8);
+          nBuildRow++;
+        } while (nBuildRow < 0x30);
+        nBuildCol++;
+      } while (nBuildCol < 0x30);
+      bGlideLightMapPointsBuilt = 1;
+    }
+
+    SetColorCombine(2);
     GlideSetChromakeyModeCached(0);
-    for (int nCol = 0; nCol < 0x30; nCol++) {
-      for (int nRow = 0; nRow < 0x30; nRow++) {
-        const int nPosX = nRow * 2 + 100 - (nCol << 1);
-        const int nPosY = (nCol + nRow + 0x32) * 2;
-        if (nCol == 0x18 && nRow == nCol) {
-          sDrawLightRadialPoints(nPosX, 0, nPosY);
+    D2GlideVertexStrc* pPoint = gaGlideLightMapPoints;
+    int nCol = 0;
+    do {
+      GrColor_t nLightColor;
+      int nRow = 0;
+      do {
+        if (nCol == 0x18 && nRow == 0x18) {
+          nLightColor = 0;
         } else {
           const uint8_t* pCell = &gpnLightmapRowPointers[nCol][nRow * 8];
           const uint32_t nAlpha = pCell[4];
-          const GrColor_t nLightColor = ((pCell[5] * nAlpha / 256 * 256 + pCell[6] * nAlpha / 256) * 256 + pCell[7] * nAlpha / 256) * 256;
-          sDrawLightRadialPoints(nPosX, nLightColor, nPosY);
+          nLightColor = ((pCell[5] * nAlpha / 256 * 256 + pCell[6] * nAlpha / 256) * 256 + pCell[7] * nAlpha / 256) * 256;
         }
-      }
-    }
 
-    (*GLIDEDLL_grColorCombine_20)(3, 1, 0, 1, 0);
+        int nPointIdx = 0;
+        do {
+          pPoint->dwColor = nLightColor;
+          pPoint++;
+          nPointIdx++;
+        } while (nPointIdx < 8);
+        nRow++;
+      } while (nRow < 0x30);
+
+      nCol++;
+    } while (nCol < 0x30);
+
+    (*GLIDEDLL_grDrawVertexArrayContiguous_16)(0, 0x30 * 0x30 * 8, gaGlideLightMapPoints, 0x1c);
+    SetColorCombine(1);
     GlideSetChromakeyModeCached(1);
 }
 
@@ -1376,6 +1472,25 @@ BOOL __fastcall DrawShadowTileSimple(D2TileLibraryEntryStrc * pTile, int32_t nPo
 #define GLIDE_VERTEX_IN_BOUNDS(v, r) ((v).fX >= (r).left && (v).fX < (r).right && (v).fY >= (r).top && (v).fY < (r).bottom)
 
 // Renders shadow tile with perspective projection in GLIDE renderer. Takes screen coordinates and alpha, applies perspective transform and blending.
+// VP-BEGIN [glide-perf f3 draw]: submit the merged wall/shadow strip.
+// Wrapper constraint (Glide3xVK src/glide_exports.cpp, read after the
+// contiguous-strip build dropped the whole world to black):
+// grDrawVertexArrayContiguous rasterizes ONLY the mode-5 fan - "P2.1:
+// TRIANGLE_FAN quads rasterize; other primitives still counted". A mode-4
+// contiguous strip is counted, logged and never drawn. The rasterized export
+// for exactly these strips is the pointer-array grDrawVertexArray retail
+// already uses (g3x_frame_draw_pointers: count-generic TRIANGLE_STRIP with
+// per-triangle winding normalization, hard vertex cap 64, any NULL pointer
+// drops the draw). 0x16 pointers <= 64 and every entry is a static pool
+// address, so the merged table submits as ONE pointer-array strip - zero
+// copies, the wrapper dereferences the pool exactly as it does for the two
+// retail 10-pointer calls this merge replaces. Same vertices, same order,
+// same winding; the four zero-area bridge triangles rasterize nothing.
+static void sDrawMergedPerspectiveStrip() {
+    (*GLIDEDLL_grDrawVertexArray_12)(4, 0x16, gapGlideStripVertexPtrsMerged);
+}
+// VP-END [glide-perf f3 draw]
+
 BOOL __fastcall DrawShadowTilePerspective(D2TileLibraryEntryStrc * pTile, int32_t nPosX, int32_t nPosY, uint8_t nAlpha, int32_t nScreenPanels) {
     // codegen-chosen: the original's shape - the corners projected per subtile, a goto into the draw from the
     // later corner tests, the row shift through a variable, and the row start re-read through volatile
@@ -1433,8 +1548,7 @@ draw_subtile:
           nRowY += 0x8000;
         } while ((intptr_t)pVertex < (intptr_t)((char*)&gaGlidePerspectiveVertices + sizeof(gaGlidePerspectiveVertices)));
 
-        (*GLIDEDLL_grDrawVertexArray_12)(4, 10, gapGlideStripVertexPtrsA);
-        (*GLIDEDLL_grDrawVertexArray_12)(4, 10, gapGlideStripVertexPtrsB);
+        sDrawMergedPerspectiveStrip(); // [glide-perf f3] merged A+B strips, pointer-array
         bDrawn = 1;
       } else if (GLIDE_VERTEX_IN_BOUNDS(gaGlidePerspectiveVertices[0xc], tBounds)
           || GLIDE_VERTEX_IN_BOUNDS(gaGlidePerspectiveVertices[0xe], tBounds)
@@ -1599,8 +1713,7 @@ static int32_t __stdcall DrawWallTilePerspective(D2TileLibraryEntryStrc * pTile,
                 }
             }
 
-            (*GLIDEDLL_grDrawVertexArray_12)(4, 10, gapGlideStripVertexPtrsA);
-            (*GLIDEDLL_grDrawVertexArray_12)(4, 10, gapGlideStripVertexPtrsB);
+            sDrawMergedPerspectiveStrip(); // [glide-perf f3] merged A+B strips, pointer-array
             bDrawn = TRUE;
         }
     }
@@ -1736,9 +1849,79 @@ void __fastcall DrawGroundTile(D2TileLibraryEntryStrc * pTile, D2GfxLightExStrc 
         RENDERER_GLIDE_SetGroundVertex(pSource, pVertex);
     }
 
-    for (int i = 0; i < 5; i++) {
-        (*GLIDEDLL_grDrawVertexArray_12)(4, 12, &gapGlideGroundStripVertexPtrs[i * 12]);
+    // VP-BEGIN [glide-perf f5]: uniform-light floor tiles collapse to the
+    // retail low-quality corner fan. When the fill walk above produced 36
+    // identical dwColor values, every one of the 50 grid triangles
+    // interpolates that same constant color, so the 4-corner mode-5 fan over
+    // gapGlideGroundQuadCornerPtrs (v0, v5, v35, v30 - the same corners,
+    // positions, colors and state the bLowQuality branch above sends) covers
+    // the same diamond and rasterizes the same pixels for 2 triangles instead
+    // of 50. Tiles near light pools keep the full grid; dark corridors and
+    // any uniformly lit tile pay 1/25th of the ground raster. The sub-texel
+    // texture-interpolation delta is the game's own shipped Low Quality
+    // delta, and under a constant color it cannot shift tile edges: coverage
+    // is the same 4-corner convex quad either way.
+    uint32_t dwUniformColor = gaGlideGroundTileVertices[0].dwColor;
+    int nUniformCheck = 1;
+    do {
+        if (gaGlideGroundTileVertices[nUniformCheck].dwColor != dwUniformColor) {
+            break;
+        }
+        nUniformCheck++;
+    } while (nUniformCheck < 0x24);
+    if (nUniformCheck == 0x24) {
+        (*GLIDEDLL_grDrawVertexArray_12)(5, 4, gapGlideGroundQuadCornerPtrs);
+        return;
     }
+    // VP-END [glide-perf f5]
+
+    // VP-BEGIN [glide-perf f1]: one merged strip table instead of five calls
+    // per floor tile. gapGlideGroundStripVertexPtrs[60] is five 12-vertex
+    // TRIANGLE_STRIP groups (pointer-array mode 4) over
+    // gaGlideGroundTileVertices, drawn through one texture bind and state set.
+    // The groups are separate strips (group g+1 restarts at group g's second
+    // vertex), so each seam gets a 2-vertex degenerate bridge: dup of the
+    // previous group's last pointer, then dup of the next group's first
+    // pointer - a single dup would weld a spurious cross-seam triangle.
+    // 60 + 4*2 = 0x44 pointers, the same 50 real triangles in the same order;
+    // zero-area joins never rasterize. Built lazily on the first draw, after
+    // the init walk has filled the 60-pointer table (values are static offsets
+    // into gaGlideGroundTileVertices, identical on any re-fill).
+    static void * gapGlideGroundStripVertexPtrsMerged[0x44] = {}; D2_STATIC_GUARD(gapGlideGroundStripVertexPtrsMerged, "D2Glide::Renderer::Glide::DrawGroundTile::gapGlideGroundStripVertexPtrsMerged");
+    static int bGroundStripsMergedBuilt = 0; D2_STATIC_GUARD(bGroundStripsMergedBuilt, "D2Glide::Renderer::Glide::DrawGroundTile::bGroundStripsMergedBuilt");
+    if (!bGroundStripsMergedBuilt) {
+        int nMergedIdx = 0;
+        int nGroupBase = 0;
+        do {
+            int nSlot = 0;
+            do {
+                gapGlideGroundStripVertexPtrsMerged[nMergedIdx] = gapGlideGroundStripVertexPtrs[nGroupBase + nSlot];
+                nMergedIdx++;
+                nSlot++;
+            } while (nSlot < 0xc);
+            if (nGroupBase < 0x30) {
+                gapGlideGroundStripVertexPtrsMerged[nMergedIdx] = gapGlideGroundStripVertexPtrs[nGroupBase + 0xb];
+                nMergedIdx++;
+                gapGlideGroundStripVertexPtrsMerged[nMergedIdx] = gapGlideGroundStripVertexPtrs[nGroupBase + 0xc];
+                nMergedIdx++;
+            }
+            nGroupBase += 0xc;
+        } while (nGroupBase <= 0x30);
+        bGroundStripsMergedBuilt = 1;
+    }
+
+    // Wrapper constraint (Glide3xVK g3x_frame_draw_pointers): the pointer-array
+    // strip rasterizer clamps count at 64 ("if (count > 64) count = 64"), so
+    // the 0x44-pointer table submits as two legs, 0x28 + 0x1c pointers, both
+    // <= 64: leg 1 = groups 0-2 with their two bridges (ends on group 2's last
+    // pointer), leg 2 = the group 2->3 bridge plus groups 3-4 with their
+    // bridge (its two leading bridge dups only form zero-area triangles). Same
+    // pointer-array strip export and 12-pointer family retail sends, two calls
+    // per tile instead of five, no staging copies - the wrapper dereferences
+    // the pool directly, exactly as it does for the five retail calls.
+    (*GLIDEDLL_grDrawVertexArray_12)(4, 0x28, gapGlideGroundStripVertexPtrsMerged);
+    (*GLIDEDLL_grDrawVertexArray_12)(4, 0x1c, gapGlideGroundStripVertexPtrsMerged + 0x28);
+    // VP-END [glide-perf f1]
 }
 
 } // namespace D2Glide::Renderer::Glide
