@@ -2745,13 +2745,18 @@ uint32_t __stdcall GameLoopFrame(uint32_t dwUnused) {
       // both branches below reduce to the retail block, byte-for-byte.
       int nVpUnlockActive = UNLOCKFPS_Active();
       BOOL bVpPacedPresent = nVpUnlockActive ? UNLOCKFPS_ShouldPresent() : FALSE;
+      // VP: [unlock-fps R246] draw-side cost of the paced frame - the 5 s
+      // stats mark prints the average so a field report separates a present
+      // path that blocks (vsync edge/beat, draw avg low) from a frame at
+      // its capacity limit (draw avg at/above one vblank).
+      DWORD dwVpFrameStartTick = bVpPacedPresent ? GetTickCount() : 0;
       if (bVpPacedPresent || (!nVpUnlockActive && !gnFrameSkipCounter)) {
         if (UNIT::CUnit::GetCurrentRoom()) {
           gClientGameData.CurrentDrawFunction(0);
           gClientGameData.gnFramesDrawnCounter++;
           gClientGameData.framesDrawn++;
           if (bVpPacedPresent) {
-            UNLOCKFPS_NotePresent();
+            UNLOCKFPS_NotePresent(dwVpFrameStartTick ? (unsigned long)(GetTickCount() - dwVpFrameStartTick) : 0);
           }
         }
       } else if (didTick && !nVpUnlockActive) {

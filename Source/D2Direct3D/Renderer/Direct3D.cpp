@@ -22,6 +22,7 @@
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
 #include "Source/D2Direct3D/Renderer/Direct3D.data.h"
+#include "D2VP/d2_boot.h" // VP: [unlock-fps R246] D2VP_PresentUnlocked - present-unlock gate
 
 static_assert(sizeof(void*) != 4 || sizeof(DDCAPS_DX7) == 0x17c, "DDCAPS_DX7: dwSize and the clear after it must be the 0x17c bytes 1.14d uses");
 static_assert(sizeof(void*) != 4 || sizeof(DDSURFACEDESC2) == 0x7c, "DDSURFACEDESC2: dwSize and the clear after it must be the 0x7c bytes 1.14d uses");
@@ -262,7 +263,11 @@ int __fastcall CheckGamma() {
 }
 
 BOOL __fastcall EndScene2() {
-    if (pD2GFXRenderedDataStrc->bVSync) {
+    // VP: [unlock-fps R246] the per-frame D3D present - under the present
+    // pacer the Flip goes unlocked (a vsync'd Flip caps at the monitor rate
+    // and beats against the 16 ms pacer grid, field ~45 fps). Gate off =
+    // retail bVSync behavior, byte-exact.
+    if (pD2GFXRenderedDataStrc->bVSync && !D2VP_PresentUnlocked()) {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
     } else {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 9);

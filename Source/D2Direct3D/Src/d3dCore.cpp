@@ -23,6 +23,7 @@
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
 #include "Source/D2Direct3D/Renderer/Direct3D.data.h"
+#include "D2VP/d2_boot.h" // VP: [unlock-fps R246] D2VP_PresentUnlocked - present-unlock gate
 
 static_assert(sizeof(void*) != 4 || sizeof(DDSURFACEDESC2) == 0x7c, "DDSURFACEDESC2: dwSize and the clear after it must be the 0x7c bytes 1.14d uses");
 
@@ -724,7 +725,7 @@ int ClearAndFlip() {
       return 1;
     }
 
-    if (pD2GFXRenderedDataStrc->bVSync) {
+    if (pD2GFXRenderedDataStrc->bVSync && !D2VP_PresentUnlocked()) {
       HVar2 = g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
       return HVar2;
     }
@@ -775,7 +776,8 @@ BOOL __fastcall RendererCreateWindow(HWND hWnd, int nResolutionMode) {
     if (VPRES3D_PresentHostedFrame()) {
       return 1;
     }
-    if (pD2GFXRenderedDataStrc->bVSync) {
+    // VP: [unlock-fps R246] present-unlock gate - see d2_boot.h.
+    if (pD2GFXRenderedDataStrc->bVSync && !D2VP_PresentUnlocked()) {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
     } else {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 9);
@@ -810,7 +812,8 @@ void __fastcall PlayCutScene(char * szFile, int nResolutionMode, void * fpFrame)
 
     g_bCutscenePlaying = 1;
     ClearBackbuffer();
-    if (pD2GFXRenderedDataStrc->bVSync) {
+    // VP: [unlock-fps R246] present-unlock gate - see d2_boot.h.
+    if (pD2GFXRenderedDataStrc->bVSync && !D2VP_PresentUnlocked()) {
       dwFlags = 1;
       g_pD3DSurfaceBackbuffer->Flip(nullptr, dwFlags);
     } else {
@@ -881,7 +884,8 @@ BOOL __fastcall ResizeWindow(HWND hWnd, BOOL bForceResize) {
     if (VPRES3D_PresentHostedFrame()) {
       return 1;
     }
-    if (pD2GFXRenderedDataStrc->bVSync) {
+    // VP: [unlock-fps R246] present-unlock gate - see d2_boot.h.
+    if (pD2GFXRenderedDataStrc->bVSync && !D2VP_PresentUnlocked()) {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 1);
     } else {
       g_pD3DSurfaceBackbuffer->Flip(nullptr, 9);

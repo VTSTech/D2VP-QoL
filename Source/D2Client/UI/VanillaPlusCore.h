@@ -355,7 +355,7 @@ BOOL __stdcall VPNOINTRO_IsRequested();
 // Options row since R144).
 BOOL __stdcall UNLOCKFPS_Active();         // config: unlock_fps on? (2 s hot-read)
 BOOL __stdcall UNLOCKFPS_ShouldPresent();  // pacer: draw now? (FALSE when gate off)
-void __stdcall UNLOCKFPS_NotePresent();    // telemetry: a present actually happened
+void __stdcall UNLOCKFPS_NotePresent(unsigned long dwFrameCostMs); // telemetry: a present happened + its draw-side ms (R246: the 5 s stats line prints the avg, so a field report separates vsync-edge from frame capacity)
 void __stdcall UNLOCKFPS_NoteClientTick(); // snapshot prev/cur pos pair (R143.2: called BEFORE the draw)
 int __stdcall UNLOCKFPS_IdleSleepMs();     // pump idle: ms to sleep (<= 0 = retail Sleep(10))
 // R143 sub-tick interpolation, R143.1 two-sample + R143.2 delivery revisions

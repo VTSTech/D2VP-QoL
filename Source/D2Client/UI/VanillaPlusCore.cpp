@@ -1239,6 +1239,7 @@ static int sbUnlockFpsTimerRaised = 0;      // timeBeginPeriod(1) one-way latch
 static DWORD dwUnlockFpsStatsWindowTick = 0;
 static DWORD dwUnlockFpsPresentCount = 0;
 static DWORD dwUnlockFpsTickCount = 0;
+static DWORD dwUnlockFpsFrameCostSum = 0; // [R246] draw-side ms over the stats window - avg goes into the 5 s mark
 
 BOOL __stdcall UNLOCKFPS_Active() {
     DWORD dwNow = GetTickCount();
@@ -1301,6 +1302,7 @@ static void UNLOCKFPS_StatsIfDue() {
         // window; no marks - the vanilla log stays vanilla.
         dwUnlockFpsPresentCount = 0;
         dwUnlockFpsTickCount = 0;
+        dwUnlockFpsFrameCostSum = 0;
         dwUnlockFpsStatsWindowTick = 0;
         return;
     }
@@ -1315,19 +1317,26 @@ static void UNLOCKFPS_StatsIfDue() {
     }
     DWORD dwPresents = dwUnlockFpsPresentCount;
     DWORD dwTicks = dwUnlockFpsTickCount;
+    DWORD dwCostSum = dwUnlockFpsFrameCostSum;
     dwUnlockFpsStatsWindowTick = dwNow;
     dwUnlockFpsPresentCount = 0;
     dwUnlockFpsTickCount = 0;
+    dwUnlockFpsFrameCostSum = 0;
     DWORD dwPresentsPerSec = dwPresents * 1000 / dwWindowMs;
     DWORD dwTicksPerSec = dwTicks * 1000 / dwWindowMs;
-    D2BOOT_MarkFmt("unlock-fps: presents %u in %u ms (~%u/s), client ticks %u (~%u/s) - sim stays 25 Hz",
+    // [R246] draw-cost avg: under ~16 ms with presents well below 60/s = the
+    // present path was blocking (vsync edge / beat), not the draw; at ~22 ms
+    // with ~45/s the frame itself is the capacity limit.
+    D2BOOT_MarkFmt("unlock-fps: presents %u in %u ms (~%u/s), client ticks %u (~%u/s), draw avg %u ms - sim stays 25 Hz",
                    (unsigned)dwPresents, (unsigned)dwWindowMs, (unsigned)dwPresentsPerSec,
-                   (unsigned)dwTicks, (unsigned)dwTicksPerSec);
+                   (unsigned)dwTicks, (unsigned)dwTicksPerSec,
+                   (unsigned)(dwPresents ? dwCostSum / dwPresents : 0));
 }
 
-void __stdcall UNLOCKFPS_NotePresent() {
+void __stdcall UNLOCKFPS_NotePresent(unsigned long dwFrameCostMs) {
     dwUnlockFpsFrameId++; // [unlock-fps-interp R143.1] new present epoch: the next draw recomputes the shared offset
     dwUnlockFpsPresentCount++;
+    dwUnlockFpsFrameCostSum += (DWORD)dwFrameCostMs; // [R246] draw-side cost of this frame
     UNLOCKFPS_StatsIfDue();
 }
 

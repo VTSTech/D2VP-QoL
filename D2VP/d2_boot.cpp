@@ -109,6 +109,39 @@ extern "C" void D2BOOT_Fail(const char* pszStage) {
     MessageBoxA(0, szMsg, "d2.exe boot diagnostic", MB_ICONERROR | MB_OK);
 }
 
+// VP-BEGIN [unlock-fps R246]: presents unlocked under [features] unlock_fps.
+// The retail present (D3D Flip / Glide grBufferSwap) honors bVSync, which is
+// hardcoded 1 at boot with no disable path - at the 60 Hz pacer target a
+// vsync'd swap caps the frame at the monitor rate and, whenever the frame
+// time sits near one vblank, makes/misses alternate and the rate reads ~45.
+// Under the pacer the swap must not block: the caller polls this (2 s-poll
+// ini read, the R142 budget-reader shape) and swaps unlocked; the pacer's
+// 16 ms slots then hold the cadence. Gate off = retail vsync, byte-exact.
+// Shared via d2_boot.h so the Glide and Direct3D present sites need no
+// per-TU reader copies.
+static int s_nPresentUnlockedCache = 0;
+static DWORD s_dwPresentUnlockedTick = 0;
+extern "C" BOOL D2VP_PresentUnlocked(void) {
+    DWORD dwNow = GetTickCount();
+    if (!s_dwPresentUnlockedTick || dwNow - s_dwPresentUnlockedTick >= 2000) {
+        char szIniPath[MAX_PATH];
+        s_dwPresentUnlockedTick = dwNow;
+        s_nPresentUnlockedCache = 0;
+        DWORD dwLen = GetModuleFileNameA(nullptr, szIniPath, MAX_PATH - 40);
+        // [R161 SEC-03] bounded-append discipline: reserve room for d2vp.ini.
+        if (dwLen && dwLen < MAX_PATH - 40) {
+            char* pSlash = strrchr(szIniPath, '\\');
+            if (pSlash) {
+                pSlash[1] = '\0';
+                lstrcatA(szIniPath, "d2vp.ini");
+                s_nPresentUnlockedCache = GetPrivateProfileIntA("features", "unlock_fps", 0, szIniPath) ? 1 : 0;
+            }
+        }
+    }
+    return s_nPresentUnlockedCache;
+}
+// VP-END [unlock-fps R246]
+
 // VP-BEGIN [bn-ctl-replay R178]: the exact outbound SID_AUTH_INFO (0x50) frame stashed by
 // NET_SID_CLIENT_Send (BnSend.cpp) at send time; the Safesock autopsy's control socket
 // replays it verbatim onto a fresh connection to test whether the 10053 death follows the

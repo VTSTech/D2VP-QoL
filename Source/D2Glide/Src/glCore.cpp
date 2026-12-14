@@ -21,6 +21,7 @@
 #include "Source/D2Client/Game/View.data.h"
 #include "Source/D2Client/UI/Help.data.h"
 #include "Source/D2Glide/Renderer/Glide.data.h"
+#include "D2VP/d2_boot.h" // VP: [unlock-fps R246] D2VP_PresentUnlocked - present-unlock gate
 
 #ifndef min
 #define min(a, b) (((a) < (b)) ? (a) : (b))
@@ -321,7 +322,12 @@ BOOL __fastcall EndScene1() {
 }
 
 BOOL __fastcall EndScene2() {
-    if (pD2GFXRenderedDataStrc->bVSync) {
+    // VP: [unlock-fps R246] under the present pacer the swap goes unlocked -
+    // a vsync'd grBufferSwap caps at the monitor rate and beats against the
+    // 16 ms pacer grid (field: ~45 fps average from alternating vblank
+    // make/miss at a frame time near one vblank). Gate off = retail bVSync
+    // behavior, byte-exact.
+    if (pD2GFXRenderedDataStrc->bVSync && !D2VP_PresentUnlocked()) {
       (*GLIDEDLL_grBufferSwap_4)(1);
     } else {
       (*GLIDEDLL_grBufferSwap_4)(0);
