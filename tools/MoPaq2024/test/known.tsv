@@ -1,7 +1,0 @@
-# Expected differences between the 2024 originals and the rebuild: <regex on the case or file key> TAB
-# <class> TAB <cause>. Classes: storm = linking the 1.14d Storm instead of the 2024 one (none open); wine = only under
-# wine; orig-bug = an original defect that cannot come out the same; ours = a reconstruction defect (none open).
-# README.md explains each one.
-^file:out/w4[34]\.mpq$	orig-bug	non-ASCII name: Hash() indexes s_hashsource[0][char] with a signed char, so the slot is computed from the 512 bytes before the table. In the 2024 mopaq.exe that is SLog's s_defaultdir, never written, so it reads zeros; in the rebuild it is mopaq's own ShowStatus buffer. A link-layout accident, not reproducible by source
-^(r_w11_modump|r_w41_modump|d10_ext_listfile)$	wine	both builds fault at modump.cpp:1390 (HashToName returns NULL); under wine only, the original loses its unflushed stdout and the rebuild (UCRT) does not. Identical on Windows
-^c0[67]_	wine	both x64 builds of mpqcmp fault in s_ScanListFile (mpqcmp.cpp:703, block index 0xFFFFFFFF) after printing; under wine only, the original loses its unflushed stdout and the rebuild (UCRT DLL) does not. Identical on Windows
