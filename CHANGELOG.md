@@ -9,6 +9,33 @@ build self-IDs `Vanilla+0.0.x-Ryy`; the first `d2boot.log` line pins any shipped
 its source round. Per-tag notes: the
 [releases page](https://github.com/VTSTech/D2VP-QoL/releases).
 
+- **R245 — the twelfth upstream sync: 100% upstream base, the full Vanilla+ layer
+  re-planted and field-proven** (the fork moved onto upstream `jaenster/redivivus` at
+  **100.00%** — 14,887/14,887 functions, 5,070 files, +2.1M lines — and the entire
+  Vanilla+ layer was re-planted onto the new renderer/UI split, then re-verified feature
+  by feature in daily play. What ships: true widescreen at all six stops on both D3D and
+  Glide (640x480, 800x600, 1280x720, 1344x700, 1366x768, 1920x1080) with the full
+  wide-UI layer (belt, orbs, inventory grid, esc menu, waypoint/quest panels, the
+  world-floor reveal under shifted panels); **Unlock FPS** (60 Hz presents over the
+  byte-exact 25 Hz sim) with **FPS Interpolation**; **Camera Zoom** (Z cycles
+  1.0→1.25→1.5 — world *and* sprites scale together, cursor-compensated); **Shift Item
+  Compare** (equipped-item tooltip beside the hovered one); **Automap Clock** (SESS/SYS
+  on one line) plus the area's level appended to the automap level name; **Gamble
+  Refresh** (the gamble panel's blank third slot becomes a **Refresh** button that
+  re-rolls the vendor's whole stock — Gheed, Elzix, Alkor, Jamella, Larzuk); the **Mana
+  Burn fix** (melee drains hit the designed amount, D2R post-2.4 parity) and **Palette
+  37 Tints** (the eight tint rows retail never rendered now appear on champions and
+  uniques); shared stash (single-player via a local `_d2vp_shared.sss`); quest panel,
+  auto gold, item ilvl, extended stats, transparent HUD, and the shader overlay. Fixed
+  on the way: **Save & Exit** no longer halts (esc-menu teardown now accepts the
+  resolution row's six sub-images), the `-act4`/`-act5` first-frame fault is gone
+  (acts 3/4 leave the tile cache empty — skip the tile like retail), clicking world
+  objects (the Tristram portal) works with **Show Items Toggle** on, the **title screen
+  and automap show the real build tag** (`D2VP-R245`), and **Battle.net connects to
+  d2vp.vts-tech.org without "incorrect version"** (the version check answers with the
+  standard 1.14d values instead of running a chain a modified exe can never pass).
+  Build: clean `cmake -S . -B build` + `tools\build-local-win11.ps1` on the fresh tree.)
+
 - **R243 — shaders from the launcher** (installing the libretro pack and pointing
   Glide3xVK at a preset used to need a separate `install_shaders.cmd` and a hand-edited
   config: the launcher now does both. **Install libretro Shaders** downloads
